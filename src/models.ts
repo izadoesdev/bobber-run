@@ -1146,8 +1146,10 @@ function arms(V: Vox, eq: Fit, put: Put): void {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) put(u + a, b, z, M.gun);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (a || b) { put(u + a, b, z + 1, M.iron); put(u + a, b, z + 2, M.iron); }
   }
-  if (eq.kegs) {                                         // a rack of kegs over the stern
-    const u = Math.round(u0 + half * 0.15), z = top(u, 0) + 1;
+  if (eq.kegs) {                                         // a rack of kegs over the stern, on the first deck forward of it
+    let u = Math.round(u0 + half * 0.15);
+    while (u < mid && top(u, 0) < 2) u++;                // a catamaran's stern is open water between the hulls
+    const z = top(u, 0) + 1;
     for (let v = -2; v <= 2; v++) put(u, v, z - 1, M.post);
     for (const v of eq.kegs >= 2 ? [-2, 0, 2] : [-1, 1]) { put(u, v, z, M.crate); put(u, v, z + 1, M.band); put(u + 1, v, z, M.crate); }
   }
