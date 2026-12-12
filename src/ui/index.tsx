@@ -11,6 +11,8 @@ import { EncounterDialog } from './encounter';
 import { SailorCard } from './sailorcard';
 import { render } from 'preact';
 import { G } from '../game';
+import { SPECIES } from '../econ';
+import { fishIcon } from './icons';
 import { Hud, Toasts } from './hud';
 import { Combat } from './combat';
 import { Port } from './port';
@@ -31,6 +33,20 @@ export function drawUI(): void {
   if (!LIVE.has(G.mode) && !dirty && !G.pad && G.mode === lastMode && now - lastAt < 66) return;   // a gamepad sends no events: render every frame
   dirty = false; lastMode = G.mode; lastAt = now;
   render(<App />, root);
+  if (G.mode === 'play' && nextFish < SPECIES.length && !warming && typeof requestIdleCallback === 'function') {
+    warming = true;
+    requestIdleCallback(warmFish);
+  }
+}
+
+// The logbook needs every voxel sprite on its first frame. Populate the shared
+// icon cache in small idle slices after the first sailing frame instead.
+let nextFish = 0, warming = false;
+function warmFish(idle: IdleDeadline): void {
+  warming = false;
+  if (document.hidden || G.mode !== 'play') return;
+  const stop = performance.now() + 2;
+  while (nextFish < SPECIES.length && idle.timeRemaining() > 2 && performance.now() < stop) fishIcon(nextFish++);
 }
 
 function App() {
