@@ -3,6 +3,8 @@
 // claimable island its centre; and piers reach water, lights stand on land, wrecks lie in the sea. Changing the world
 // on purpose means bumping WORLD in world.ts (older saves then forget places) and re-recording the fixture with it.
 import { describe, expect, test } from 'bun:test';
+import { HARBOURS, L, LAMP_Z, LIGHTHOUSES } from '../src/landmarks';
+import { EMISSIVE } from '../src/voxel';
 import { WORLD, cellPois, claimableNear, heightAt, homesteadSite, regionSites } from '../src/world';
 import fixture from './fixtures/landmarks.json';
 
@@ -11,6 +13,25 @@ const live = new Map<string, ReturnType<typeof cellPois>[number]>();
 for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) for (const p of cellPois(i, j)) live.set(p.id, p);
 
 describe('landmarks', () => {
+  test('each beam starts inside an illuminated lantern with exposed panes on both sides', () => {
+    expect(EMISSIVE.has(L.core)).toBe(true);
+    LIGHTHOUSES.forEach((build, i) => {
+      const tower = build(), z = Math.floor(LAMP_Z[i]);
+      expect(tower.get(0, 0, z)).toBe(L.core);
+      for (const side of [-1, 1]) {
+        expect(tower.get(side, 3, z)).toBe(L.core);
+        expect(tower.get(side, 4, z)).toBe(0);
+      }
+    });
+  });
+  test('each harbour has lit windows and a deck at the pier end', () => {
+    expect(EMISSIVE.has(L.lit)).toBe(true);
+    for (const build of HARBOURS) {
+      const harbour = build();
+      expect(harbour.d.includes(L.lit)).toBe(true);
+      expect(harbour.get(26, 0, 3)).not.toBe(0);
+    }
+  });
   test('the fixture belongs to the current world version', () => {
     expect(fixture.world).toBe(WORLD);
   });
