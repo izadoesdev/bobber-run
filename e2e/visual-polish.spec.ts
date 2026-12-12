@@ -1,6 +1,6 @@
 import { test, expect, sail, dockHome } from './fixtures';
 
-test('harbour typography is local, smooth and switchable without losing the pixel option @both', async ({ page }, info) => {
+test('Float typography is local, smooth and switchable without losing the pixel option @both', async ({ page }, info) => {
   await sail(page);
   await page.evaluate(() => { const { G } = window.BR; G.story = { i: 99, base: { ...G.stats }, shown: true }; });
   if (info.project.name === 'phone') await page.getByRole('button', { name: 'Menu', exact: true }).tap();
@@ -9,21 +9,21 @@ test('harbour typography is local, smooth and switchable without losing the pixe
   if (info.project.name === 'phone') await settings.tap();
   else await settings.click();
   const font = page.locator('.item').filter({ has: page.locator('span').getByText('Font', { exact: true }) });
-  await expect(font).toContainText('Harbour');
+  await expect(font).toContainText('Float');
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.locator('#ui').evaluate(e => getComputedStyle(e).fontFamily)).toContain('Nunito Sans');
-  expect(await page.locator('h1').evaluate(e => getComputedStyle(e).fontFamily)).toContain('Fraunces');
-  expect(await page.evaluate(() => document.fonts.check('600 16px Fraunces') && document.fonts.check('400 16px "Nunito Sans"'))).toBe(true);
+  expect(await page.locator('#ui').evaluate(e => getComputedStyle(e).fontFamily)).toContain('Onest');
+  expect(await page.locator('h1').evaluate(e => getComputedStyle(e).fontFamily)).toContain('Lilita');
+  expect(await page.evaluate(() => document.fonts.check('400 16px Lilita') && document.fonts.check('400 16px "Onest"'))).toBe(true);
 
-  for (const [name, family] of [['Pixel', 'Pixelify'], ['Plain', 'system-ui'], ['Harbour', 'Nunito Sans']]) {
+  for (const [name, family] of [['Pixel', 'Jersey'], ['Plain', 'system-ui'], ['Float', 'Lilita']]) {
     await font.scrollIntoViewIfNeeded();
     const box = await font.boundingBox();
     const position = { x: box!.width - 15, y: box!.height / 2 };
     if (info.project.name === 'phone') await font.tap({ position });
     else await font.click({ position });
     await expect(font).toContainText(name);
-    expect(await page.locator('#ui').evaluate(e => getComputedStyle(e).fontFamily)).toContain(family);
-    if (info.project.name === 'phone') expect(await page.locator('#touch').evaluate(e => getComputedStyle(e).fontFamily)).toContain(family);
+    expect(await page.locator('#ui').evaluate(e => getComputedStyle(e).getPropertyValue('--font-head'))).toContain(family);
+    if (info.project.name === 'phone') expect(await page.locator('#touch').evaluate(e => getComputedStyle(e).getPropertyValue('--font-head'))).toContain(family);
   }
   await page.reload();
   await expect.poll(() => page.evaluate(() => window.BR?.SET.font)).toBe('harbour');
@@ -33,7 +33,7 @@ test('a saved pixel-font preference is still honoured', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('bobber-run-settings', JSON.stringify({ font: 'pixel' })));
   await sail(page);
   await expect(page.locator('#ui')).toHaveClass(/pixel/);
-  expect(await page.locator('#ui').evaluate(e => getComputedStyle(e).fontFamily)).toContain('Pixelify');
+  expect(await page.locator('#ui').evaluate(e => getComputedStyle(e).getPropertyValue('--font-head'))).toContain('Jersey');
 });
 
 test('every boat has a labelled, uncropped portrait, including the tallest rigs', async ({ page }) => {

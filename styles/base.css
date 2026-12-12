@@ -1,8 +1,12 @@
+@font-face { font-family: Lilita; src: url(/fonts/lilita-one-latin-400-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Onest; src: url(/fonts/onest-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Jersey; src: url(/fonts/jersey-10-latin-400-normal.woff2) format('woff2'); font-display: swap; }
+
 /* Page and stage: the canvas fills the window; #ui sits exactly over it. */
-html, body { margin: 0; height: 100%; background: #102d42; overflow: hidden; }
+html, body { margin: 0; height: 100%; background: #6458c9; overflow: hidden; }
 #launch { position: fixed; inset: 0; display: grid; align-content: center; justify-items: center; gap: 12px;
-  background: linear-gradient(#113247 49%, #194655 49% 50%, #10354a 50% 54%, #102d42 54%);
-  font: bold 18px/1.5 sans-serif; color: #fff7dc; pointer-events: none; }
+  background: radial-gradient(circle, #766add 2px, transparent 2px) 0 0 / 24px 24px #6458c9;
+  font: 400 2rem/1.1 Lilita, system-ui; color: #fffefc; text-shadow: 0 3px #292345; pointer-events: none; }
 body { display: flex; align-items: center; justify-content: center; }
 #stage { position: relative; flex: none; }
 canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
