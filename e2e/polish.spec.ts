@@ -74,8 +74,8 @@ test('a failed save is visible, save and quit stays open, and retry clears the w
     Storage.prototype.setItem = function (key, value) { if (key === 'bobber-run-save-v3') throw new DOMException('Full', 'QuotaExceededError'); original.call(this, key, value); };
     const { G } = window.BR; G.mode = 'pause';
   });
-  await page.getByRole('button', { name: 'SAVE & QUIT', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Progress is not being saved' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save & quit', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Can’t save progress' })).toBeVisible();
   expect(await page.evaluate(() => window.BR.G.mode)).toBe('pause');
   await page.screenshot({ path: test.info().outputPath('save-failure.png'), animations: 'disabled' });
   await page.evaluate(() => window.__restoreStorage());

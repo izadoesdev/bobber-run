@@ -7,7 +7,6 @@ import { boundKey } from '../settings';
 import { boatFrame, SHIPPED, NA, PLAIN, type Fit } from '../models';
 import type { BoatId, WeatherState } from '../types';
 import { icon, fishIcon } from './icons';
-import { SET } from '../prefs';
 import { fitSprite, opaqueBounds, type SpriteBounds } from './sprite';
 
 /** The bait on the hook and the chum aboard, with their keys: shown by a school before the cast and on the fishing dial. */
@@ -62,16 +61,16 @@ export function Canvas({ draw, cls, when, live, ...rest }: CanvasProps) {
   const ref = useRef<HTMLCanvasElement>(null), drawRef = useRef(draw), whenRef = useRef(when);
   drawRef.current = draw; whenRef.current = when;
   // the CSS box, measured on mount and whenever it resizes, so the per-frame redraw never forces a layout
+  const last = useRef<unknown>(undefined);
   const box = useRef<DOMRect | null>(null);
   useEffect(() => {
-    const c = ref.current!, measure = () => { box.current = c.getBoundingClientRect(); };
+    const c = ref.current!, measure = () => { box.current = c.getBoundingClientRect(); last.current = undefined; };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(c, { box: 'border-box' });
     return () => ro.disconnect();
   }, []);
   // redraws after a render (and, live, every frame), unless `when` says nothing it shows has changed since the last draw
-  const last = useRef<unknown>(undefined);
   const paint = (): void => {
     const c = ref.current, r = box.current, wk = whenRef.current;
     if (!c || !r) return;
@@ -179,12 +178,11 @@ function boundsOf(img: HTMLCanvasElement): SpriteBounds {
   return bounds;
 }
 
-export function boatPreview(id: BoatId, eq: Fit): DrawFn {
+export function boatPreview(id: BoatId, eq: Fit, angle = 0.58): DrawFn {
   return (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
     ctx.imageSmoothingEnabled = false;
-    const sway = SET.calm ? 0 : Math.sin(G.t * 0.35) * 4;
-    const f = boatFrame(id, Math.round(NA * 0.58 + sway), SHIPPED, eq);
+    const f = boatFrame(id, Math.round(NA * angle), SHIPPED, eq);
     const { x, y, scale } = fitSprite(boundsOf(f.img), w, h);
     ctx.strokeStyle = 'rgba(245, 248, 232, 0.3)';
     ctx.lineWidth = Math.max(1, w / 300);
@@ -242,7 +240,7 @@ interface CellProps {
 export function Cell({ sel, onEnter, onClick, children, cls = 'item setrow' }: CellProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (sel && ref.current && (!pointer || G.pad)) ref.current.scrollIntoView({ block: 'nearest' });
+    if (sel && ref.current && (!pointer || G.pad)) ref.current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [sel]);
   return <div ref={ref} class={cls + (sel ? ' sel' : '')} onMouseMove={onEnter && byPointer(onEnter)} onClick={onClick}>{children}</div>;
 }

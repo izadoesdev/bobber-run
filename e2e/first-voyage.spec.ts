@@ -61,7 +61,7 @@ test('a real first catch leads from a lasting sale receipt to an optional Hold u
     .toEqual({ level: 1, coins: sale.coins - 50 + 20, capacity: 6, count: 1 }); // Existing first-upgrade milestone pays $20.
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bobber-run-save-v3')!).coins)).toBe(sale.coins - 50);
   await page.reload();
-  await activate(page.getByRole('button', { name: 'CONTINUE', exact: true }), phone);
+  await activate(page.getByRole('button', { name: 'Continue', exact: true }), phone);
   await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('play');
   expect(await page.evaluate(() => ({ hold: window.BR.G.up.hold, coins: window.BR.G.coins, caught: window.BR.G.stats.caught, sold: window.BR.G.stats.sold })))
     .toEqual({ hold: 1, coins: sale.coins - 50 + 20, caught: 1, sold: 1 });

@@ -50,7 +50,7 @@ for (const stage of ['cast', 'wait', 'bite', 'reel'] as const) {
     if (stage === 'reel') await page.screenshot({ path: test.info().outputPath('fishing-pause.png'), animations: 'disabled' });
     await page.evaluate(() => { for (let i = 0; i < 300; i++) window.BR.sim(1 / 30); });
     expect(await pausedLine(page)).toEqual(before);
-    const resume = page.getByRole('button', { name: 'RESUME', exact: true });
+    const resume = page.getByRole('button', { name: 'Resume', exact: true });
     if (info.project.name === 'phone') await resume.tap();
     else await resume.click();
     await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('play');
@@ -93,7 +93,7 @@ test('fishing assists can be changed during a paused fight without losing it @bo
   else await page.keyboard.press('Escape');
   await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('pause');
   const before = await pausedLine(page);
-  const settings = page.getByRole('button', { name: 'SETTINGS', exact: true });
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
   if (info.project.name === 'phone') await settings.tap(); else await settings.click();
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   const easy = page.locator('.setrow').filter({ has: page.getByText('Easy reel', { exact: true }) });
@@ -108,7 +108,7 @@ test('fishing assists can be changed during a paused fight without losing it @bo
     await back.tap();
   } else await page.keyboard.press('Escape');
   await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('pause');
-  const resume = page.getByRole('button', { name: 'RESUME', exact: true });
+  const resume = page.getByRole('button', { name: 'Resume', exact: true });
   if (info.project.name === 'phone') await resume.tap(); else await resume.click();
   await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('play');
   const landed = await page.evaluate(() => {
@@ -135,7 +135,7 @@ test('a fishing pause explains quitting and keeps the line when saving fails @bo
       original.call(this, key, value);
     };
   });
-  const quit = page.getByRole('button', { name: 'SAVE & QUIT', exact: true });
+  const quit = page.getByRole('button', { name: 'Save & quit', exact: true });
   if (info.project.name === 'phone') await quit.tap(); else await quit.click();
   await expect(page.locator('.save-warning')).toBeVisible();
   expect(await page.evaluate(() => window.BR.G.mode)).toBe('pause');
@@ -150,7 +150,7 @@ test('a fishing pause explains quitting and keeps the line when saving fails @bo
   if (info.project.name === 'phone') await quit.tap(); else await quit.click();
   await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('title');
   expect(await page.evaluate(() => window.BR.G.fish)).toBeNull();
-  const next = page.getByRole('button', { name: 'CONTINUE', exact: true });
+  const next = page.getByRole('button', { name: 'Continue', exact: true });
   if (info.project.name === 'phone') await next.tap(); else await next.click();
   await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('play');
   expect(await page.evaluate(() => ({ caught: window.BR.G.stats.caught, hold: window.BR.G.hold.length, line: window.BR.G.fish })))

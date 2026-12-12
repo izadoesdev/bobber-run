@@ -1,3 +1,5 @@
+@import './menus.css';
+
 /* Float Pop: a white sticker, a lavender well and a single hard ink shadow. */
 html { font-size: calc(16px * var(--ui-k, 1)); }
 #ui, #touch {
@@ -79,7 +81,6 @@ h2, .title { font-size: var(--fs-xl); }
   margin-inline: 2px; border-radius: 7px; background: var(--milk); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 2px var(--ink);
   font: 800 1rem/1 var(--font-body); vertical-align: middle; text-transform: none; }
 .key.pad { border-radius: 99px; background: var(--wind); }
-.key.pad { border-radius: 0.7em; background: linear-gradient(#e8eef2, #b8c6cf); box-shadow: 0 0.14em 0 #5a6a74; }
 .kglyph { width: 0.75em; height: 0.75em; fill: currentColor; }
 .hint { display: inline-flex; align-items: center; gap: 0.15em; margin-right: 0.9em; white-space: nowrap; }
 .hints-inline { display: inline-flex; flex-wrap: wrap; align-items: center; }

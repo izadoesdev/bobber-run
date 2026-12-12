@@ -35,12 +35,12 @@ test('a returning captain can inspect the saved voyage without loading or changi
     return localStorage.getItem('bobber-run-save-v3');
   });
   await page.reload();
-  await expect(page.getByRole('button', { name: 'CONTINUE', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
   await expect(page.locator('.tagline')).toContainText('Day 8');
   await expect(page.locator('.tagline')).toContainText('Motor Launch');
   await expect(page.locator('.tagline')).toContainText('2 species logged');
   expect(await page.evaluate(() => localStorage.getItem('bobber-run-save-v3'))).toBe(saved);
-  await page.getByRole('button', { name: 'CONTINUE', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('play');
   expect(await page.evaluate(() => ({ boat: window.BR.G.boatId, story: window.BR.G.packs['ember-isles'] })))
     .toEqual({ boat: 'launch', story: { i: 0, n: 2, started: true, status: 'paused' } });
@@ -153,7 +153,7 @@ test('the title refreshes a changed save and handles unreadable metadata without
   await expect(page.locator('.tagline')).toContainText('Skiff');
   expect(await page.evaluate(() => localStorage.getItem('bobber-run-save-v3'))).toBe(changed);
   await page.evaluate(() => localStorage.setItem('bobber-run-save-v3', '{unreadable'));
-  await expect(page.locator('.tagline')).toHaveText('Fish, sell, upgrade, and sail further');
+  await expect(page.locator('.tagline')).toHaveText('Cast your first line');
   expect(await page.evaluate(() => localStorage.getItem('bobber-run-save-v3'))).toBe('{unreadable');
 });
 
@@ -214,7 +214,7 @@ for (const layout of ['landscape', 'portrait'] as const) {
       G.boatId = 'launch'; G.owned = ['row', 'launch']; GAME.saveGame(); G.mode = 'title';
     });
     const title = page.locator('.title-screen');
-    const continueButton = page.getByRole('button', { name: 'CONTINUE', exact: true });
+    const continueButton = page.getByRole('button', { name: 'Continue', exact: true });
     await continueButton.scrollIntoViewIfNeeded();
     expect(await continueButton.evaluate(e => {
       const r = e.getBoundingClientRect();
