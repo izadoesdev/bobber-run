@@ -49,8 +49,8 @@ function SaleReceipt() {
 }
 
 // the fish in the hold grouped by species, with what this port pays for each
-function SellDetail({ p, all }: { p: PortT; all: boolean }) {
-  const sale = saleValue(p, all), keep = keptBack();
+function SellDetail({ p, all, sale }: { p: PortT; all: boolean; sale: ReturnType<typeof saleValue> }) {
+  const keep = keptBack();
   const groups: Record<number, FishT[]> = {};
   for (const f of G.hold) if (all || !keep.has(f)) (groups[f.sp] ||= []).push(f);
   const best = SPECIES.filter((s, i) => G.log[s.id] && p.mult[i] > 1.05).slice(0, 3);
@@ -120,7 +120,7 @@ function DetailVisual({ p, it }: { p: PortT; it: PortRow }) {
     const q = it.q;
     return (
       <Canvas cls="preview chart" draw={(ctx, w, h, dpr) =>
-        drawChart(ctx, w, h, (p.x + q.x) / 2, (p.y + q.y) / 2, Math.max(2, Math.hypot(q.x - p.x, q.y - p.y) * 1.4 / w), { dpr, labels: true })} />
+        drawChart(ctx, w, h, (p.x + q.x) / 2, (p.y + q.y) / 2, Math.max(2, Math.abs(q.x - p.x) * 1.4 / w, Math.abs(q.y - p.y) * 1.4 / h), { dpr, labels: true })} />
     );
   }
   if (it.fish !== undefined) return <div class="d-icon"><Fish sp={it.fish} size="xl" /></div>;
@@ -213,13 +213,15 @@ function DetailBody({ it }: { it: PortRow }) {
 function Detail({ p, it }: { p: PortT; it: PortRow | null }) {
   if (!it) return <aside class="detail paper" />;
   const finished = it.kind === 'project' && !!it.pr && projDone(it.pr.id);
-  const all = it.kind === 'sell' && it.ok && !saleValue(p).n;
+  const regular = it.kind === 'sell' ? saleValue(p) : null;
+  const all = regular !== null && it.ok && !regular.n;
+  const sale = all ? saleValue(p, true) : regular;
   return (
     <aside key={it.key ?? `${it.kind}:${it.label}`} class={'detail paper' + (flashing(it.key) ? ' flash' : '')}>
       <div class="d-body">
         <DetailVisual p={p} it={it} />
         <h2>{it.kind === 'take' ? `Contract: ${it.label}` : it.kind === 'sell' ? 'Your catch' : it.label}</h2>
-        {it.kind === 'sell' ? <SellDetail p={p} all={all} /> : <DetailBody it={it} />}
+        {sale ? <SellDetail p={p} all={all} sale={sale} /> : <DetailBody it={it} />}
         {!it.ok && it.action && it.why && !finished && <p class="why">{it.why}</p>}
       </div>
       <div class="d-foot">
@@ -227,7 +229,7 @@ function Detail({ p, it }: { p: PortT; it: PortRow | null }) {
         {it.cost != null && <span class={'price big' + (G.coins < it.cost ? ' short' : '')}>{money(it.cost)}</span>}
         {it.action && !finished && (
           <button data-track={`port-${it.kind}`} class="btn primary" disabled={!it.ok} onClick={() => it.act()}>
-            {!it.ok && it.why?.startsWith('Fully') ? 'Maxed' : it.action}{it.kind === 'sell' && it.ok && ` · ${money(saleValue(p, all).tot)}`}{it.ok && <Key k=" " pad="A" />}
+            {!it.ok && it.why?.startsWith('Fully') ? 'Maxed' : it.action}{sale && it.ok && ` · ${money(sale.tot)}`}{it.ok && <Key k=" " pad="A" />}
           </button>
         )}
       </div>
@@ -296,7 +298,7 @@ export function Port({ p }: { p: PortT }) {
   useEffect(() => {
     // The receipt shortcut and controller can select a tab beyond the visible strip.
     const strip = nav.current;
-    if (strip) strip.querySelector('.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    strip?.querySelector('.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }, [tab]);
   return (
     <div class="screen port">

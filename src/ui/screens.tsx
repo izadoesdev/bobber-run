@@ -196,10 +196,34 @@ const Close = ({ k, pad }: { k: string; pad: string }) => (
   <button class="btn" onClick={() => G.pressed.add('Escape')}>Close<Key k={k} pad={pad} /></button>
 );
 
+// Store pane positions only across a chart excursion, never across a new voyage.
+let bookPosition: { name: 'log' | 'journal'; offsets: number[]; open: boolean[] } | null = null;
+function useReadingPosition(name: 'log' | 'journal') {
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = root.current!;
+    const panes = () => [...node.querySelectorAll<HTMLElement>('.page, .journal-list, .detail')];
+    const groups = () => [...node.querySelectorAll('details')];
+    const saved = bookPosition;
+    bookPosition = null;
+    if (saved?.name === name) {
+      groups().forEach((group, i) => { group.open = saved.open[i] ?? group.open; });
+      panes().forEach((pane, i) => { pane.scrollTop = saved.offsets[i] ?? 0; });
+    }
+    return () => {
+      if (G.mode === 'map' && G.map.back === name) {
+        bookPosition = { name, offsets: panes().map(el => el.scrollTop), open: groups().map(el => el.open) };
+      }
+    };
+  }, [name]);
+  return root;
+}
+
 export function Logbook() {
+  const root = useReadingPosition('log');
   const sel = clamp(G.logSel || 0, 0, SPECIES.length - 1), s = SPECIES[sel], e = G.log[s.id], world = NET.records[s.id];
   return (
-    <div class="screen doc album">
+    <div class="screen doc album" ref={root}>
       <header class="head">
         <Heading icon="book">Logbook</Heading>
         <span class="chip"><Icon k="book" size="s" />{logged()} of {SPECIES.length} species</span>
@@ -376,9 +400,10 @@ function JournalNextStep() {
 }
 
 export function Journal() {
+  const root = useReadingPosition('journal');
   const st = story(), cur = currentQuest(), pr = cur && questProgress(cur);
   return (
-    <div class="screen doc diary">
+    <div class="screen doc diary" ref={root}>
       <header class="head"><Heading icon="book">Journal</Heading><span class="chip"> {Math.min(st.i, QUESTS.length)} of {QUESTS.length} quests</span><ChartedPerks /></header>
       <div class="body panel">
         <div class="col journal-list">

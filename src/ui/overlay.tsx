@@ -60,7 +60,7 @@ function measure(): DOMRect | null {
     const root = document.getElementById('ui');
     uiBox = root?.getBoundingClientRect() ?? null;
     em = root ? parseFloat(getComputedStyle(root).fontSize) || 16 : 16;
-    panels = root ? [...root.querySelectorAll('.hud-left, .mini, .hints, .chat, .toast')].map(e => e.getBoundingClientRect()) : [];
+    panels = root ? [...root.querySelectorAll('.hud-left, .mini, .hints, .chat, .toast, .speech, .prompt-world, .gundeck')].map(e => e.getBoundingClientRect()) : [];
     panels.push(...[...document.querySelectorAll('#touch .tbar, #touch .tact')].map(e => e.getBoundingClientRect()));   // touch buttons
   }
   return uiBox;

@@ -1,6 +1,6 @@
 import { BOATS } from '../econ';
 import type { BoatId } from '../types';
-import type { Fit } from '../models';
+import { eqSig, type Fit } from '../models';
 import { Canvas, boatPreview } from './parts';
 
 const BOAT_ROLES: Record<BoatId, string> = {
@@ -33,7 +33,7 @@ export function BoatPortrait({ id, fit }: { id: BoatId; fit: Fit }) {
   const name = BOATS.find(boat => boat.id === id)!.name;
   return (
     <figure class="boat-portrait" data-boat={id}>
-      <Canvas cls="preview" draw={boatPreview(id, fit)} role="img" aria-label={`${name}, three-quarter view`} />
+      <Canvas cls="preview" draw={boatPreview(id, fit)} when={() => eqSig(id, fit)} role="img" aria-label={`${name}, three-quarter view`} />
       <figcaption class="caps">{BOAT_ROLES[id]}</figcaption>
     </figure>
   );

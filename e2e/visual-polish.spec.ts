@@ -22,8 +22,9 @@ test('Float typography is local, smooth and switchable without losing the pixel 
     if (info.project.name === 'phone') await font.tap({ position });
     else await font.click({ position });
     await expect(font).toContainText(name);
-    expect(await page.locator('#ui').evaluate(e => getComputedStyle(e).getPropertyValue('--font-head'))).toContain(family);
-    if (info.project.name === 'phone') expect(await page.locator('#touch').evaluate(e => getComputedStyle(e).getPropertyValue('--font-head'))).toContain(family);
+    expect(await page.locator('h1').evaluate(e => getComputedStyle(e).fontFamily)).toContain(family);
+    expect(await page.locator('#ui').evaluate(e => getComputedStyle(e).fontFamily)).toContain(name === 'Plain' ? 'system-ui' : 'Onest');
+    if (info.project.name === 'phone') expect(await page.locator('#touch').evaluate(e => getComputedStyle(e).fontFamily)).toContain(family);
   }
   await page.reload();
   await expect.poll(() => page.evaluate(() => window.BR?.SET.font)).toBe('harbour');
@@ -33,7 +34,7 @@ test('a saved pixel-font preference is still honoured', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('bobber-run-settings', JSON.stringify({ font: 'pixel' })));
   await sail(page);
   await expect(page.locator('#ui')).toHaveClass(/pixel/);
-  expect(await page.locator('#ui').evaluate(e => getComputedStyle(e).getPropertyValue('--font-head'))).toContain('Jersey');
+  expect(await page.locator('.hud-bar .coins').evaluate(e => getComputedStyle(e).fontFamily)).toContain('Jersey');
 });
 
 test('every boat has a labelled, uncropped portrait, including the tallest rigs', async ({ page }) => {

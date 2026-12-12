@@ -82,10 +82,10 @@ function inked(ctx: Ctx, s: string, x: number, y: number, u: number, fill: strin
   ctx.lineWidth = 3 * u; ctx.strokeStyle = '#292345'; ctx.strokeText(s, x, y);
   ctx.fillStyle = fill; ctx.fillText(s, x, y);
 }
-/** A name on a small parchment plate, its left end at (x, y): how a chart names its ports. */
+/** A name on a white sticker, its left end at (x, y): how a chart names its ports. */
 function plate(ctx: Ctx, s: string, x: number, y: number, u: number): void {
   font(ctx, 12, u);
-  const w = ctx.measureText(s).width + 9 * u, h = 15 * u;
+  const w = ctx.measureText(s).width + 9 * u, h = 20 * SET.ui * u;
   ctx.beginPath(); ctx.roundRect(x, y - h / 2, w, h, 3 * u);
   ctx.fillStyle = 'rgba(27,42,51,0.35)'; ctx.fill();                     // a soft drop under it
   ctx.beginPath(); ctx.roundRect(x, y - h / 2 - u, w, h, 3 * u);
@@ -444,7 +444,7 @@ function drawTreasure(ctx: Ctx, S: Project, u: number, seen: Seen): void {
   }
 }
 
-// the Old One's lair, a blinking eye once the logbook is well filled
+// the Old One’s lair, an eye once the logbook is well filled
 function drawLair(ctx: Ctx, S: Project, u: number): void {
   if ((logged() < 10 && !G.log.oldone) || !isSeen(LAIR.x, LAIR.y)) return;
   const [x, y] = S(LAIR.x, LAIR.y);
@@ -468,7 +468,7 @@ function drawLabels(ctx: Ctx, pois: Poi[], S: Project, u: number): void {
   for (const p of named) {
     const [x, y] = S(p.x, p.y), port = p.type === 'port', s = p.name;
     font(ctx, port ? 12 : 11, u);
-    const w = ctx.measureText(s).width + (port ? 9 : 4) * u, h = (port ? 16 : 13) * u, gap = (port ? 8 : 6) * u;
+    const w = ctx.measureText(s).width + (port ? 9 : 4) * u, h = (port ? 21 : 18) * u * SET.ui, gap = (port ? 8 : 6) * u;
     const right = fits(x + gap, y - h / 2, x + gap + w, y + h / 2), left = !right && fits(x - gap - w, y - h / 2, x - gap, y + h / 2);
     if (!right && !left) continue;
     const lx = right ? x + gap : x - gap - w;
@@ -629,10 +629,10 @@ const islandAt = (x: number, y: number) => claimableNear(x, y, 10).find(c => Mat
 export function chartAt(x: number, y: number, r: number, target: { at: Point; text: string } | null): Spot {
   const near = (p: Point): boolean => Math.hypot(p.x - x, p.y - y) < r;
   if (near(G.boat)) return { title: 'You', sub: 'Your boat', none: true };
-  if (G.waypoint && near(G.waypoint)) return { title: 'Your waypoint', sub: `${waypointMetres()} m away`, act: 'Click to clear it', clear: true };
+  if (G.waypoint && near(G.waypoint)) return { title: 'Your waypoint', sub: `${waypointMetres()} m away`, act: 'Clear waypoint', clear: true };
   if (target && near(target.at)) return { title: 'Next step', sub: target.text, act: SAIL, snap: target.at };
   const sailor = sailorMarks().find(near);
-  if (sailor) return { title: sailor.name, sub: 'Another sailor', act: 'Click to set a waypoint here' };
+  if (sailor) return { title: sailor.name, sub: 'Another sailor', act: 'Set waypoint here' };
   const fogged = !isSeen(x, y);
   const map = G.maps.find(near);
   if (map) return { title: map.buried ? 'Buried treasure' : 'Treasure', sub: `${map.buried ? 'Buried on the beach: bring your boat close and dig' : 'Marked on a treasure map'} · ${away(map)}`, act: SAIL, snap: map };
@@ -640,11 +640,11 @@ export function chartAt(x: number, y: number, r: number, target: { at: Point; te
   if (esc) return { title: `The ${SPECIES[esc.sp].name} that got away`, sub: `Broke your line on day ${esc.day} · ${away(esc)}`, act: SAIL, snap: esc };
   const region = regionAt(x, y), shut = opensAfter(region);
   if (shut) return { title: `${region.name} (closed)`, sub: `${shut}. Rough water turns boats back until then`, none: true };
-  if (fogged) return { title: `Unexplored: ${region.name}`, sub: `${away({ x, y })}. Sail there to fill in the chart`, act: 'Click to set a waypoint' };
+  if (fogged) return { title: `Unexplored: ${region.name}`, sub: `${away({ x, y })}. Sail here to chart it`, act: 'Set waypoint' };
   const poi = poisNear(x, y, r * 3).filter(near).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   if (poi) {
     const snap = poi.type === 'port' ? poi.dock : poi, where = away(poi);
-    if (!G.found.has(poi.id)) return { title: 'Uncharted place', sub: `${where}. Sail close to put it on your chart`, act: SAIL, snap };
+    if (!G.found.has(poi.id)) return { title: 'Uncharted place', sub: `${where}. Sail closer to chart it`, act: SAIL, snap };
     if (poi.type === 'port') return { title: poi.name, sub: `${poi.shipyard ? 'Port with a shipyard' : 'Port, no shipyard'} · ${where}`, act: SAIL, snap };
     if (poi.type === 'light') return { title: poi.name, sub: `Lighthouse · ${where}`, act: SAIL, snap };
     if (poi.type === 'cove') return { title: poi.name, sub: G.raids[poi.id] !== undefined ? `Pirate cove, raided on day ${G.raids[poi.id]} · ${where}` : `Pirate cove: sink its ships to raid the stash · ${where}`, act: SAIL, snap: poi.anchor };
@@ -656,10 +656,10 @@ export function chartAt(x: number, y: number, r: number, target: { at: Point; te
     // an island and the port on its shore are different things: say which port, so the two don't blur
     const row = ISLANDS.get(isle.key), port = poisNear(isle.x, isle.y, isle.R).find(p => p.type === 'port' && G.found.has(p.id));
     const on = port ? ` · ${port.name} harbour on its shore` : '';
-    return row ? { title: row.name, sub: (row.mine ? 'Your island' : `Held by ${row.title ? row.title + ' ' : ''}${row.owner}`) + on, act: 'Click to view it', island: isle.key }
-      : { title: isle.i === 0 && isle.j === 0 ? 'Alderhaven' : 'Unclaimed island', sub: `For sale · ${money(islandPrice(isle.i, isle.j) ?? 0)}${on}`, act: 'Click to view or buy it', island: isle.key };
+    return row ? { title: row.name, sub: (row.mine ? 'Your island' : `Held by ${row.title ? row.title + ' ' : ''}${row.owner}`) + on, act: 'View island', island: isle.key }
+      : { title: isle.i === 0 && isle.j === 0 ? 'Alderhaven' : 'Unclaimed island', sub: `For sale · ${money(islandPrice(isle.i, isle.j) ?? 0)}${on}`, act: 'View or buy', island: isle.key };
   }
-  return { title: region.name, sub: `${regionAbout(region)} ${away({ x, y })}`.trim(), act: 'Click to set a waypoint' };
+  return { title: region.name, sub: `${regionAbout(region)} ${away({ x, y })}`.trim(), act: 'Set waypoint' };
 }
 
 /** The nearest uncharted landmark, for the sextant. */

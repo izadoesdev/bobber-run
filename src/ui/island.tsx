@@ -118,7 +118,7 @@ export function IslandDialog() {
   const named = f.name.trim().length >= 2, mine = own, why = !row ? (full && !admin ? `Limit reached: ${MAX_ISLANDS} islands.` : short(price)) : null;
   return (
     <div class="center dim-bg">
-      <div class="panel rivets dialog island">
+      <div class="panel dialog island">
         <header class="isl-head">
           {row?.logoUrl && <span class="flag-box"><img class="flag" src={row.logoUrl} alt="" /></span>}
           <div class="grow">

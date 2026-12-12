@@ -160,7 +160,7 @@
 #ui:has(.fishdial) { --dial-y: calc(var(--bottom) + 52px); }
 
 /* Touch tray and action cluster are siblings, so a held Reel never moves between parents. */
-#touch { position: absolute; inset: 0; overflow: hidden; }
+#touch { font-family: var(--font-head); position: absolute; inset: 0; overflow: hidden; }
 .course-pin { position: absolute; width: 30px; height: 30px; transform: translate(-50%,-50%); }
 .tbar, .tact, .tcorner { position: absolute; display: flex; align-items: center; gap: 8px; pointer-events: auto; touch-action: none; }
 .tbar { left: calc(var(--left) + 12px); bottom: max(23px,var(--bottom)); height: 73px; width: min(440px,calc(100% - 24px - var(--left) - var(--right))); border: var(--line); background: var(--milk); border-radius: 26px; box-shadow: var(--lift); gap: 0; padding: 0 4px; }
@@ -169,12 +169,12 @@
 .tb.off { background: var(--divider); color: var(--muted); }
 .tbar .tb.off { background: transparent; }
 .tb .icon, .tglyph { width: 26px; height: 26px; }
-.tbadge { position: absolute; top: -7px; right: 0; min-width: 24px; height: 24px; padding: 2px; background: var(--lime); color: var(--ink); border: 2px solid var(--ink); border-radius: 20px; }
+.tbadge { font: 800 .8125rem/1.1 var(--font-body); position: absolute; top: -7px; right: 0; min-width: 24px; height: 24px; padding: 2px; background: var(--lime); color: var(--ink); border: 2px solid var(--ink); border-radius: 20px; }
 .tact, .tcorner { right: calc(var(--right) + 16px); bottom: max(23px,var(--bottom)); }
 .tcorner.top { top: calc(var(--top) + 12px); bottom: auto; }
 .extras { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 9px; max-width: min(330px, 100vw - 135px); }
 .extras .tb { flex: 0 0 56px; min-height: 56px; border-radius: 18px; font-size: max(12px, .8125rem); }
-.tb.main { width: 84px; height: 84px; font: var(--verb); }
+.tb.main { width: 84px; height: 84px; font: var(--verb); font-size: min(1.375rem,22px); }
 .tb.main .icon { width: 37px; height: 37px; }
 .tb:is(.main,.use,.fire):not(.off) { background: var(--lime); }
 .touch :is(.first-hint,.bait-tag,.gundeck,.gun-notes,.card .continue) { display: none; }

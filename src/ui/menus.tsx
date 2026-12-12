@@ -50,9 +50,9 @@ const PickCell = ({ i, sel, set, cls, children }: { i: number; sel: number; set:
 function NewVoyageConfirm() {
   const v = savedVoyage(), set = (i: number) => { G.newConfirm = i; };
   return (
-    <div class="panel rivets menu-box confirm" role="alertdialog" aria-labelledby="new-q">
+    <div class="panel menu-box confirm" role="alertdialog" aria-labelledby="new-q">
       <h2 id="new-q">Start a new voyage?</h2>
-      <p class="muted">{v ? `This erases day ${v.day}, including ${v.caught} fish caught and ${v.species} species logged.` : 'This erases your saved voyage.'} This can't be undone.</p>
+      <p class="muted">{v ? `This erases your day ${v.day} voyage, including ${v.caught} fish caught and ${v.species} species logged.` : 'This erases your saved voyage.'} This can't be undone.</p>
       <div class="menu row">
         {['Keep my voyage', 'Start over'].map((s, i) => (
           <button data-track={i ? 'new-voyage-confirm' : 'new-voyage-keep'} class={'item' + (i === G.newConfirm ? ' sel' : '') + (i ? ' danger' : '')}
@@ -255,7 +255,7 @@ export function Online() {
     : p?.guest ? 'Guest voyage. Create an account to save across devices.'
     : `Signed in as ${p?.email || 'a sailor'}. Your save follows you to any device.`;
   return (
-    <div class="center dim-bg"><div class="panel rivets dialog online">
+    <div class="center dim-bg"><div class="panel dialog online">
       <h1>{G.needName ? 'Pick a name' : 'Online'}</h1>
       {G.needName && <p class="good">Sailors see your name over your boat and in chat.</p>}
       {!G.needName && <p class="row"><span class={'dot ' + NET.status} />{status}</p>}
@@ -335,7 +335,7 @@ export function Talk({ t }: { t: TalkState }) {
 
 export function Cheats() {
   return (
-    <div class="center dim-bg"><div class="panel rivets dialog cheats">
+    <div class="center dim-bg"><div class="panel dialog cheats">
       <h1>Cheats</h1>
       <div class={'cheat-input' + (G.cheatErr ? ' err' : '')}>{G.cheatBuf || ''}<span class="caret" /></div>
       <p class="help">{G.cheatErr ? 'Unknown code. Choose one below.' : 'Type a code and press Enter.'}</p>
@@ -347,7 +347,7 @@ export function Cheats() {
 
 export function Finale() {
   return (
-    <div class="center dim-bg"><div class="panel rivets dialog finale">
+    <div class="center dim-bg"><div class="panel dialog finale">
       <div class="logo still">The Grand Harbour</div>
       <p>Lanterns hang over every quay. The Old One watches from the harbour gate, and boats come from all along the coast to sell their catch in Alderhaven.</p>
       {!currentQuest() && <p>At the end of the quay, Nell sits with her feet over the water, telling anyone who will listen about her grandchild.</p>}
@@ -365,7 +365,7 @@ export function Finale() {
 
 export function Sunk() {
   return (
-    <div class="sunk"><div class="panel rivets sunk-card">
+    <div class="sunk"><div class="panel sunk-card">
       <Icon k="anchor" size="l" /><h1>Your boat sank</h1><p>{G.sunkMsg}.</p><p class="muted">Hull repaired to 75%.</p>
     </div></div>
   );

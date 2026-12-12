@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'preact/hooks';
 // The leaderboard: the coast's top captains by species logged, world records, heaviest fish, fish caught and coins
 // earned, with your own rank underneath. Each tab is fetched once when shown and kept for half a minute.
 import { G } from '../game';
@@ -55,11 +56,13 @@ function ThisWeek() {
   );
 }
 export function Leaderboard() {
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => { nav.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [G.leaderTab]);
   const tab = G.leaderTab % BOARDS.length, b = BOARDS[tab], { data, loading } = b.by === 'week' ? { data: null, loading: false } : fetched<Leaders>(b.by, () => leaders(b.by as LeaderBy));
   return (
     <div class="screen paper doc leaders">
       <header class="head"><h1>Leaderboard</h1><span class="chip">{b.what}</span></header>
-      <nav class="tabs">
+      <nav class="tabs" ref={nav}>
         {BOARDS.map((x, i) => <button data-track={`leaders-${x.label}`} class={'tab' + (i === tab ? ' on' : '')} onClick={() => { G.leaderTab = i; }}>{x.label}</button>)}
       </nav>
       <div class="body panel">

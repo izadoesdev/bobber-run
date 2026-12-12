@@ -101,7 +101,7 @@ export const Fish = ({ sp, size = '', cls = '' }: { sp: number; size?: IconSize;
 
 export const Wordmark = () => <span class="wordmark"><img alt="" src="/bobber.svg" />Bobber <span>Run</span></span>;
 
-/** A coloured signal flag identifies the section, including when the rest of the header wraps. */
+/** Sheet headings carry a service icon, free-standing titles use lettering alone. */
 export const Heading = ({ icon, children }: { icon: string; children: ComponentChildren }) =>
   <h1 class="heading"><span class="signal"><Icon k={icon} size="s" /></span>{children}</h1>;
 
@@ -148,7 +148,7 @@ export const Hint = ({ k, k2, pad, children }: { k: string; k2?: string; pad?: s
 );
 
 // prompt tokens -> [default key, pad button]: "[E] Dock at X" -> keycap + text
-const PROMPT_KEYS: Record<string, [string, string]> = { SPACE: [' ', 'A'], E: ['e', 'X'], Q: ['q', 'R3'], B: ['b', 'RB'] };
+const PROMPT_KEYS: Record<string, [string, string]> = { SPACE: [' ', 'A'], E: ['e', 'X'], Q: ['q', 'R3'], B: ['b', 'RB'], R: ['r', 'L3'] };
 /**
  * On touch screens the controls are buttons, not keys: "[SPACE] Cast for Perch" reads "Cast for Perch", "Hold [SPACE]
  * to reel" reads "Hold the button to reel", and "press Space to cast" in dialogue reads "tap Cast".
@@ -162,10 +162,10 @@ export function forTouch(s: string): string {
     .replace('[H] to show it.', 'Use Settings to show it.')
     .replace(/press (?:\[SPACE\]|Space) to cast/gi, 'tap Cast').replace(/press (?:\[E\]|E) to dock/gi, 'tap Dock')
     .replace(/press (?:\[SPACE\]|Space) again/gi, 'tap again').replace(/press (?:\[\w+\]|Space|E)/gi, 'tap')
-    .replace(/Hold \[SPACE\]/g, 'Hold the button').replace(/\s*\[[A-Z]+\]\s*/g, ' ').trim();
+    .replace(/Hold \[SPACE\]/g, 'Hold Reel').replace(/\s*\[[A-Z]+\]\s*/g, ' ').trim();
 }
 export const keyed = (s: string) => forTouch(s).split(/(\[[^\]]+\])/).map(part => {
-  if (!part.startsWith('[')) return part;
+  if (!/^\[(SPACE|[A-Z])\]$/.test(part)) return part;
   const name = part.slice(1, -1), [k, pad] = PROMPT_KEYS[name] || [name.toLowerCase()];
   return <Key k={k} pad={pad} />;
 });
