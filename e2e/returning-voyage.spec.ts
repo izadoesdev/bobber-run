@@ -259,3 +259,18 @@ for (const layout of ['landscape', 'portrait'] as const) {
     await page.screenshot({ path: test.info().outputPath(`returning-${layout}-journal.png`), animations: 'disabled' });
   });
 }
+
+// A busy device (or a software-rendered test browser) can hold the next game frame back for seconds. A screen opened
+// at sea shows at once, not on the first frame after its code arrives.
+test('the journal and port open without waiting for another game frame @both', async ({ page }) => {
+  await sail(page);
+  await page.evaluate(async () => {
+    const next = requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = () => 0;                      // the game loop stops after the frame already queued
+    await new Promise(done => next(() => next(done)));
+  });
+  await page.evaluate(() => { const { G, tick } = window.BR; G.journalBack = 'play'; G.mode = 'journal'; tick(0); });
+  await expect(page.getByRole('heading', { name: 'Journal', exact: true })).toBeVisible();
+  await page.evaluate(() => { const { G, GAME, homePort, tick } = window.BR; G.talk = null; G.mode = 'play'; GAME.dock(homePort()); tick(0); });
+  await expect(page.getByRole('button', { name: /Leave port/i })).toBeVisible();
+});

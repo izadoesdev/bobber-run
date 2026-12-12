@@ -47,10 +47,21 @@ export function drawUI(): void {
   if (lastMode !== G.mode) books?.endReadingExcursion(G.mode);
   dirty = false; lastMode = G.mode; lastAt = now;
   render(<App />, root);
+  if (G.mode === 'play' && !fetched) {
+    fetched = true;
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(fetchScreens); else setTimeout(fetchScreens, 1000);
+  }
   if (G.mode === 'play' && nextFish < SPECIES.length && !warming && typeof requestIdleCallback === 'function') {
     warming = true;
     requestIdleCallback(warmFish);
   }
+}
+
+// The screens a voyage opens first (the port, the books, a sea encounter) load once sailing has started and the page
+// is idle: off the first frame's path, yet in place before the player docks or opens the journal.
+let fetched = false;
+function fetchScreens(): void {
+  for (const screen of [Port, Journal, Chart, Logbook, Ship, EncounterDialog]) screen.preload().catch(() => {});
 }
 
 // The logbook needs every voxel sprite on its first frame. Populate the shared
