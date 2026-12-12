@@ -8,7 +8,7 @@
 // gunboat, a dreadnought, a destroyer, a missile cruiser and an aircraft carrier (navyVox, for models.ts), whose jets
 // fly as planeVox.
 import { Vox, mat } from './voxel';
-import { M, HAIR, EYE, SAIL_MATS, buildHull, cloneVox, sail, weather } from './models';
+import { M, HAIR, EYE, SAIL_MATS, enamel, buildHull, cloneVox, sail, weather } from './models';
 
 export type PirateHull = 'sloop' | 'brig' | 'galleon' | 'ketch' | 'galley';
 /** Hulls only your navy builds: steel and steam, from a patrol cutter to an aircraft carrier. */
@@ -284,7 +284,7 @@ function gunTurret(V: Vox, u: number, z: number, r: number, aft: boolean, len: n
 }
 /** A funnel of radius r at u, from layer z0 up to z1, capped in black. */
 function stack(V: Vox, u: number, z0: number, z1: number, r: number): void {
-  for (let z = z0; z <= z1; z++) for (let du = -3; du <= 3; du++) for (let dv = -3; dv <= 3; dv++) if (Math.hypot(du, dv) <= r + 0.3) V.set(u + du, dv, z, z >= z1 - 1 ? M.coal : GREY_HULL);
+  for (let z = z0; z <= z1; z++) for (let du = -3; du <= 3; du++) for (let dv = -3; dv <= 3; dv++) if (Math.hypot(du, dv) <= r + 0.3) V.set(u + du, dv, z, z >= z1 - 1 ? M.coal : z >= z1 - 3 ? M.bone : GREY_HULL);
 }
 /**
  * A coast guard cutter: a fast white hull with a slanting red stripe down her bows, a bridge with wings, a radar mast,
@@ -294,8 +294,8 @@ function patrol(_s: Scheme, k: number, white: boolean): Vox {
   const V = new Vox(-30, 32, -10, 10, 26);
   buildHull(V, { HL: 26, HB: 7.5, HZ: 5, ...steel(WHITE_HULL), deckZ: 4, entry: 0.65, sternPow: 2, rake: 0.08 });
   for (let u = 4; u <= 24; u++) for (let v = -9; v <= 9; v++) for (let z = 2; z <= 7; z++) {               // the racing stripe up her topsides and over the rail: a broad red band, a thin navy one
-    const d = u - 10 - z * 1.5, surface = V.get(u, v, z) === WHITE_HULL && ((v !== 0 && !V.get(u, v + Math.sign(v), z)) || !V.get(u, v, z + 1));
-    if (surface && d >= -2 && d <= 3.5 && (d < 1.5 || d >= 2.5)) V.set(u, v, z, d < 1.5 ? M.redp : NAVY_HULL);
+    const d = u - 6 - z * 1.5, surface = V.get(u, v, z) === enamel(WHITE_HULL) && ((v !== 0 && !V.get(u, v + Math.sign(v), z)) || !V.get(u, v, z + 1));
+    if (surface && d >= -2 && d <= 5 && (d < 3 || d >= 4)) V.set(u, v, z, d < 3 ? M.redp : NAVY_HULL);
   }
   V.box(-6, 8, -4, 4, 5, 9, WHITE_HULL); V.box(-6, 8, -4, 4, 8, 8, M.window); V.box(-1, 8, -5, 5, 10, 10, WHITE_HULL);   // the bridge and its wings
   V.box(2, 2, 0, 0, 11, 20, M.iron); V.box(2, 2, -3, 3, 18, 18, M.iron);                                   // the radar mast
@@ -321,7 +321,7 @@ function gunboat(_s: Scheme, k: number, white: boolean): Vox {
     V.box(u - 2, u + 1, -3, 3, 6, 7, GREY_HULL); V.box(u - 2, u + 1, -3, 3, 6, 6, NAVY_HULL);
     for (let du = -2; du <= 1; du++) for (let dv = -3; dv <= 3; dv++) V.set(u + du, dv, 8, (du + dv + 9) % 2 ? M.coal : M.redp);   // tube mouths, rockets loaded
   }
-  V.box(-4, 3, -3, 3, 5, 8, GREY_HULL); V.box(-4, 3, -3, 3, 7, 7, M.window); V.box(-5, 4, -4, 4, 9, 9, STEEL_DECK);   // the bridge
+  V.box(-4, 3, -3, 3, 5, 8, GREY_HULL); V.box(-4, 3, -3, 3, 7, 7, M.window); V.box(-5, 4, -4, 4, 9, 10, M.bone);   // the bridge
   stack(V, -7, 5, 13, 1.5);
   V.box(0, 0, 0, 0, 10, 18, M.iron);
   pirate(V, 15, -3, 4); pirate(V, -18, 3, 4); pirate(V, -1, 0, 10, true);
@@ -339,7 +339,8 @@ function dreadnought(_s: Scheme, k: number, white: boolean): Vox {
   gunTurret(V, 32, 7, 4, false, 10);
   V.box(16, 24, -4, 4, 7, 8, GREY_HULL); gunTurret(V, 20, 9, 4, false, 10);                               // the superfiring turret on its barbette
   gunTurret(V, -30, 7, 4, true, 10);
-  V.box(4, 14, -5, 5, 7, 13, GREY_HULL); V.box(4, 14, -5, 5, 12, 12, M.window); V.box(8, 14, -7, 7, 14, 14, STEEL_DECK);   // the bridge
+  V.box(4, 14, -5, 5, 7, 13, GREY_HULL); V.box(4, 14, -5, 5, 12, 12, M.window); V.box(4, 14, -7, 7, 14, 14, M.bone);
+  V.box(6, 12, -4, 4, 15, 17, GREY_HULL); V.box(6, 12, -4, 4, 18, 19, M.window); V.box(5, 13, -5, 5, 20, 20, ROOF);   // the bridge
   V.line([10, 0, 14], [10, 0, 32], M.iron); V.line([7, -3, 13], [10, 0, 26], M.iron); V.line([7, 3, 13], [10, 0, 26], M.iron);   // the tripod
   V.box(9, 11, -1, 1, 30, 32, GREY_HULL);
   stack(V, 0, 7, 21, 2); stack(V, -9, 7, 20, 2);
@@ -363,7 +364,8 @@ function cruiser(_s: Scheme, k: number, white: boolean): Vox {
     for (let u = u0; u <= u1; u += 2) for (let v = -3; v <= 3; v += 2) V.box(u, u, v, v + 1, 6, 6, M.white);
   }
   V.box(-8, 14, -6, 6, 6, 9, GREY_HULL); V.box(-8, 14, -6, 6, 9, 9, STEEL_DECK);                           // the deckhouse
-  V.box(-2, 12, -5, 5, 10, 14, GREY_HULL); V.box(2, 12, -5, 5, 13, 13, M.window); V.box(-2, 12, -5, 5, 15, 15, STEEL_DECK);   // the bridge block
+  V.box(-2, 12, -5, 5, 10, 14, GREY_HULL); V.box(2, 12, -5, 5, 13, 13, M.window); V.box(-3, 13, -5, 5, 15, 15, M.bone);
+  for (let z = 16; z <= 20; z++) { const h = 20 - z; V.box(5 - h, 7 + h, -h, h, z, z, ROOF); }   // the bridge block
   for (const v of [-6, 6]) V.box(5, 9, v, v, 10, 13, NAVY_HULL);                                           // radar panels on her sides
   V.box(13, 13, -2, 2, 10, 12, NAVY_HULL);                                                                 // and her front
   for (const [a, b] of [[-3, 3], [3, -3], [-3, -3], [3, 3]]) V.line([4 + a / 3, b, 16], [4, 0, 26], M.iron);   // the lattice mast
@@ -391,10 +393,10 @@ function destroyer(_s: Scheme, k: number, white: boolean): Vox {
     for (let z = 5; z <= top; z++) V.set(u, v, z, z === top || edge ? GREY_HULL : 0);
   }
   V.box(18, 20, -1, 1, 8, 9, GREY_HULL); V.box(21, 26, 0, 0, 9, 9, M.iron);                               // the forecastle gun behind its shield
-  V.box(9, 13, -2, 2, 5, 9, GREY_HULL); V.box(9, 13, -2, 2, 8, 8, M.window); V.box(8, 14, -3, 3, 10, 10, STEEL_DECK);   // the bridge
+  V.box(9, 13, -2, 2, 5, 9, GREY_HULL); V.box(9, 13, -2, 2, 8, 8, M.window); V.box(8, 14, -3, 3, 10, 10, M.bone);   // the bridge
   for (const f of [4, -3, -10]) for (let z = 5; z <= 16; z++) {                                            // three raked funnels
     const u0 = f - Math.floor((z - 5) / 4);
-    for (let du = -1; du <= 1; du++) for (let dv = -1; dv <= 1; dv++) if (Math.abs(du) + Math.abs(dv) < 2 || z < 15) V.set(u0 + du, dv, z, z >= 15 ? M.coal : GREY_HULL);
+    for (let du = -1; du <= 1; du++) for (let dv = -1; dv <= 1; dv++) if (Math.abs(du) + Math.abs(dv) < 2 || z < 15) V.set(u0 + du, dv, z, z >= 15 ? M.coal : z >= 13 ? M.bone : GREY_HULL);
   }
   for (const u of [-16, -22]) {                                                                           // twin torpedo mounts on turntables
     V.box(u - 1, u + 1, -1, 1, 5, 5, M.iron);
@@ -412,11 +414,11 @@ function destroyer(_s: Scheme, k: number, white: boolean): Vox {
  * a fin in navy blue; `hot` lights her afterburner (aloft).
  */
 function jet(V: Vox, u: number, v: number, z: number, hot = false): void {
-  V.box(u - 4, u + 5, v, v, z, z, GREY_HULL); V.set(u + 6, v, z, M.iron);
+  V.box(u - 4, u + 5, v, v, z, z, M.white); V.set(u + 6, v, z, M.iron);
   V.set(u + 2, v, z + 1, M.window); V.set(u + 3, v, z + 1, M.window);
   for (let k = 1; k <= 4; k++) for (let c = 0; c < (k < 3 ? 2 : 1); c++) { const w = u + 1 - (k >> 1) - c; V.set(w, v + k, z, GREY_HULL); V.set(w, v - k, z, GREY_HULL); }
   for (const s of [-1, 1]) for (let k = 1; k <= 2; k++) V.set(u - 4, v + s * k, z, GREY_HULL);
-  V.box(u - 4, u - 3, v, v, z + 1, z + 1, NAVY_HULL); V.set(u - 4, v, z + 2, NAVY_HULL);
+  V.box(u - 4, u - 3, v, v, z + 1, z + 1, NAVY_HULL); V.set(u - 4, v, z + 2, M.redp);
   if (hot) V.set(u - 5, v, z, GLASS);
 }
 /** A jet of a carrier's air wing in flight, for meshes.ts. */
@@ -436,15 +438,15 @@ function carrier(_s: Scheme, k: number, white: boolean): Vox {
   for (let u = -58; u <= 62; u++) {
     const w = Math.round(u > 38 ? Math.max(3, 15 - (u - 38) * 0.5) : 15);
     for (let v = -w; v <= w; v++) {
-      V.set(u, v, 9, FLIGHT);
-      if (Math.abs(v) <= 10 && u > -55 && u < 50) V.box(u, u, v, v, 7, 8, GREY_HULL);                      // the hangar under it
+      V.set(u, v, 9, Math.abs(v) >= w - 1 || u < -56 || u > 60 ? enamel(GREY_HULL) : FLIGHT);
+      if (Math.abs(v) <= 10 && u > -55 && u < 50) V.box(u, u, v, v, 7, 8, enamel(GREY_HULL));                      // the hangar under it
     }
   }
-  for (let u = -54; u <= 58; u += 4) V.box(u, u + 1, 0, 0, 9, 9, M.white);                                // the centre line
-  V.line([-56, 3, 9], [16, -13, 9], M.white); V.line([-56, 10, 9], [22, -6, 9], M.gilt);                // the angled landing deck
-  for (const v of [-5, 5]) V.box(28, 58, v, v, 9, 9, M.iron);                                            // the catapults
+  for (let u = -54; u <= 54; u += 10) V.box(u, u + 5, -1, 1, 9, 9, M.white);                                // the centre line
+  for (const v of [3, 4]) V.line([-56, v, 9], [16, v - 15, 9], M.white); V.line([-56, 10, 9], [22, -6, 9], M.gilt);                // the angled landing deck
+  for (const v of [-5, 5]) V.box(28, 55, v, v + 1, 9, 9, M.white);                                            // the catapults
   V.box(-12, -3, -15, -11, 9, 9, M.ironp);                                                               // the lift
-  V.box(-14, 6, 11, 14, 10, 15, GREY_HULL); V.box(-14, 6, 11, 14, 16, 16, M.window); V.box(-12, 4, 10, 15, 17, 17, M.ironp);   // the island and bridge
+  V.box(-14, 6, 11, 14, 10, 15, GREY_HULL); V.box(-14, 6, 11, 14, 16, 16, M.window); V.box(-13, 5, 10, 15, 17, 17, M.bone);   // the island and bridge
   for (let z = 18; z <= 22; z++) for (let du = -2; du <= 2; du++) for (let dv = 11; dv <= 14; dv++) V.set(-9 + du, dv, z, z >= 21 ? M.coal : GREY_HULL);   // her funnel
   V.box(0, 0, 12, 12, 18, 28, M.iron); V.box(0, 0, 9, 15, 25, 25, M.iron); V.box(-1, 1, 12, 12, 29, 30, M.white);   // the radar mast and radome
   jet(V, 44, -5, 10);
@@ -467,8 +469,7 @@ const WAR_BUILD: Record<WarHull, (s: Scheme, k: number, white: boolean) => Vox> 
 export function navyVox(hull: WarHull): Vox {
   navy = true;
   try {
-    const s = colours().navy, V = WAR_BUILD[hull](s, NAVY_FLAG, false), layer = V.nu * V.nv;
-    for (let i = 0; i + layer < V.d.length; i++) if (V.d[i] === OCHRE && !V.d[i + layer]) V.d[i] = NAVY_HULL;   // a dark rail over the ochre band
+    const V = WAR_BUILD[hull](colours().navy, NAVY_FLAG, false);
     if (hull === 'sloop') {
       V.box(13, 15, 0, 0, 6, 8, 0);                                                                       // the swivel out
       V.box(10, 13, -1, 1, 4, 6, M.plank2); V.box(10, 12, -1, 1, 7, 7, M.gilt); V.box(10, 21, 0, 0, 8, 8, M.gilt); V.set(21, 0, 8, M.iron);   // the long brass gun on its slide
