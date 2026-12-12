@@ -21,7 +21,7 @@ import { Face } from './faces';
 import { ADMIN, teleport } from './admin';
 import type { UpgradeKey } from '../types';
 import { drawChart, compassRose, zoneKnown, chartAt, drawn, type Legend } from './chart';
-import { Canvas, Cell, Fish, Hint, HullStat, Icon, Key, Pips, Stat, forTouch, type DrawFn } from './parts';
+import { Canvas, Cell, Fish, Heading, Hint, HullStat, Icon, Key, Pips, Stat, forTouch, type DrawFn } from './parts';
 import { BoatPortrait } from './boats';
 import type { ComponentChildren } from 'preact';
 
@@ -71,7 +71,7 @@ export function Chart() {
   return (
     <div class="screen paper doc chart-screen">
       <header class="head">
-        <h1>Sea chart</h1>
+        <Heading icon="sextant">Sea chart</Heading>
         <div class="legend">{LEGEND.filter(([k]) => drawn.has(k)).map(([k, el]) => <span key={k}>{el}</span>)}</div>
       </header>
       <div class="chartwrap">
@@ -188,7 +188,8 @@ export function Logbook() {
     <div class="screen paper doc flush">
       <div class="journal">
         <div class="page">
-          <header class="head"><h1>Logbook</h1><span class="muted">{logged()} of {SPECIES.length} species</span></header>
+          <header class="head"><Heading icon="rod">Logbook</Heading><span class="muted">{logged()} of {SPECIES.length} species</span></header>
+          {!logged() && <p class="muted small">Land a fish to record its name and best weight here.</p>}
           <div class="lgrid">{SPECIES.map((sp, i) => (
             <Cell cls="lcell" sel={i === sel} onClick={() => { G.logSel = i; }}>
               <Fish sp={i} size="l" cls={G.log[sp.id] ? '' : 'sil'} />{G.log[sp.id]?.trophy && <Icon k="star" size="s" cls="corner" />}
@@ -283,7 +284,7 @@ export function Ship() {
   return (
     <div class="screen panel rivets">
       <header class="head">
-        <div><h1>{bd.name}</h1><div class="sub">{PAINTS.find(p => p.id === G.paint)?.name} paint. {bd.what}.</div></div>
+        <div><Heading icon="hull">{bd.name}</Heading><div class="sub">{PAINTS.find(p => p.id === G.paint)?.name} paint. {bd.what}.</div></div>
         <div class="row"><span class="caps">Hold worth</span><span class="coins">{money(tot)}</span><span class="muted">{fmtKg(kg)}</span></div>
       </header>
       <div class="body">
@@ -299,7 +300,8 @@ export function Ship() {
           {G.pet && <div class="well pad row"><span class="cat-dot" />Ship's cat: <span class="gold">{G.pet.name}</span><span class="grow" /><Hint k="p">Pet</Hint></div>}
         </div>
         <div class="col">
-          <div class="hold-grid">{Array.from({ length: cp }, (_, i) => {
+          <div class="list-head caps">Fish in the hold · {G.hold.length}/{cp}</div>
+          {G.hold.length > 0 && <div class="hold-grid">{Array.from({ length: cp }, (_, i) => {
             const f = G.hold[i];
             if (!f) return <div class="fcard empty" />;
             return (
@@ -308,14 +310,14 @@ export function Ship() {
                 <span class="badges">{f.gold ? <i style={GOLD_DOT} title="Golden" /> : f.trophy && <Icon k="star" size="s" />}{need.get(f.sp) && <Icon k="map" size="s" />}</span>
               </Cell>
             );
-          })}</div>
-          <div class="well pad row">{sel
+          })}</div>}
+          <div class="well pad row wrap">{sel
             ? <>
               <Fish sp={sel.sp} size="s" /><span class="gold">{SPECIES[sel.sp].name}</span>
               <span>{fmtKg(sel.kg)}{sel.gold ? ', golden' : ''}{sel.trophy ? ', trophy' : ''}{need.get(sel.sp) ? ', wanted for a contract' : ''}</span><span class="grow" />
               <button data-track="release-fish" class="btn" onClick={() => { G.pressed.add('x'); }}>Release<Key k="x" /></button>
             </>
-            : <span class="muted">Your hold is empty. Go fishing!</span>}</div>
+            : <><Icon k="hold" size="l" /><span class="grow">Your hold is empty. <span class="muted">Cast near a school to fill it.</span></span></>}</div>
           {fry > 0 && <div class="well pad row"><span class="grow">{fry} small fish worth under {money(SMALL_FRY)} each. Fish kept for contracts and the harbour stay.</span>
             <button data-track="release-small" class="btn" onClick={releaseSmallFry}>Release small fish</button></div>}
         </div>
@@ -334,7 +336,7 @@ export function Ship() {
         </div>
       </div>
       <footer class="foot">
-        <span class="hints-inline"><Hint k="ArrowLeft" k2="ArrowRight" pad="D-pad">Choose fish</Hint><Hint k="x">Release</Hint></span>
+        <span class="hints-inline">{sel && <><Hint k="ArrowLeft" k2="ArrowRight" pad="D-pad">Choose fish</Hint><Hint k="x">Release</Hint></>}</span>
         <Hint k="Tab" pad="B">Close</Hint>
       </footer>
     </div>
@@ -358,7 +360,7 @@ export function Journal() {
   const st = story(), cur = currentQuest(), pr = cur && questProgress(cur);
   return (
     <div class="screen paper doc">
-      <header class="head"><h1>Journal</h1><span class="muted">Main story · {Math.min(st.i, QUESTS.length)} of {QUESTS.length} quests</span><ChartedPerks /></header>
+      <header class="head"><Heading icon="map">Journal</Heading><span class="muted">Main story · {Math.min(st.i, QUESTS.length)} of {QUESTS.length} quests</span><ChartedPerks /></header>
       <div class="body">
         <div class="col journal-list">
           {cur && <div>

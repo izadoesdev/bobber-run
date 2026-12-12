@@ -10,7 +10,8 @@ import type { BoatDef, BoatId, Fish as FishT, NeedStatus, Port as PortT, PortIte
 import type { Fit } from '../models';
 import { BoatPortrait } from './boats';
 import { drawChart } from './chart';
-import { Canvas, Cell, Fish, Hint, HullStat, Icon, Key, Pips, WX_ICON, boatThumb, cap1, clockText, flashing } from './parts';
+import { Canvas, Cell, Fish, Heading, Hint, HullStat, Icon, Key, Pips, WX_ICON, boatThumb, cap1, clockText, flashing } from './parts';
+import { useEffect, useRef } from 'preact/hooks';
 import { dirTo, money } from '../config';
 import { today, FEATURED_PRICE } from '../today';
 
@@ -207,7 +208,7 @@ function Detail({ p, it }: { p: PortT; it: PortRow | null }) {
   if (!it) return <aside class="detail paper" />;
   const finished = it.kind === 'project' && !!it.pr && projDone(it.pr.id);
   return (
-    <aside class={'detail paper' + (flashing(it.key) ? ' flash' : '')}>
+    <aside key={it.key} class={'detail paper' + (flashing(it.key) ? ' flash' : '')}>
       <DetailVisual p={p} it={it} />
       <h2>{it.kind === 'take' ? `Contract: ${it.label}` : it.label}</h2>
       {it.kind === 'sell' ? <SellDetail p={p} /> : <div class="d-body"><DetailBody it={it} /></div>}
@@ -280,16 +281,23 @@ function Services({ p }: { p: PortT }) {
 
 export function Port({ p }: { p: PortT }) {
   const tabs = portTabs(p), items = portItems(p), cur = items[G.menu.sel], it = isRow(cur) ? cur : null;
+  const nav = useRef<HTMLElement>(null);
+  const tab = G.menu.tab;
+  useEffect(() => {
+    // The receipt shortcut and controller can select a tab beyond the visible strip.
+    const strip = nav.current;
+    if (strip && strip.scrollWidth > strip.clientWidth) strip.querySelector('.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [tab]);
   return (
     <div class="screen port panel rivets">
       <header class="head">
-        <div><h1>{p.name}</h1><Services p={p} /></div>
+        <div><Heading icon="anchor">{p.name}</Heading><Services p={p} /></div>
         <div class="row"><Forecast /><span class="purse"><Icon k="coin" /><span class="coins">{money(G.coinsShown)}</span></span></div>
       </header>
-      <nav class="tabs">
+      <nav class="tabs" aria-label="Port services" ref={nav}>
         <Key k="q" pad="LB" />
         {tabs.map((t, i) => (
-          <button data-track={`port-tab-${t}`} class={'tab' + (i === G.menu.tab ? ' on' : '') + (t === 'SHIPYARD' && !p.shipyard ? ' none' : '')} onClick={() => setTab(i)}>
+          <button data-track={`port-tab-${t}`} aria-current={i === tab ? 'page' : undefined} class={'tab' + (i === tab ? ' on' : '') + (t === 'SHIPYARD' && !p.shipyard ? ' none' : '')} onClick={() => setTab(i)}>
             <Icon k={TAB[t][1]} size="s" />{TAB[t][0]}<span class="tnum">{i + 1}</span>
           </button>
         ))}
@@ -302,7 +310,7 @@ export function Port({ p }: { p: PortT }) {
       </div>
       <footer class="foot">
         <span class="hints-inline">
-          <Hint k="ArrowUp" k2="ArrowDown" pad="D-pad">Choose</Hint><Hint k=" " pad="A">Buy</Hint><Hint k="q" k2="e" pad="LB RB">Switch tab</Hint>
+          <Hint k="ArrowUp" k2="ArrowDown" pad="D-pad">Choose</Hint><Hint k="q" k2="e" pad="LB RB">Switch tab</Hint>
         </span>
         <button data-track="port-leave" class="btn" onClick={leavePort}><Icon k="anchor" size="s" />Leave port<Key k="Escape" pad="B" /></button>
       </footer>
