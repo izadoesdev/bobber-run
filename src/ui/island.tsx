@@ -80,7 +80,7 @@ export function IslandDialog() {
   };
   // a fortune: the first press asks, the second buys; the coins come out of the save once the server agrees
   const buy = () => {
-    if (!f.buying && !admin) { f.buying = true; say(`Buy this island for ${money(price)}? Press Buy again to pay`, false); return; }
+    if (!f.buying && !admin) { f.buying = true; say(`Buy this island for ${money(price)}? Choose Pay to confirm.`, false); return; }
     void run(async () => {
       const r = await buyIsland(key, f.name.trim(), G.stats.caught, G.earned);
       if (!r.ok) return r;
@@ -108,17 +108,17 @@ export function IslandDialog() {
     return r;
   }, f.logo ? 'Saved. Others will see the new flag once a moderator approves it' : 'Saved');
   const release = () => {
-    if (!f.confirm) { f.confirm = true; say('Release it? Anyone can then buy it, and there is no refund. Press again to release', true); return; }
+    if (!f.confirm) { f.confirm = true; say('Release it? Anyone can then buy it, and there is no refund. Confirm release', true); return; }
     void run(() => releaseIsland(key), 'Released');
   };
   // the island's middle is land: head for the open water off its shore nearest the boat
   const landing = () => { const c = claimableAt(key); return c && islandLanding(c, G.boat.x, G.boat.y, (x, y) => heightAt(x, y) < -0.1); };
   const waypoint = () => { const p = landing(); if (p) { setWaypoint(p.x, p.y); closeIsland(); } };
   const sail = () => { const p = landing(); if (!p) return; setWaypoint(p.x, p.y); sailToWaypoint(); closeIsland(); G.mode = 'play'; };
-  const named = f.name.trim().length >= 2, mine = own, why = !row ? (full && !admin ? `You rule ${MAX_ISLANDS} islands already` : short(price)) : null;
+  const named = f.name.trim().length >= 2, mine = own, why = !row ? (full && !admin ? `Limit reached: ${MAX_ISLANDS} islands.` : short(price)) : null;
   return (
     <div class="center dim-bg">
-      <div class="panel rivets dialog island">
+      <div class="panel dialog island">
         <header class="isl-head">
           {row?.logoUrl && <span class="flag-box"><img class="flag" src={row.logoUrl} alt="" /></span>}
           <div class="grow">
@@ -128,19 +128,19 @@ export function IslandDialog() {
           {row?.url && <button data-track="island-visit" class="btn small-btn" onClick={() => visit(row.url!)}>Visit {host(row.url)} ↗</button>}
         </header>
         <div class="scroll">
-          {row?.mine && row.logoPending && <p class="muted small">Your new flag is waiting for review. Other sailors will see it once a moderator approves it.</p>}
+          {row?.mine && row.logoPending && <p class="muted small">Other sailors see your flag after review.</p>}
           {(!row || row.mine) && <IslandForm f={f} onPick={pick} />}
-          {!row && !admin && <p class="muted small">Islands are the end game: the bigger and the nearer Alderhaven, the dearer. Rule up to {MAX_ISLANDS}; build on them for an income and a title. Your name, flag and link show to every sailor.{left !== null && ` Earnings counted for you: ${money(left)}.`}</p>}
+          {!row && !admin && <p class="muted small">Large islands near Alderhaven cost more. Own up to {MAX_ISLANDS} and build for income. All sailors see your name, flag and link.{left !== null && ` Earnings counted for you: ${money(left)}.`}</p>}
           {own && <AtIsland islandKey={key} name={own.name} have={own.buildings} landed={realmDockAt(G.boat.x, G.boat.y)?.key === key} />}
           {row && <Buildings have={mine?.buildings ?? row.buildings} income={islandIncome(i, j, mine?.buildings ?? row.buildings)} build={mine ? build : null} short={short} busy={f.busy} berth={berth(key)} />}
-          {!row && NET.profile?.guest && <p class="why left">Sign in to buy islands, so yours stay yours on any device.</p>}
+          {!row && NET.profile?.guest && <p class="why left">Sign in to buy an island and keep it across devices.</p>}
           {f.msg && <p class={f.msg.bad ? 'why left' : 'good'}>{f.msg.s}</p>}
         </div>
         <footer class="foot">
           <button data-track="island-waypoint" class="btn" onClick={waypoint}>Set waypoint</button>
           {G.islandBack !== 'port' && <button data-track="island-sail" class="btn" onClick={sail}>Sail there</button>}
-          {row?.mine && <button data-track="island-release" class={'btn' + (f.confirm ? ' danger' : '')} disabled={f.busy} onClick={release}>{f.confirm ? 'Press again to release' : 'Release'}</button>}
-          {row && !row.mine && <button data-track="island-report" class="btn small-btn" disabled={f.busy} onClick={() => run(() => reportIsland(key), 'Thanks. A moderator will take a look')}>Report</button>}
+          {row?.mine && <button data-track="island-release" class={'btn' + (f.confirm ? ' danger' : '')} disabled={f.busy} onClick={release}>{f.confirm ? 'Confirm release' : 'Release'}</button>}
+          {row && !row.mine && <button data-track="island-report" class="btn small-btn" disabled={f.busy} onClick={() => run(() => reportIsland(key), 'Report sent for review.')}>Report</button>}
           <span class="grow" />
           <button data-track="island-close" class="btn" onClick={closeIsland}>Close</button>
           {!row && why && <span class="why small">{why}</span>}
@@ -162,7 +162,7 @@ function IslandForm({ f, onPick }: { f: Form; onPick: (e: Event) => void }) {
       <span class="row">
         {f.logo && <span class="flag-box"><img class="flag" src={f.logo.url} alt="New flag" /></span>}
         <label class="btn small-btn">{f.logo ? 'Choose another' : 'Choose image'}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onChange={onPick} /></label>
-        <span class="muted small">Any picture becomes a 32×32 pixel flag.</span>
+        <span class="muted small">Flags are 32×32 pixels.</span>
       </span>
     </div>
   );
@@ -173,7 +173,7 @@ const berth = (key: string): boolean => { const c = claimableAt(key); return !!c
 /** An island's buildings: what's built, and on your own island what you can build next, with its cost and income. */
 function Buildings({ have, income, build, short, busy, berth }: { have: readonly string[]; income: number; build: ((b: BuildingId) => void) | null; short: (cost: number) => string | null; busy: boolean; berth: boolean }) {
   const ids = build ? BUILDING_IDS : BUILDING_IDS.filter(b => have.includes(b));
-  if (!ids.length) return <p class="muted small">Nothing built here yet.</p>;
+  if (!ids.length) return <p class="muted small">No buildings yet.</p>;
   return (
     <div class="isl-builds">
       <p class="caps small">Buildings{income > 0 && ` · ${money(income)} a minute`}</p>
@@ -210,7 +210,7 @@ function AtIsland({ islandKey, name, have, landed }: { islandKey: string; name: 
   return (
     <div class="isl-here">
       <IslandTreasury islandKey={islandKey} />
-      {landed && have.includes('market') && <div class="row isl-act"><span class="grow">Sell your catch at {name}'s market (a third over a fair price)</span>
+      {landed && have.includes('market') && <div class="row isl-act"><span class="grow">Sell your catch at {name}'s market (30% above base)</span>
         <button data-track="island-sell" class="btn small-btn" disabled={!sale.n} onClick={() => sellAtRealm(name)}>{sale.n ? `Sell ${sale.n} · ${money(sale.tot)}` : 'Nothing to sell'}</button></div>}
       {landed && have.includes('shipyard') && boats.length > 1 && <div class="row isl-act"><span class="grow">Change boats</span>
         {boats.map(b => <button data-track={`island-board-${b.id}`} key={b.id} class="btn small-btn" disabled={G.boatId === b.id} onClick={() => boardOwned(b)}>{b.name}</button>)}</div>}

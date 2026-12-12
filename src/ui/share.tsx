@@ -27,43 +27,62 @@ function link(c: CatchCard): string {
 }
 const load = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
-/** A postcard at link-preview size. Use the same paper, ink and enamel as the in-game specimen card. */
+/** A postcard at link-preview size. Use the same sticker and tank as the in-game specimen card. */
 async function picture(c: CatchCard): Promise<Blob> {
   const W = 1200, H = 630, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d')!, sp = SPECIES[c.fish.sp], v = variantName(c.fish.variant);
   const theme = getComputedStyle(document.getElementById('ui')!);
   const colour = (id: string) => theme.getPropertyValue('--' + id).trim();
   const [fish, mark] = await Promise.all([load(fishIcon(c.fish.sp)), load('/bobber.svg'),
-    ...['64px Jersey', '600 64px Fraunces', '700 40px "Nunito Sans"'].map(f => document.fonts.load(f).catch(() => []))] as const);
-  const ink = colour('paper-ink'), deck = colour('deck'), gold = colour('gold');
-  g.fillStyle = deck; g.fillRect(0, 0, W, H);
-  g.fillStyle = colour('paper'); g.fillRect(26, 110, W - 52, 494);
-  g.fillStyle = '#c2e5d9'; g.fillRect(26, 110, 470, 494);
-  g.fillStyle = '#28767626';
-  for (let y = 142; y < 604; y += 40) g.fillRect(26, y, 470, 2);
+    ...['64px Lilita', '700 40px Onest'].map(f => document.fonts.load(f).catch(() => []))] as const);
+  const ink = colour('ink'), milk = colour('milk'), lime = colour('lime');
+  const pill = (x: number, y: number, w: number, h: number, r: number, fill: string) => {
+    g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill();
+    g.lineWidth = 6; g.strokeStyle = ink; g.stroke();
+  };
+  g.fillStyle = '#6458c9'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#766add';
+  for (let y = 10; y < H; y += 24) for (let x = 10; x < W; x += 24) {
+    g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
+  }
+  pill(40, 134, W - 80, 456, 42, ink);
+  pill(40, 124, W - 80, 456, 42, milk);
+  g.save();
+  g.beginPath(); g.roundRect(68, 152, 442, 400, 28); g.clip();
+  for (const [x, y, fill] of [[0, 180, '#cdf8ff'], [380, 435, '#86e3fa'], [80, 475, '#55c5f8']] as const) {
+    g.fillStyle = fill; g.beginPath(); g.arc(x, y + 900, 1000, 0, Math.PI * 2); g.fill();
+  }
   g.imageSmoothingEnabled = false;
-  const s = Math.min(394 / fish.width, 340 / fish.height);
-  g.drawImage(fish, 261 - fish.width * s / 2, 357 - fish.height * s / 2, fish.width * s, fish.height * s);
-  g.drawImage(mark, 30, 15, 100, 80);
-  g.fillStyle = gold; g.font = '64px Jersey, monospace'; g.fillText('Bobber Run', 144, 76);
-  g.fillStyle = colour('text'); g.font = '700 28px "Nunito Sans", sans-serif'; g.textAlign = 'right';
-  g.fillText(location.host || 'bobber.databuddy.cc', W - 50, 65, 660);
+  const s = 435 / fish.width;
+  g.translate(289, 350); g.rotate(-.13);
+  g.drawImage(fish, -fish.width * s / 2, -fish.height * s / 2, fish.width * s, fish.height * s);
+  g.restore();
+  g.drawImage(mark, 40, 12, 92, 92);
+  g.fillStyle = milk; g.font = '68px Lilita'; g.lineWidth = 10; g.lineJoin = 'round';
+  g.strokeText('Bobber Run', 144, 82); g.fillText('Bobber Run', 144, 82);
+  g.font = '700 28px Onest'; g.textAlign = 'right';
+  g.fillText(location.host || 'bobber.databuddy.cc', W - 50, 70, 660);
   g.textAlign = 'left';
-  const x = 544, width = W - x - 62;
-  g.fillStyle = ink; g.font = '600 64px Fraunces, serif'; g.fillText((v ? v + ' ' : '') + sp.name, x, 234, width);
-  g.font = '700 44px "Nunito Sans", sans-serif'; g.fillText(fmtKg(c.fish.kg), x, 308, width / 2);
-  if (c.stars) { g.fillStyle = colour('paper-gold'); g.font = '48px sans-serif'; g.fillText('★'.repeat(c.stars) + '☆'.repeat(3 - c.stars), x + width / 2, 308); }
+  const x = 548, width = W - x - 70;
+  const name = (v ? v + ' ' : '') + sp.name;
+  g.fillStyle = ink;
+  for (let size = 68; size >= 28; size -= 2) {
+    g.font = `${size}px Lilita`; if (g.measureText(name).width <= width) break;
+  }
+  g.fillText(name, x, 234);
+  g.font = '700 44px Onest'; g.fillText(fmtKg(c.fish.kg), x, 308);
+  if (c.stars) { g.font = '48px sans-serif'; g.fillText('★'.repeat(c.stars) + '☆'.repeat(3 - c.stars), x + width / 2, 308); }
   const tags = [sp.legend && 'Legendary', c.first && 'New species', c.record && 'Personal best', c.fish.trophy && 'Trophy', c.fish.gold && 'Golden'].filter(Boolean) as string[];
-  let tx = x, ty = 362;
-  g.font = '700 24px "Nunito Sans", sans-serif';
+  let tx = x, ty = 342;
+  g.font = '700 24px Onest, sans-serif';
   for (const t of tags) {
     const w = g.measureText(t).width + 28;
     if (tx + w > x + width) { tx = x; ty += 54; }
-    g.fillStyle = deck; g.fillRect(tx, ty, w, 44); g.fillStyle = gold; g.fillText(t, tx + 14, ty + 31);
+    pill(tx, ty, w, 44, 22, lime); g.fillStyle = ink; g.fillText(t, tx + 14, ty + 31);
     tx += w + 12;
   }
-  g.fillStyle = colour('paper-muted'); g.fillRect(x, 496, width, 2);
-  g.font = '700 30px "Nunito Sans", sans-serif'; g.fillText(`Caught by ${byName()}`, x, 552, width);
+  g.fillStyle = colour('divider'); g.fillRect(x, 480, width, 2);
+  g.fillStyle = ink; g.font = '700 30px Onest, sans-serif'; g.fillText(`Caught by ${byName()}`, x, 536, width);
   return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('no image')), 'image/png'));
 }
 
@@ -79,10 +98,11 @@ async function share(c: CatchCard): Promise<void> {
     if (navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], text, url }); how = 'native'; } catch { return; }   // closing the sheet isn't a share
     } else {
-      try { await navigator.clipboard.writeText(`${text} ${url}`); } catch { /* no clipboard: the picture still saves */ }
+      let copied = false;
+      try { await navigator.clipboard.writeText(`${text} ${url}`); copied = true; } catch { /* no clipboard: the picture still saves */ }
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      toast('Link copied and picture saved', 'good');
+      toast(copied ? 'Picture saved and link copied' : 'Picture saved', 'good');
     }
     track('share_clicked', { species: sp.id, how, why: shareWhy(c) ?? 'record', ...(c.stars && { stars: c.stars }), ...(c.fish.variant && { variant: c.fish.variant }) });
   } finally { busy = false; }

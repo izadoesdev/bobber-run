@@ -121,7 +121,7 @@ function sailing(): void {
 function toggleHud(): void {
   SET.hud = !SET.hud; savePrefs(); sfx('select');
   G.toasts = G.toasts.filter(t => !t.s.startsWith('Interface '));
-  toast(SET.hud ? 'Interface shown' : 'Interface hidden. Press H to bring it back');
+  toast(SET.hud ? 'Interface shown' : 'Interface hidden. [H] to show it.');
 }
 
 function documentGamepadInput(): void {

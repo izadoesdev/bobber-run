@@ -37,7 +37,7 @@ const FS = `#version 300 es
 precision highp float;
 uniform sampler2D u_h, u_c, u_fog;
 uniform vec2 u_hsz, u_csz, u_view, u_origin, u_fogAt;
-uniform float u_wpp, u_dpr, u_vig, u_fogOn;
+uniform float u_wpp, u_dpr, u_fogOn;
 in vec2 v_uv;
 flat in float v_slot;
 flat in float v_step;
@@ -74,16 +74,20 @@ void main() {
   vec3 deep = B(0.0, v_uv), mid = B(1.0, v_uv), shal = B(2.0, v_uv), sand = B(3.0, v_uv), grass = B(4.0, v_uv), forest = B(5.0, v_uv), rock = B(6.0, v_uv);
   vec3 col;
   if (h < 0.0) {
-    // water: deep to shallow in soft steps, then light waterlines following the coast, fading where they'd crowd
-    col = mix(deep, mid, smoothstep(-0.5, -0.3, h));
-    col = mix(col, shal, smoothstep(-0.2, -0.05, h));
+    // Narrow transitions keep different depths distinct even on the minimap.
+    deep = mix(deep, vec3(.14, .43, .88), .92);
+    mid = mix(mid, vec3(.13, .52, .93), .92);
+    shal = mix(shal, vec3(.39, .92, .80), .92);
+    col = mix(deep, mid, smoothstep(-.52, -.48, h));
+    col = mix(col, vec3(.14,.67,.95), smoothstep(-.33, -.31, h));
+    col = mix(col, vec3(.14,.81,.91), smoothstep(-.19, -.17, h));
+    col = mix(col, shal, smoothstep(-.10, -.08, h));
     vec3 lineCol = mix(shal, vec3(1.0), 0.55);
     float room = 0.05 / perPx;                  // px between neighbouring waterlines
     float fade = smoothstep(2.5, 6.0, room);
     col = mix(col, lineCol, 0.5 * iso(h, -0.045, perPx, 1.3 * lw) * fade);
     col = mix(col, lineCol, 0.3 * iso(h, -0.1, perPx, 1.1 * lw) * fade);
     col = mix(col, lineCol, 0.16 * iso(h, -0.18, perPx, 1.0 * lw) * fade);
-    col = sat(col, 1.25) * 1.04;                // a little brighter and bluer than the ground palette
     col = mix(col, vec3(1.0), 0.35 * smoothstep(-0.03, -0.004, h));   // surf
     // ice floes in the far north: ragged patches in deep water
     float cold = clamp((-world.y - 1300.0) / 1000.0, 0.0, 1.0);
@@ -112,8 +116,8 @@ void main() {
     col = mix(col, col * 0.7, 0.35 * cline * fade);
   }
   // the inked shoreline
-  col = mix(col, vec3(0.106, 0.165, 0.2), 0.85 * iso(h, 0.0, perPx, 1.5 * lw));
-  // the sea not seen yet: blank parchment, its edge ragged and singed like a chart still being drawn
+  col = mix(col, vec3(.16, .14, .27), 0.85 * iso(h, 0.0, perPx, 1.5 * lw));
+  // the sea not seen yet: lavender dots, aligned to the chart
   if (u_fogOn > 0.5) {
     // the 32-unit cells, blurred over nine taps so the edge runs smooth, then roughened with soft noise
     vec2 fuv = (world - u_fogAt + ${FOG_HALF}.0) / ${FOG_HALF * 2}.0, o = vec2(28.0 / ${FOG_HALF * 2}.0);
@@ -122,9 +126,10 @@ void main() {
     f /= 9.0;
     float rag = (vnoise(world / 46.0) - 0.5) * 0.45 + (vnoise(world / 13.0) - 0.5) * 0.2;
     float s = smoothstep(0.42, 0.58, f + rag);
-    vec3 paper = vec3(0.90, 0.85, 0.73) * (0.97 + 0.05 * hash(floor(gl_FragCoord.xy / (2.0 * u_dpr))));
-    col = mix(paper, col, s);
-    col = mix(col, vec3(0.45, 0.32, 0.19), 0.6 * s * (1.0 - s) * 4.0);   // a singed rim where the known meets the blank
+    float dotDist = length(mod(world / (u_wpp * lw), 24.0) - 12.0);
+    vec3 fog = mix(vec3(0.78, 0.74, 1.0), vec3(0.89, 0.87, 1.0), smoothstep(1.5, 2.5, dotDist));
+    col = mix(fog, col, s);
+    col = mix(col, vec3(.39,.35,.79), 2.0 * s * (1.0 - s));
   }
   // a region not open yet: greyed under a storm hatch, as if the chart were warning you off
   float shut = 1.0 - texture(u_c, cuv(0.0)).a;
@@ -133,11 +138,6 @@ void main() {
     col = mix(col, sat(col, 0.35) * vec3(0.72, 0.74, 0.8), 0.7 * shut);
     col = mix(col, vec3(0.2, 0.22, 0.28), 0.28 * stripe * shut);
   }
-  // the full chart darkens a little toward its frame
-  vec2 fc = vec2(gl_FragCoord.x, u_view.y - gl_FragCoord.y), edge = min(fc, u_view - fc);
-  col *= mix(1.0, mix(0.8, 1.0, smoothstep(0.0, 70.0 * u_dpr, min(edge.x, edge.y))), u_vig);
-  // a faint print grain
-  col *= 0.985 + 0.03 * hash(floor(gl_FragCoord.xy / max(1.0, u_dpr)));
   o = vec4(col, 1.0);
 }`;
 
@@ -280,7 +280,7 @@ export const terrainSettled = (): boolean => complete && !arrived.length && !fog
  * Missing tiles are built while `budget` ms last, nearest the centre first; until then a coarser level stands in.
  * Returns false where the GPU can't draw it (the caller fills the sea).
  */
-export function drawTerrain(ctx: CanvasRenderingContext2D, w: number, h: number, wx0: number, wy0: number, wpp: number, dpr: number, budget: number, vignette = false, fogOn = true): boolean {
+export function drawTerrain(ctx: CanvasRenderingContext2D, w: number, h: number, wx0: number, wy0: number, wpp: number, dpr: number, budget: number, fogOn = true): boolean {
   if (!init() || !gl || !glc || !prog) return false;
   const g = gl, t0 = performance.now();
   if (openKey() !== builtFor) {                             // regions opened (or a save loaded): sample everything again
@@ -329,7 +329,7 @@ export function drawTerrain(ctx: CanvasRenderingContext2D, w: number, h: number,
   // largest size any chart asked for, and a smaller view drawn at its top-left put the fog and floes hundreds of units off
   g.viewport(0, 0, w, h);
   g.disable(g.BLEND);
-  g.clearColor(0.31, 0.45, 0.54, 1); g.clear(g.COLOR_BUFFER_BIT);
+  g.clearColor(0.89, 0.87, 1.0, 1); g.clear(g.COLOR_BUFFER_BIT);
   // uploads first: they bind on whatever unit is active, and the fog's, done after the units were set, put the fog
   // texture in the colour atlas's place (the whole chart went black for a frame each time new sea was seen)
   uploadFog(g, wx0 + w * wpp / 2, wy0 + h * wpp / 2);
@@ -345,7 +345,6 @@ export function drawTerrain(ctx: CanvasRenderingContext2D, w: number, h: number,
   g.uniform2f(prog.u.u_origin!, wx0, wy0);
   g.uniform1f(prog.u.u_wpp!, wpp);
   g.uniform1f(prog.u.u_dpr!, dpr);
-  g.uniform1f(prog.u.u_vig!, vignette ? 1 : 0);
   g.bindVertexArray(vao);
   g.bindBuffer(g.ARRAY_BUFFER, inst);
   g.bufferData(g.ARRAY_BUFFER, instData.subarray(0, n * 10), g.STREAM_DRAW);

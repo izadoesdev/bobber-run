@@ -153,9 +153,9 @@ function onImpact(speed: number, at: { x: number; y: number; nx: number; ny: num
   if (dmg <= 0 || G.god) return;
   const taken = Math.min(dmg, Math.max(0, G.boat.hp));   // the hull bottoms out at zero
   G.boat.hp -= taken;
-  toast(`Crash! -${taken} hull`, 'bad');
+  toast(`Collision: −${taken} hull`, 'bad');
   if (G.boat.hp <= 0) sink();
-  else if (G.boat.hp < hpMax() * 0.3) toast('Your hull is badly damaged. Repair it at a port before your boat sinks', 'bad');
+  else if (G.boat.hp < hpMax() * 0.3) toast('Hull critical. Dock for repairs.', 'bad');
 }
 
 // Other sailors' boats are solid: running into one bounces you off it with a wet slap. Each client only moves its own

@@ -119,9 +119,9 @@ const deny = (msg: string): void => { toast(msg, 'bad'); sfx('deny'); };
 export function tryCast(s: School): void {
   if (G.mode !== 'play' || G.fish || G.card) return;
   if (Math.hypot(G.boat.vx, G.boat.vy) >= 10) return deny('Stop to fish');
-  if (!castTargets().includes(s)) return deny('That creature is no longer in casting range');
+  if (!castTargets().includes(s)) return deny('Out of reach. Sail closer.');
   const sp = SPECIES[s.sp];
-  if (G.hold.length >= cap()) return deny('Your hold is full. Sell your fish at a port');
+  if (G.hold.length >= cap()) return deny('Hold full. Sell your catch at any port.');
   const need = catchNeed(s.sp);
   if (need) return deny(`${sp.name} ${need}`);
   const bait = G.baitSel !== 'none' && G.bait[G.baitSel] > 0 ? G.baitSel : null;
@@ -129,20 +129,20 @@ export function tryCast(s: School): void {
   const at = castPoint(s);
   G.fish = {
     st: 'cast', s, t: 0, tx: at.x + jitter(s.wildlife ? 1 : 4), ty: at.y + jitter(s.wildlife ? 1 : 4), tension: 0, prog: 0, ph: Math.random() * 6, wait: 0, reelT: 0,
-    bait, frenzy: !!G.frenzy && G.frenzy.s === s, perfect: false, hint: escapeeAt(s) ? `The ${sp.name} that broke your line lives here` : castHint(sp, bait, s),
+    bait, frenzy: !!G.frenzy && G.frenzy.s === s, perfect: false, hint: escapeeAt(s) ? `Your lost ${sp.name} is still here.` : castHint(sp, bait, s),
   };
   sfx('cast');
 }
 const BAIT_NAME = { shrimp: 'shrimp bait', glow: 'glow lures' } as const;
 /** One short note for the wait: the bait this fish prefers, or the conditions it needs. */
 function castHint(sp: Species, bait: BaitChoice | null, s?: School): string {
-  if (s?.prey) return `${sp.name} strike when they attack the bait ball: watch for the gulls diving`;
+  if (s?.prey) return `Diving gulls mean ${sp.name} are feeding.`;
   const fav = favBait(sp);
   if (bait !== fav) return `${sp.name} bite faster on ${BAIT_NAME[fav]}`;
   if (sp.weather === 'storm') return `${sp.name} only bite in storms`;
   if (sp.weather === 'rain') return `${sp.name} only bite in the rain`;
   if (sp.time === 'twilight') return `${sp.name} only bite at dusk and dawn`;
-  return `${sp.name} love ${BAIT_NAME[fav]}, so they bite sooner`;
+  return `${BAIT_NAME[fav]} speed up the bite.`;
 }
 
 /** How hard each kind of fish pulls at fight phase `ph` (0 = slack, >1 = a surge). */
@@ -158,10 +158,10 @@ const FIGHT: Record<FightStyle, (ph: number) => number> = {
 export function updateFishing(dt: number): void {
   const f = G.fish;
   if (!f) return;
-  if (f.s.wildlife && !wildlifePresent(f.s)) { cancelFishing('The creature swam away, so you reeled in'); return; }
+  if (f.s.wildlife && !wildlifePresent(f.s)) { cancelFishing('It swam away. Line back in.'); return; }
   f.t += dt;
   const b = G.boat;
-  if (f.st !== 'reel' && Math.hypot(f.tx - b.x, f.ty - b.y) > 80) { cancelFishing('You sailed too far from your bobber, so you reeled in'); return; }   // a hooked fish keeps the line
+  if (f.st !== 'reel' && Math.hypot(f.tx - b.x, f.ty - b.y) > 80) { cancelFishing('Too far from the float. Line back in.'); return; }   // a hooked fish keeps the line
   const strike = hit(' ');
   if (f.st === 'cast') castStage(f);
   else if (f.st === 'wait') waitStage(f, dt, strike);
@@ -223,7 +223,7 @@ function tease(f: FishLine, sp: Species, fake: boolean): void {
 function waitStage(f: FishLine, dt: number, strike: boolean): void {
   const nibbling = f.teaseT !== undefined && G.t - f.teaseT < 0.8, faked = f.fakeT !== undefined && G.t - f.fakeT < 0.8;
   if (strike) {
-    toast(faked ? 'A fake-out! Wait for the thump' : nibbling ? 'Just a nibble' : 'Too early');
+    toast(faked ? 'False bite. Wait for the thump.' : nibbling ? 'Just a nibble' : 'Too early');
     f.wait += faked ? 2 : 1.2; sfx('deny', 0.5); G.dry++;
   }
   if (Math.random() < dt * 0.8) spawn({ kind: 'ring', x: f.tx, y: f.ty, life: 0.8, r0: 2, grow: 3 });
@@ -297,7 +297,7 @@ function hooked(f: FishLine, tension: number, prog: number): void {
   f.kg = f.back?.kg ?? kgOf(sp, f.size!, f.variant);
   f.len = fightLength(sp, f.kg) * (1 - 0.35 * sp.diff) * (sp.fight === 'boss' ? 0.45 : 1);   // hard fish surge often, which slows them anyway; the Old One fights three rounds
   if (sp.deck >= 1 || sp.legend) f.tow = { len: clamp(Math.hypot(f.tx - b.x, f.ty - b.y), 20, 50), h: Math.atan2(f.ty - b.y, f.tx - b.x) + jitter(1.6), turnT: 2 + Math.random() * 2 };
-  if (f.back) toast(`It's the ${sp.name} that broke your line on day ${f.back.day}!`, 'good');
+  if (f.back) toast(`Your lost ${sp.name} from day ${f.back.day}!`, 'good');
   if (f.perfect) {
     burst('spark', f.tx, f.ty, 14, 34, 0.8);
     spawn({ kind: 'ring', x: f.tx, y: f.ty, life: 1, r0: 2, grow: 10 });
@@ -441,18 +441,18 @@ function reelStage(f: FishLine, dt: number, strike: boolean): void {
   if (f.tension >= lineMax()) {
     sfx('snap');
     const kept = remember(f);
-    toast(kept ? `The ${sp.name} got away with your hook. It's still out there, marked on your chart` : f.jump ? 'It threw the hook' : 'Your line snapped', 'bad');
+    toast(kept ? `${sp.name} took your hook. Check your chart.` : f.jump ? 'It threw the hook' : 'Your line snapped', 'bad');
     track('fish_lost', { species: sp.id, reason: f.jump ? 'threw_hook' : 'snapped', towed: !!f.tow, remembered: kept, again: !!f.back });
     G.fish = null;
   } else if (f.prog <= 0 && f.t > 1.5) {
     sfx('snap', 0.5);
-    toast('It shook the hook. Reel in when it calms', 'bad');
+    toast('It slipped away. Reel when it settles.', 'bad');
     track('fish_lost', { species: sp.id, reason: 'shook_off', towed: !!f.tow, remembered: false, again: !!f.back });
     G.fish = null;
   } else if (f.prog >= 1 && sp.fight === 'boss' && stage < 2) {
     f.stage = stage + 1; f.prog = 0.12; f.tension = Math.min(f.tension, 0.4); G.shake = 4;
     sfx('crash', 0.6);
-    toast(`Still fighting! ${f.stage + 1} of 3`, 'bad');
+    toast(`Round ${f.stage + 1} of 3`, 'bad');
   } else if (f.prog >= 1) landHooked(f);
 }
 
@@ -531,18 +531,18 @@ function bottleBonus(sp: Species): string | null {
   if (Math.random() >= 0.12) return null;
   // a bottle's map: mostly a chest on the sea floor, sometimes one buried on a beach
   const map = G.maps.length < 2 && Math.random() < 0.4 ? (Math.random() < 0.3 && buriedMap(220 + Math.random() * 200, G.boat)) || makeMap() : null;
-  if (map) { G.maps.push(map); return `You also found a bottle with a treasure map${map.buried ? ' to a chest buried on a beach' : ''}. It is marked on your chart`; }
+  if (map) { G.maps.push(map); return `Bottle: ${map.buried ? 'buried treasure' : 'treasure'} marked on your chart.`; }
   if (Math.random() < 0.6) {
     const c = 6 + Math.floor(Math.random() * (10 + sp.base * 0.4));
     addCoins(c);
-    return `You also found a bottle with $${c} inside`;
+    return `Bottle: +$${c}`;
   }
   G.bait.shrimp += 3;
-  return 'You also found 3 shrimp bait';
+  return 'Extra bait: +3 shrimp';
 }
 
 function holdFullNote(): void {
-  if (G.hold.length >= cap()) toast('Your hold is full. Sell your fish at a port', 'good');
+  if (G.hold.length >= cap()) toast('Hold full. Sell your catch at any port.', 'good');
 }
 
 /** The fish on the line is landed: catch card, bonus, and maybe a deckhand's extra catch. */
@@ -616,7 +616,7 @@ function deepBloom(): boolean {
   if (!s) return false;
   startFrenzy(s, 120);
   if (!G.waypoint) setWaypoint(s.x, s.y);
-  toast(`A deep bloom far out: ${SPECIES[s.sp].name} rising, ${Math.round(boatDist(s) / 10)} m ${dirTo(b.x, b.y, s.x, s.y)}`, 'good');
+  toast(`${SPECIES[s.sp].name} rising: ${Math.round(boatDist(s) / 10)} m ${dirTo(b.x, b.y, s.x, s.y)}`, 'good');
   sfx('gulls');
   return true;
 }
@@ -641,18 +641,18 @@ export function updateFrenzy(dt: number): void {
     const s = frenzyPick(420, (_, d) => d > 120 && d < 420);
     if (s) {
       startFrenzy(s, 40);
-      toast(`Feeding frenzy! ${SPECIES[s.sp].name} are biting fast. Follow the gulls`, 'good');
+      toast(`${SPECIES[s.sp].name} frenzy. Follow the gulls.`, 'good');
       sfx('gulls');
     } else G.nextFrenzy = G.t + 20;
   }
 }
 export function useChum(): void {
-  if (!(G.bait.chum > 0)) return deny('No chum. Buy some at a port');
+  if (!(G.bait.chum > 0)) return deny('Out of chum. Stock up at port.');
   const s = nearest(schoolsNear(G.boat.x, G.boat.y, 170), q => schoolActive(q) && frenzyOk(q));
-  if (!s) return deny('No school close enough to chum');
+  if (!s) return deny('Sail closer to a school to use chum.');
   G.bait.chum--;
   startFrenzy(s, 45);
   sfx('splash'); sfx('gulls');
-  toast(`You threw chum. The ${SPECIES[s.sp].name} are in a feeding frenzy`, 'good');
+  toast(`Chum started a ${SPECIES[s.sp].name} frenzy.`, 'good');
   for (let i = 0; i < 14; i++) spawn({ kind: 'dot', x: s.x + jitter(20), y: s.y + jitter(14), vx: 0, vy: 0, life: 1.5, foam: true });
 }

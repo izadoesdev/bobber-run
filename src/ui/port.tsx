@@ -1,8 +1,8 @@
-// The port screen: tabbed shop lists on wood, the selected item's details on parchment.
+// The port screen: service rail, stock and a live quote.
 import { G, portItems, portTabs, projDone, setTab, leavePort, equipment, fishValue, priceAt, catchNeed, nearestYard, type PortTab } from '../game';
 import { boatDef, boatStats, builtIn, upgradeStat } from '../game/rules';
-import { saleBonus, sailorsNear } from '../game/port';
-import { BOAT_PARTS, SPECIES } from '../econ';
+import { keptBack, saleValue, saleBonus, sailorsNear } from '../game/port';
+import { PAINTS, BOAT_PARTS, SPECIES } from '../econ';
 import { NET } from '../net';
 import { CREW_RANGE } from '../online';
 import { WX } from '../weather';
@@ -10,7 +10,7 @@ import type { BoatDef, BoatId, Fish as FishT, NeedStatus, Port as PortT, PortIte
 import type { Fit } from '../models';
 import { BoatPortrait } from './boats';
 import { drawChart } from './chart';
-import { Canvas, Cell, Fish, Heading, Hint, HullStat, Icon, Key, Pips, WX_ICON, boatThumb, cap1, clockText, flashing } from './parts';
+import { Canvas, Cell, Fish, Heading, Hint, keyed, HullStat, Icon, Key, Pips, WX_ICON, boatThumb, cap1, clockText, flashing } from './parts';
 import { useEffect, useRef } from 'preact/hooks';
 import { dirTo, money } from '../config';
 import { today, FEATURED_PRICE } from '../today';
@@ -21,14 +21,13 @@ function hashStr(s: string): number {
   for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0;
   return Math.abs(h);
 }
-const SWATCH: Record<string, string> = { classic: '#d8d0bf', seafoam: '#5fa38c', crimson: '#a2342c', midnight: '#22304a', sunny: '#d9ae3e', gold: '#c49a32' };
 const isRow = (x: PortItem | undefined): x is PortRow => !!x && x.kind !== 'header';
 
 function RowVisual({ it }: { it: PortRow }) {
   if (it.fish !== undefined) return <Fish sp={it.fish} />;
   if ((it.kind === 'boat' || it.kind === 'fleet') && it.boat) return <Icon cls="boat-thumb" src={boatThumb(it.boat.id)} />;
-  if (it.kind === 'paint') return <span class="swatch" style={{ background: SWATCH[it.paint ?? ''] }} />;
-  return <Icon k={it.icon} />;
+  if (it.kind === 'paint') return <span class="swatch" style={{ background: PAINTS.find(p => p.id === it.paint)?.ramp?.[1] ?? 'var(--milk)' }} />;
+  return <Icon k={it.kind === 'sell' ? 'hold' : it.kind === 'rest' ? 'moon' : it.kind === 'rumour' ? 'chat' : it.icon} />;
 }
 
 function Row({ it, i }: { it: PortRow; i: number }) {
@@ -38,6 +37,7 @@ function Row({ it, i }: { it: PortRow; i: number }) {
     <Cell cls={'item' + (it.ok ? '' : ' off') + (flashing(it.key) ? ' flash' : '')} sel={G.menu.sel === i} onClick={onClick}>
       <RowVisual it={it} />
       <div class="grow"><div>{it.label}</div>{it.pips ? <div class="meta"><Pips n={it.pips[0]} of={it.pips[1]} />{it.sub && <span class="sub">{it.sub}</span>}</div> : it.sub && <div class="sub">{it.sub}</div>}</div>
+      {!it.ok && it.why && it.action === 'Buy' && <Icon k="lock" size="s" />}
       <span class={'price' + (it.cost != null && G.coins < it.cost ? ' short' : '')}>{it.right}</span>
     </Cell>
   );
@@ -49,34 +49,39 @@ function SaleReceipt() {
 }
 
 // the fish in the hold grouped by species, with what this port pays for each
-function SellDetail({ p }: { p: PortT }) {
+function SellDetail({ p, all, sale }: { p: PortT; all: boolean; sale: ReturnType<typeof saleValue> }) {
+  const keep = keptBack();
   const groups: Record<number, FishT[]> = {};
-  for (const f of G.hold) (groups[f.sp] ||= []).push(f);
-  const best = SPECIES.map((s, i) => ({ s, m: p.mult[i] })).filter(o => G.log[o.s.id]).sort((a, b) => b.m - a.m).slice(0, 3);
-  const bonus = saleBonus(), mul = (1 + bonus.cook) * (1 + bonus.crew), sailors = sailorsNear(G.boat.x, G.boat.y);
+  for (const f of G.hold) if (all || !keep.has(f)) (groups[f.sp] ||= []).push(f);
+  const best = SPECIES.filter((s, i) => G.log[s.id] && p.mult[i] > 1.05).slice(0, 3);
+  const bonus = saleBonus(), mul = (1 + bonus.cook) * (1 + bonus.crew) * (1 + bonus.lux), sailors = sailorsNear(G.boat.x, G.boat.y);
   return (
-    <div class="d-body">
+    <>
       <SaleReceipt />
-      {Object.keys(groups).length
-        ? <div class="ledger">{Object.entries(groups).map(([key, fs]) => {
-          const sp = +key, m = p.mult[sp], pct = Math.round((m - 1) * 100);
-          const each = Math.round(fs.reduce((a, f) => a + fishValue(f), 0) / fs.length * priceAt(p, sp) * mul), golden = fs.filter(f => f.gold).length;
+      {sale.n > 0 && <div class="ledger">
+        {Object.entries(groups).map(([key, fs]) => {
+          const sp = +key, pct = Math.round((p.mult[sp] - 1) * 100);
+          const prices = fs.map((f, i) => Math.round(fishValue(f) * priceAt(p, sp, i) * mul));
+          const low = Math.min(...prices), high = Math.max(...prices), golden = fs.filter(f => f.gold).length;
           return (
             <div class="row">
-              <Fish sp={sp} size="s" /><span class="grow">{SPECIES[sp].name} ×{fs.length}{golden > 0 && <> <span class="stamp gold">{golden > 1 ? `${golden} golden` : 'Golden'}</span></>}</span>
-              <span class={'trend ' + (pct > 0 ? 'up good' : pct < 0 ? 'down bad' : '')}>{pct > 0 ? '+' : ''}{pct}%</span>
-              <span class="gold">{money(each)}</span>
+              <Fish sp={sp} /><span class="grow">{SPECIES[sp].name} × {fs.length}{golden > 0 && <span class="stamp">{golden} golden</span>}</span>
+              <span class={pct > 0 ? 'good' : pct < 0 ? 'bad' : ''}>{pct > 0 ? '↑ +' : pct < 0 ? '↓ ' : ''}{pct}%</span>
+              <span>{money(low)}{low !== high && `–${money(high)}`} each</span>
             </div>
           );
-        })}</div>
-        : <p>Nothing in the hold yet.</p>}
+        })}
+        <div class="row total"><b class="grow">Total</b><span class="price big">{money(sale.tot)}</span></div>
+      </div>}
+      {keep.size > 0 && <p class="small warn">{keep.size} reserved for contracts or harbour work{all ? '. This sale includes them.' : '.'}</p>}
+      {bonus.lux > 0 && <p class="small">Boat bonus +{Math.round(bonus.lux * 100)}%</p>}
       {(G.up.ice > 0 || bonus.cook > 0) && <p class="small">Prices include: {[G.up.ice > 0 && `ice box +${5 * G.up.ice}%`, bonus.cook > 0 && `cook +${Math.round(bonus.cook * 100)}%`].filter(Boolean).join(', ')}.</p>}
       {bonus.crew > 0
         ? <p class="small good">Crew bonus +{Math.round(bonus.crew * 100)}%: {sailors} sailor{sailors === 1 ? '' : 's'} nearby</p>
         : NET.on && <p class="small muted">Crew bonus: +5% per sailor within {CREW_RANGE / 10} m, up to +15%.</p>}
-      <p class="small muted">Price per fish. The % is against the usual price; each one you sell here knocks that kind down 7% for a few minutes.</p>
-      {best.length > 0 && <p class="muted">This port pays well for {best.map(o => o.s.name).join(', ')}.</p>}
-    </div>
+      {best.length > 0 && <p class="small">Good prices for {best.map(s => s.name).join(', ')}.</p>}
+      <p class="small muted">Local vs usual rate. Each fish sold cuts its local rate by 7% for a few minutes.</p>
+    </>
   );
 }
 
@@ -107,6 +112,7 @@ function ProjectDetail({ pr, st }: { pr: Project; st: NeedStatus }) {
 const preview = (id: BoatId, fit: Fit) => <BoatPortrait id={id} fit={fit} />;
 function DetailVisual({ p, it }: { p: PortT; it: PortRow }) {
   if (it.kind === 'sale') return null;
+  if (it.kind === 'sell') return G.hold.length ? <div class="tank">{G.hold.slice(0, 2).map(f => <Fish sp={f.sp} />)}</div> : null;
   if (it.kind === 'upgrade') return preview(G.boatId, equipment());
   if ((it.kind === 'boat' || it.kind === 'fleet') && it.boat) return preview(it.boat.id, { ...equipment(), paint: G.paint });
   if (it.kind === 'paint') return preview(G.boatId, { ...equipment(), paint: it.paint ?? G.paint });
@@ -114,7 +120,7 @@ function DetailVisual({ p, it }: { p: PortT; it: PortRow }) {
     const q = it.q;
     return (
       <Canvas cls="preview chart" draw={(ctx, w, h, dpr) =>
-        drawChart(ctx, w, h, (p.x + q.x) / 2, (p.y + q.y) / 2, Math.max(2, Math.hypot(q.x - p.x, q.y - p.y) * 1.4 / w), { dpr, labels: true })} />
+        drawChart(ctx, w, h, (p.x + q.x) / 2, (p.y + q.y) / 2, Math.max(2, Math.abs(q.x - p.x) * 1.4 / w, Math.abs(q.y - p.y) * 1.4 / h), { dpr, labels: true })} />
     );
   }
   if (it.fish !== undefined) return <div class="d-icon"><Fish sp={it.fish} size="xl" /></div>;
@@ -142,7 +148,7 @@ function BoatCompare({ b }: { b: BoatDef }) {
   const giants = SPECIES.filter(s => s.deck > 0 && s.deck <= (b.deck ?? 0)).map(s => s.name);   // sea giants this deck can land
   return (
     <>
-      <p>{sentence(b.what)}</p>
+      <p>{keyed(sentence(b.what))}</p>
       <div class="ledger">
         {STAT_ROWS.map(([n, get, fmt, rel]) => (
           <div class="row"><span class="caps grow">{n}</span>
@@ -164,9 +170,9 @@ function UpgradeDetail({ k, lvl, max, next }: { k: UpgradeKey; lvl: number; max:
         <span class="caps">{stat}</span>
         <div class="row wrap"><span>{now}</span>{after && after !== now && <><span class="muted">to</span><span class="good">{after}</span></>}</div>
       </div>
-      {next && <p><span class="caps">Next</span> {k === 'rod' ? `Level ${lvl + 2} rod. New fish: ${SPECIES.filter(s => s.rod === lvl + 1 && s.w > 0).map(s => s.name).join(', ')}` : next}.</p>}
+      {next && <p><span class="caps">Next</span> {k === 'rod' ? `Level ${lvl + 2} rod. New fish: ${SPECIES.filter(s => s.rod === lvl + 1 && s.w > 0).map(s => s.name).join(', ')}` : keyed(next)}.</p>}
       {b > lvl && <p class="warn small">Your {boatDef().name} already has level {b} built in, so levels up to {b} only help on boats without it.</p>}
-      {BOAT_PARTS.includes(k) && <p class="muted small">{k === 'prop' ? '100% is a plain rowboat. Speed upgrades stay with this boat.' : `Fitted to your ${boatDef().name}, so it stays with this boat.`}</p>}
+      {BOAT_PARTS.includes(k) && <p class="muted small">{k === 'prop' ? '100% is rowboat speed. Speed upgrades stay with this boat.' : `Fitted to your ${boatDef().name}, so it stays with this boat.`}</p>}
     </>
   );
 }
@@ -187,8 +193,8 @@ function DetailBody({ it }: { it: PortRow }) {
     case 'supply': case 'ferry':
       return (
         <>
-          <p>{sentence(it.what)}</p><p class="muted">{sentence(it.sub)}</p>
-          {it.repeat && <p class="muted small">Hold the button down to keep buying.</p>}
+          <p>{keyed(sentence(it.what))}</p><p class="muted">{sentence(it.sub)}</p>
+          {it.repeat && <p class="muted small">Hold to buy more.</p>}
         </>
       );
     case 'rest': case 'rumour': case 'paint': case 'fleet': case 'collect': case 'fund': case 'take': case 'contract':
@@ -198,7 +204,7 @@ function DetailBody({ it }: { it: PortRow }) {
     case 'note':
       return <><p>{sentence(it.sub)}</p>{it.what && <p class="muted">{it.what}</p>}</>;
     case 'island':
-      return <><p>{it.sub}.</p><p class="muted">{it.right === 'Yours' ? 'Open it to build on it, rename it, change its flag or link, or release it.' : it.right === 'Held' ? 'Open it to see who rules it and what they have built.' : 'Open it to name it, pick a flag and buy it with your coins.'}</p></>;
+      return <><p>{it.sub}.</p><p class="muted">{it.right === 'Yours' ? 'Build, rename, edit the flag or link, or release this island.' : it.right === 'Held' ? 'See the owner and their buildings.' : 'Choose a name and flag before you buy.'}</p></>;
     default:
       return null;
   }
@@ -207,17 +213,23 @@ function DetailBody({ it }: { it: PortRow }) {
 function Detail({ p, it }: { p: PortT; it: PortRow | null }) {
   if (!it) return <aside class="detail paper" />;
   const finished = it.kind === 'project' && !!it.pr && projDone(it.pr.id);
+  const regular = it.kind === 'sell' ? saleValue(p) : null;
+  const all = regular !== null && it.ok && !regular.n;
+  const sale = all ? saleValue(p, true) : regular;
   return (
     <aside key={it.key ?? `${it.kind}:${it.label}`} class={'detail paper' + (flashing(it.key) ? ' flash' : '')}>
-      <DetailVisual p={p} it={it} />
-      <h2>{it.kind === 'take' ? `Contract: ${it.label}` : it.label}</h2>
-      {it.kind === 'sell' ? <SellDetail p={p} /> : <div class="d-body"><DetailBody it={it} /></div>}
+      <div class="d-body">
+        <DetailVisual p={p} it={it} />
+        <h2>{it.kind === 'take' ? `Contract: ${it.label}` : it.kind === 'sell' ? 'Your catch' : it.label}</h2>
+        {sale ? <SellDetail p={p} all={all} sale={sale} /> : <DetailBody it={it} />}
+        {!it.ok && it.action && it.why && !finished && <p class="why">{it.why}</p>}
+      </div>
       <div class="d-foot">
-        {!it.ok && it.why && !finished && <p class="why">{it.why}</p>}
+        {!it.action && it.why && !finished && <span>{it.why}</span>}
         {it.cost != null && <span class={'price big' + (G.coins < it.cost ? ' short' : '')}>{money(it.cost)}</span>}
         {it.action && !finished && (
           <button data-track={`port-${it.kind}`} class="btn primary" disabled={!it.ok} onClick={() => it.act()}>
-            {!it.ok && it.why?.startsWith('Fully') ? 'Maxed' : it.action}{it.ok && <Key k=" " pad="A" />}
+            {!it.ok && it.why?.startsWith('Fully') ? 'Maxed' : it.action}{sale && it.ok && ` · ${money(sale.tot)}`}{it.ok && <Key k=" " pad="A" />}
           </button>
         )}
       </div>
@@ -230,7 +242,7 @@ function Forecast() {
   const storm = WX.upcoming === 'storm', same = WX.upcoming === WX.state;
   return (
     <div class={'chip forecast' + (storm ? ' warn' : '')} title="Harbour forecast">
-      <span class="caps">Forecast</span><Icon k={WX_ICON[WX.upcoming]} size="s" />
+      <Icon k={WX_ICON[WX.upcoming]} size="s" />
       {same ? `${cap1(WX.state)} for now` : `${cap1(WX.upcoming)} in ${clockText(WX.next)}`}
     </div>
   );
@@ -248,9 +260,9 @@ function rumour(p: PortT, day: number): string | null {
     .filter(o => o.what).sort((a, b) => b.s.base - a.s.base).slice(0, 3);
   if (!locked.length) return null;
   const o = locked[hashStr(p.id + ':' + day) % locked.length];
-  return `Rumour: big ${o.s.name} past the shelf, needs ${o.what}`;
+  return `${o.s.name} beyond the shelf. Bring ${o.what}.`;
 }
-// the market's notice board: kept to one clipped line (two on phones) so it never pushes the item list off a small screen
+// the market's notice board: scrolls with stock on small screens
 function Board({ p }: { p: PortT }) {
   const t = today(), now = Date.now(), on = t.frenzy.start <= now, rum = rumour(p, t.day);
   return (
@@ -269,14 +281,14 @@ function Board({ p }: { p: PortT }) {
 }
 
 const TAB: Record<PortTab, [string, string]> = {
-  MARKET: ['Market', 'coin'], OUTFITTER: ['Upgrades', 'repair'], SHIPYARD: ['Shipyard', 'hull'], FLEET: ['Fleet', 'net'],
-  FERRY: ['Ferry', 'map'], ISLANDS: ['Islands', 'anchor'], HARBOUR: ['Harbour', 'bell'],
+  MARKET: ['Market', 'market'], OUTFITTER: ['Upgrades', 'upgrade'], SHIPYARD: ['Shipyard', 'ship'], FLEET: ['Fleet', 'fleet'],
+  FERRY: ['Ferry', 'ferry'], ISLANDS: ['Islands', 'island'], HARBOUR: ['Harbour', 'anchor'],
 };
 /** What this harbour has, in one line: a shipyard or where the nearest one is. */
 function Services({ p }: { p: PortT }) {
-  if (p.shipyard) return <div class="sub services"><span class="yard">Shipyard</span> · boats and paint sold here</div>;
+  if (p.shipyard) return <div class="chip services"><Icon k="ship" size="s" />Shipyard</div>;
   const q = nearestYard(p);
-  return <div class="sub services">No shipyard · nearest is {q.name}, {Math.round(Math.hypot(q.x - p.x, q.y - p.y) / 10)} m {dirTo(p.x, p.y, q.x, q.y)}</div>;
+  return <div class="chip services">Nearest yard: {q.name}, {Math.round(Math.hypot(q.x - p.x, q.y - p.y) / 10)} m {dirTo(p.x, p.y, q.x, q.y)}</div>;
 }
 
 export function Port({ p }: { p: PortT }) {
@@ -286,33 +298,33 @@ export function Port({ p }: { p: PortT }) {
   useEffect(() => {
     // The receipt shortcut and controller can select a tab beyond the visible strip.
     const strip = nav.current;
-    if (strip && strip.scrollWidth > strip.clientWidth) strip.querySelector('.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    strip?.querySelector('.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }, [tab]);
   return (
-    <div class="screen port panel rivets">
+    <div class="screen port">
       <header class="head">
-        <div><Heading icon="anchor">{p.name}</Heading><Services p={p} /></div>
-        <div class="row"><Forecast /><span class="purse"><Icon k="coin" /><span class="coins">{money(G.coinsShown)}</span></span></div>
+        <Heading icon="anchor">{p.name}</Heading>
+        <span class="chip purse"><Icon k="coin" size="s" /><span class="coins">{money(G.coinsShown)}</span></span>
+        <div class="row amenities"><Forecast /><Services p={p} /></div>
       </header>
       <nav class="tabs" role="tablist" aria-label="Port services" ref={nav}>
-        <Key k="q" pad="LB" />
         {tabs.map((t, i) => (
           <button data-track={`port-tab-${t}`} role="tab" id={`port-tab-${i}`} aria-selected={i === tab} aria-controls="port-panel" class={'tab' + (i === tab ? ' on' : '') + (t === 'SHIPYARD' && !p.shipyard ? ' none' : '')} onClick={() => setTab(i)}>
-            <Icon k={TAB[t][1]} size="s" />{TAB[t][0]}<span class="tnum">{i + 1}</span>
+            <Icon k={TAB[t][1]} size="s" />{TAB[t][0]}<span class="key tnum">{i + 1}</span>
           </button>
         ))}
-        <Key k="e" pad="RB" />
+        <span class="hints-inline shadowed"><Hint k="q" k2="e" pad="LB RB">Switch tabs</Hint></span>
       </nav>
-      {G.menu.tab === 0 && <Board p={p} />}
-      <div class="body" role="tabpanel" id="port-panel" aria-labelledby={`port-tab-${tab}`}>
-        <div class="list well">{items.map((x, i) => isRow(x) ? <Row it={x} i={i} /> : <div class="list-head caps">{x.label}</div>)}</div>
+      <div class="body panel" role="tabpanel" id="port-panel" aria-labelledby={`port-tab-${tab}`}>
+        <div class="list well" key={tab}>
+          <h2>{TAB[tabs[tab]][0]}</h2>
+          {tab === 0 && <Board p={p} />}
+          {items.map((x, i) => isRow(x) ? <Row it={x} i={i} /> : x.label !== 'SELL' && <div class="list-head caps">{x.label}</div>)}
+        </div>
         <Detail p={p} it={it} />
       </div>
       <footer class="foot">
-        <span class="hints-inline">
-          <Hint k="ArrowUp" k2="ArrowDown" pad="D-pad">Choose</Hint><Hint k="q" k2="e" pad="LB RB">Switch tab</Hint>
-        </span>
-        <button data-track="port-leave" class="btn" onClick={leavePort}><Icon k="anchor" size="s" />Leave port<Key k="Escape" pad="B" /></button>
+        <button data-track="port-leave" class="btn" onClick={leavePort}>Leave port<Key k="Escape" pad="B" /></button>
       </footer>
     </div>
   );

@@ -7,7 +7,6 @@ import { boundKey } from '../settings';
 import { boatFrame, SHIPPED, NA, PLAIN, type Fit } from '../models';
 import type { BoatId, WeatherState } from '../types';
 import { icon, fishIcon } from './icons';
-import { SET } from '../prefs';
 import { fitSprite, opaqueBounds, type SpriteBounds } from './sprite';
 
 /** The bait on the hook and the chum aboard, with their keys: shown by a school before the cast and on the fishing dial. */
@@ -15,8 +14,8 @@ export function BaitTag() {
   const bait = G.baitSel, chum = G.bait.chum || 0;
   return (
     <span class="bait-tag">
-      <span title="Bait (B to switch)"><Icon k={bait === 'none' ? 'rod' : bait} size="s" />{bait === 'none' ? 'No bait' : `×${G.bait[bait] || 0}`}<Key k="b" pad="RB" /></span>
-      {chum > 0 && <span title="Chum (C)"><Icon k="chum" size="s" />{chum}<Key k="c" /></span>}
+      <span title="Switch bait"><Icon k={bait === 'none' ? 'rod' : bait} size="s" />{bait === 'none' ? 'No bait' : `×${G.bait[bait] || 0}`}<Key k="b" pad="RB" /></span>
+      {chum > 0 && <span title="Use chum"><Icon k="chum" size="s" />{chum}<Key k="c" /></span>}
     </span>
   );
 }
@@ -38,9 +37,12 @@ function watchUi(): void {
  * see .pin in ui.css) rather than left/top, so following the sea every frame needs no layout or repaint. With left/top
  * the UI's whole layer was repainted and re-rastered 60 times a second, about a fifth of the game's CPU.
  */
-export function pin(x: number, y: number): { translate: string } {
+export function pin(x: number, y: number, inset = 0): { translate: string } {
   if (!watchingUi) watchUi();
-  return { translate: `${(x * uiSize.w / 100).toFixed(1)}px ${(y * uiSize.h / 100).toFixed(1)}px` };
+  const px = x * uiSize.w / 100, py = y * uiSize.h / 100;
+  const left = inset ? clamp(px, inset, uiSize.w - inset) : px;
+  const top = inset ? clamp(py, inset, uiSize.h - inset) : py;
+  return { translate: `${left.toFixed(1)}px ${top.toFixed(1)}px` };
 }
 /**
  * How much of a label at view % (x, y) shows: all of it inside the box [x0, x1] x [y0, y1], fading out over `band` %
@@ -62,16 +64,16 @@ export function Canvas({ draw, cls, when, live, ...rest }: CanvasProps) {
   const ref = useRef<HTMLCanvasElement>(null), drawRef = useRef(draw), whenRef = useRef(when);
   drawRef.current = draw; whenRef.current = when;
   // the CSS box, measured on mount and whenever it resizes, so the per-frame redraw never forces a layout
+  const last = useRef<unknown>(undefined);
   const box = useRef<DOMRect | null>(null);
   useEffect(() => {
-    const c = ref.current!, measure = () => { box.current = c.getBoundingClientRect(); };
+    const c = ref.current!, measure = () => { box.current = c.getBoundingClientRect(); last.current = undefined; };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(c, { box: 'border-box' });
     return () => ro.disconnect();
   }, []);
   // redraws after a render (and, live, every frame), unless `when` says nothing it shows has changed since the last draw
-  const last = useRef<unknown>(undefined);
   const paint = (): void => {
     const c = ref.current, r = box.current, wk = whenRef.current;
     if (!c || !r) return;
@@ -102,7 +104,7 @@ export const Fish = ({ sp, size = '', cls = '' }: { sp: number; size?: IconSize;
 
 export const Wordmark = () => <span class="wordmark"><img alt="" src="/bobber.svg" />Bobber <span>Run</span></span>;
 
-/** A coloured signal flag identifies the section, including when the rest of the header wraps. */
+/** Sheet headings carry a service icon, free-standing titles use lettering alone. */
 export const Heading = ({ icon, children }: { icon: string; children: ComponentChildren }) =>
   <h1 class="heading"><span class="signal"><Icon k={icon} size="s" /></span>{children}</h1>;
 
@@ -149,21 +151,25 @@ export const Hint = ({ k, k2, pad, children }: { k: string; k2?: string; pad?: s
 );
 
 // prompt tokens -> [default key, pad button]: "[E] Dock at X" -> keycap + text
-const PROMPT_KEYS: Record<string, [string, string]> = { SPACE: [' ', 'A'], E: ['e', 'X'], Q: ['q', 'R3'] };
+const PROMPT_KEYS: Record<string, [string, string]> = { SPACE: [' ', 'A'], E: ['e', 'X'], Q: ['q', 'R3'], B: ['b', 'RB'], R: ['r', 'L3'] };
 /**
  * On touch screens the controls are buttons, not keys: "[SPACE] Cast for Perch" reads "Cast for Perch", "Hold [SPACE]
- * to reel" reads "Hold the button to reel", and "press Space to cast" in dialogue reads "tap Cast".
+ * to reel" reads "Hold Reel", and "press Space to cast" in dialogue reads "tap Cast".
  */
 export function forTouch(s: string): string {
   if (typeof document === 'undefined' || !document.documentElement.classList.contains('touch')) return s;
   return s
-    .replace(/Press K \(or tap (\w+)\)/g, 'Tap $1')
+    .replace(/\[K\] (Sprint|Boost|Heli|Horn|Ping):/g, 'Tap $1:')
+    .replace('When the float dips, press [SPACE] again.', 'When the float dips, tap Strike.')
+    .replace('[SPACE] Start or stop reeling.', 'Tap Reel to start. Tap Stop to pause.')
+    .replace('[H] hides sailing controls.', 'Hide the sailing HUD.')
+    .replace('[H] to show it.', 'Use Settings to show it.')
     .replace(/press (?:\[SPACE\]|Space) to cast/gi, 'tap Cast').replace(/press (?:\[E\]|E) to dock/gi, 'tap Dock')
     .replace(/press (?:\[SPACE\]|Space) again/gi, 'tap again').replace(/press (?:\[\w+\]|Space|E)/gi, 'tap')
-    .replace(/Hold \[SPACE\]/g, 'Hold the button').replace(/\s*\[[A-Z]+\]\s*/g, ' ').trim();
+    .replace(/Hold \[SPACE\] to reel/g, 'Hold Reel').replace(/\s*\[[A-Z]+\]\s*/g, ' ').trim();
 }
-export const keyed = (s: string) => forTouch(s).replace(/Press K \(or tap \w+\)/g, 'Press [K]').split(/(\[[^\]]+\])/).map(part => {
-  if (!part.startsWith('[')) return part;
+export const keyed = (s: string) => forTouch(s).split(/(\[[^\]]+\])/).map(part => {
+  if (!/^\[(SPACE|[A-Z])\]$/.test(part)) return part;
   const name = part.slice(1, -1), [k, pad] = PROMPT_KEYS[name] || [name.toLowerCase()];
   return <Key k={k} pad={pad} />;
 });
@@ -179,12 +185,11 @@ function boundsOf(img: HTMLCanvasElement): SpriteBounds {
   return bounds;
 }
 
-export function boatPreview(id: BoatId, eq: Fit): DrawFn {
+export function boatPreview(id: BoatId, eq: Fit, angle = 0.58): DrawFn {
   return (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
     ctx.imageSmoothingEnabled = false;
-    const sway = SET.calm ? 0 : Math.sin(G.t * 0.35) * 4;
-    const f = boatFrame(id, Math.round(NA * 0.58 + sway), SHIPPED, eq);
+    const f = boatFrame(id, Math.round(NA * angle), SHIPPED, eq);
     const { x, y, scale } = fitSprite(boundsOf(f.img), w, h);
     ctx.strokeStyle = 'rgba(245, 248, 232, 0.3)';
     ctx.lineWidth = Math.max(1, w / 300);
@@ -242,7 +247,7 @@ interface CellProps {
 export function Cell({ sel, onEnter, onClick, children, cls = 'item setrow' }: CellProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (sel && ref.current && (!pointer || G.pad)) ref.current.scrollIntoView({ block: 'nearest' });
+    if (sel && ref.current && (!pointer || G.pad)) ref.current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [sel]);
   return <div ref={ref} class={cls + (sel ? ' sel' : '')} onMouseMove={onEnter && byPointer(onEnter)} onClick={onClick}>{children}</div>;
 }

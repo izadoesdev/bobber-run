@@ -43,4 +43,4 @@ export function addCoins(n: number): void {
 }
 /** Mark a shop row as just bought, so the UI can flash it. */
 export const markBought = (id: string): void => { G.bought = { id, t: G.t }; };
-export const tooPoor = (cost: number): void => toast(`You need $${cost - G.coins} more`, 'bad');
+export const tooPoor = (cost: number): void => toast(`Short by $${cost - G.coins}.`, 'bad');

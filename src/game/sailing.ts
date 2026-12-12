@@ -37,8 +37,8 @@ function discover(p: Poi): void {
   const bounty = p.type === 'light' ? 15 : p.type === 'port' ? 10 : 0;
   if (bounty) addCoins(bounty);
   if (p.type === 'light') G.stats.lights++;
-  if (p.type === 'cove') toast(`Added ${p.name} to your chart: a pirates' hideout. Beware their ships`, 'bad', 'sailing');
-  else toast(`Added ${p.name} to your chart${bounty ? `  +$${bounty}` : ''}`, 'good', 'sailing');
+  if (p.type === 'cove') toast(`Pirate cove charted: ${p.name}. Watch for ships.`, 'bad', 'sailing');
+  else toast(`Charted ${p.name}${bounty ? `  +$${bounty}` : ''}`, 'good', 'sailing');
   sfx('discover'); saveGame();
 }
 function salvage(p: Wreck): void {
@@ -46,13 +46,13 @@ function salvage(p: Wreck): void {
     G.dives[p.id] = dayNum();
     const loot = Math.round(p.loot * 0.6 * (G.up.bell >= 2 ? 2 : 1));
     addCoins(loot);
-    toast(`Your diving bell found $${loot} more in the wreck`, 'good'); sfx('coin'); saveGame();
+    toast(`Diving bell: +$${loot} from the wreck`, 'good'); sfx('coin'); saveGame();
     return;
   }
   G.salvaged.add(p.id); addCoins(p.loot); G.stats.wrecks++;
   const extra = Math.random() < 0.5;
   if (extra) G.bait.glow += 2;
-  toast(`You salvaged $${p.loot}${extra ? ' and 2 glow lures' : ''} from the wreck`, 'good');
+  toast(`Wreck: +$${p.loot}${extra ? ' and 2 glow lures' : ''}`, 'good');
   sfx('coin'); setTimeout(() => sfx('coin', 0.8), 100);
   burst('spark', p.x, p.y, 16, 40, 0.8);
   saveGame();
@@ -61,14 +61,14 @@ function haul(m: TreasureMap): void {
   G.maps = G.maps.filter(q => q !== m); G.stats.treasures++; addCoins(m.reward);
   const lures = Math.random() < 0.5;
   if (lures) G.bait.glow += 3;
-  toast(`Treasure! +$${m.reward}${lures ? ' and 3 glow lures' : ''}`, 'good'); sfx('fanfare'); celebrate(); G.shake = 2;
+  toast(`Treasure: +$${m.reward}${lures ? ' and 3 glow lures' : ''}`, 'good'); sfx('fanfare'); celebrate(); G.shake = 2;
   burst('spark', m.x, m.y, 20, 50, 1);
   saveGame();
 }
 function pickUp(c: Crate): void {
   c.taken = true; c.respawn = G.t + 240;
-  if (Math.random() < 0.3) { G.bait.shrimp += 2; toast('You picked up floating cargo: 2 shrimp bait'); }
-  else { addCoins(c.value); toast(`You picked up floating cargo  +$${c.value}`, 'good'); }
+  if (Math.random() < 0.3) { G.bait.shrimp += 2; toast('Floating cargo: +2 shrimp bait'); }
+  else { addCoins(c.value); toast(`Floating cargo: +$${c.value}`, 'good'); }
   sfx('coin');
   burst('debris', c.x, c.y, 10, 30, 0.8);
 }
@@ -138,7 +138,7 @@ function tickSound(dt: number): void {
   music(G.musicOn, isNight());
 }
 const WEATHER_NEWS: Record<WeatherState, string> = {
-  storm: 'A storm rolls in. Trophy fish bite more often', rain: 'Rain. Rain Trout come out', cloudy: '', clear: '',
+  storm: 'Storm ahead. Trophy fish bite more often.', rain: 'Rain! Look for Rain Trout.', cloudy: '', clear: '',
 };
 
 let rehomeT = 0;
@@ -163,7 +163,7 @@ export function update(dt: number): void {
   if ((rehomeT -= dt) <= 0) { rehomeT = 5; rehomeEscapees(); }   // a fish that got away follows its kind as hotspots move
   updateWeather(dt, s => { if (WEATHER_NEWS[s]) toast(WEATHER_NEWS[s], s === 'storm' ? 'bad' : 'info'); },
     () => setTimeout(() => sfx('thunder'), 200 + Math.random() * 900));
-  if (logged() >= 10 && !G.lairTold) { G.lairTold = true; toast('Sailors talk of a giant fish, the Old One. Its lair is now marked on your chart', 'bad'); }
+  if (logged() >= 10 && !G.lairTold) { G.lairTold = true; toast('The Old One’s lair is on your chart.', 'bad'); }
   const speed = boatSpeed();
   if (!hitstop()) updateFishing(dt);
   updateFrenzy(dt);
@@ -232,43 +232,43 @@ function promptFor(speed: number): string | null {
   const f = G.fish;
   if (f) {
     if (f.st === 'reel') {
-      const tow = f.tow && towStretch(f, f.tow) > 0 ? (f.tow.len > SPOOL * 0.85 ? 'It has nearly all your line. Chase it!' : 'It is towing you! Steer after it. Braking tires it, but strains the line') : null;
-      if (SET.reelAssist) return tow ?? (G.stats.caught < 3 ? 'Easy reel is reeling for you' : null);   // easy reel minds the line itself
-      if (f.jump || f.jumpWarn) return 'It is jumping. Stop reeling!';
-      if (f.warn) return 'It is about to pull hard. Stop reeling!';
+      const tow = f.tow && towStretch(f, f.tow) > 0 ? (f.tow.len > SPOOL * 0.85 ? 'Chase it! Almost out of line.' : 'Steer after it. Braking tires the fish but strains the line.') : null;
+      if (SET.reelAssist) return tow ?? (G.stats.caught < 3 ? 'Easy reel is on.' : null);   // easy reel minds the line itself
+      if (f.jump || f.jumpWarn) return 'Stop reeling! It’s jumping.';
+      if (f.warn) return 'Stop reeling! A hard pull is coming.';
       if (tow) return tow;
-      if (f.taking) return 'It is running and taking line. Reel in when it calms';
+      if (f.taking) return 'It’s taking line. Reel when it settles.';
       if (G.stats.caught >= 3) return null;      // the reel gauge says the rest once you know it
-      if (SET.reelToggle) return 'Press [SPACE] to start or stop reeling';
-      return 'Hold [SPACE] to reel. Let go when the rod creaks or the line gets tight';
+      if (SET.reelToggle) return '[SPACE] Start or stop reeling.';
+      return 'Hold [SPACE] to reel. Let go if the rod creaks or the line tightens.';
     }
-    if (f.st === 'bite') return f.run !== undefined ? 'It is swimming off with the bait. Strike now! [SPACE]' : 'Strike now! [SPACE]';
+    if (f.st === 'bite') return f.run !== undefined ? 'Strike now! [SPACE] It’s taking the bait.' : 'Strike now! [SPACE]';
     if (f.st === 'wait') {
-      if (f.fakeT !== undefined && G.t - f.fakeT < 0.9) return 'A fake-out! Wait for the thump';
-      if (f.teaseT !== undefined && G.t - f.teaseT < 0.9) return 'A nibble... wait for the real bite';
-      return f.hint ? `Wait for the bobber to dip. ${f.hint}` : G.stats.caught < 3 ? 'Wait for the bobber to dip' : null;
+      if (f.fakeT !== undefined && G.t - f.fakeT < 0.9) return 'False bite. Wait for the thump.';
+      if (f.teaseT !== undefined && G.t - f.teaseT < 0.9) return 'Just a nibble. Wait for the dip.';
+      return f.hint ? `Wait for the dip. ${f.hint}` : G.stats.caught < 3 ? 'Wait for the dip' : null;
     }
     return null;
   }
   if (G.card) return null;
-  if (G.dig) return `Your hand is digging for the chest... ${Math.min(99, Math.round(G.dig.t / DIG_S * 100))}%. Stay close`;
+  if (G.dig) return `Crew digging: ${Math.min(99, Math.round(G.dig.t / DIG_S * 100))}%. Stay close`;
   const isle = realmDockAt(G.boat.x, G.boat.y);
   let use: string | null = null;
   if (G.nearPort) use = speed < 14 ? `[E] Dock at ${G.nearPort.name}${G.nearPort.shipyard ? ' (shipyard)' : ''}` : 'Slow down to dock';
   else if (isle) use = speed < 14 ? `[E] Land at ${isle.name}` : 'Slow down to land';
-  else if (G.nearPrize) use = G.nearPrize.mood === 'surrender' ? `[E] Board ${G.nearPrize.name} and take her cargo` : `[E] Grapple ${G.nearPrize.name} and send the boarders over`;
-  else if (G.nearCove) use = speed < 14 ? `[E] Raid the pirates' stash at ${G.nearCove.name}` : 'Slow down to raid the stash';
-  else if (G.nearTreasure?.buried) use = speed < 10 ? '[E] Send a hand ashore to dig up the treasure' : 'Slow down off the beach to dig for the treasure';
-  else if (G.nearTreasure) use = speed < 12 ? '[E] Haul up the treasure chest' : 'Slow down over the X to haul up the treasure';
+  else if (G.nearPrize) use = G.nearPrize.mood === 'surrender' ? `[E] Board ${G.nearPrize.name} for cargo` : `[E] Grapple ${G.nearPrize.name} to board`;
+  else if (G.nearCove) use = speed < 14 ? `[E] Raid ${G.nearCove.name}` : 'Slow down to raid the stash';
+  else if (G.nearTreasure?.buried) use = speed < 10 ? '[E] Send crew to dig' : 'Slow down near the beach to dig.';
+  else if (G.nearTreasure) use = speed < 12 ? '[E] Haul up chest' : 'Slow down at the X to haul up the chest.';
   else if (G.nearWreck) use = speed < 12 ? `[E] Salvage the ${G.nearWreck.name.replace('Wreck of the ', '')}` : 'Slow down to salvage';
   else if (G.nearEncounter) use = speed < 12 ? `[E] ${G.nearEncounter.kind === 'prop' || G.nearEncounter.kind === 'habitat' || G.nearEncounter.kind === 'plankton' ? 'Inspect' : 'Visit'} ${G.nearEncounter.name}` : 'Slow down to interact';
   const fight = fightLine();
   if (fight) return [fight, use].filter(Boolean).join(' · ');
-  if (!use && heliReady() && G.hold.length >= cap() / 2) use = `[K] Fly the catch to ${heliPort().name} by helicopter`;
+  if (!use && heliReady() && G.hold.length >= cap() / 2) use = `[K] Fly catch to ${heliPort().name}`;
   if (!use) use = spinnakerLine(speed);
   if (!G.nearSchool) return use;
   const species = SPECIES[G.nearSchool.sp], need = catchNeed(G.nearSchool.sp), list = castTargets();
-  const cast = speed < 10 ? `[SPACE] Cast for ${species.name}${need ? `, ${need}` : ''}${list.length > 1 ? ' · [Q] Next creature' : ''}` : 'Stop to fish';
+  const cast = speed < 10 ? `[SPACE] Cast for ${species.name}${need ? `, ${need}` : ''}${list.length > 1 ? ' · [Q] Next fish' : ''}` : 'Stop to fish';
   return [use, cast].filter(Boolean).join(' · ');
 }
 
@@ -276,19 +276,19 @@ function promptFor(speed: number): string | null {
 function spinnakerLine(speed: number): string | null {
   if (specialOf() !== 'spinnaker' || G.fish) return null;
   const rel = offWind(G.boat.a);
-  if (spinFlogging(rel)) return '[K] Douse the spinnaker: the wind is too far forward for it';
-  return !SPECIAL.spinUp && SPECIAL.cool <= 0 && speed > 10 && rel < 1.2 && WX.wind <= SPIN.strain ? '[K] Hoist the spinnaker: the wind is behind you' : null;
+  if (spinFlogging(rel)) return '[K] Douse spinnaker. Wind ahead.';
+  return !SPECIAL.spinUp && SPECIAL.cool <= 0 && speed > 10 && rel < 1.2 && WX.wind <= SPIN.strain ? '[K] Hoist spinnaker. Wind behind you.' : null;
 }
 
 /** The fight in a line, the way the gun crews would call it: which rail bears and whether it's loaded, or a ship's hail.
  *  A sail still flying no colours gets no call: whether to fire on her first is yours to think of. */
 function fightLine(): string | null {
   const line = threat() || hailer() ? gunLine() : null;
-  return PIRATES.me.wounds.burn > 0 ? [line, 'Ablaze! Stop to douse it'].filter(Boolean).join(' · ') : line;
+  return PIRATES.me.wounds.burn > 0 ? [line, 'Fire! Stop to put it out.'].filter(Boolean).join(' · ') : line;
 }
 function gunLine(): string | null {
-  if (boarder()) return 'Boarders! Fire into her, or sail hard to tear the grapples loose';
-  if (PIRATES.me.taking) return 'Your boarders are fighting for her deck. Hold her alongside: don\'t sail off';
+  if (boarder()) return 'Boarders! Fight back or sail clear.';
+  if (PIRATES.me.taking) return 'Crew boarding. Stay alongside.';
   const bears = railsBearing(), rails = PIRATES.me.rails, side = (r: number) => r ? 'starboard' : 'port', upper = (s: string) => s[0].toUpperCase() + s.slice(1);
   const ready = [0, 1].find(r => bears[r] && rails[r] <= 0), laying = [0, 1].find(r => bears[r]);
   const off = turretOff(), turret = off === null ? null : PIRATES.me.turret > 0 ? `Turrets loading, ${Math.ceil(PIRATES.me.turret)}s` : Math.abs(off) <= TURRET.lay ? '[R] Fire a salvo' : 'The turrets are training onto her...';
@@ -297,13 +297,13 @@ function gunLine(): string | null {
   const guns = ready !== undefined ? `[R] Fire the ${side(ready)} broadside` : chase ?? (laying !== undefined ? `${upper(side(laying))} guns bear, still loading...` : null);
   const h = hailer();
   const armed = gearLvl('cannon') > 0 || boatDef().signature === 'turret' || !!l;
-  if (h) return [`${upper(h.name)} hails you${h.warned ? ', last warning' : ''}: stop to pay tribute, or ${armed ? 'fight' : 'run'}`, guns].filter(Boolean).join(' · ');
+  if (h) return [`${upper(h.name)} hails you. ${h.warned ? 'Last warning! ' : ''}Stop to pay tribute or ${armed ? 'fight' : 'run'}.`, guns].filter(Boolean).join(' · ');
   if (guns) return guns;
   if (boatDef().signature === 'turret') return 'Bring her within the turrets\' reach';
   if (l && !gearLvl('cannon')) return l.kind === 'air' && PIRATES.planes.length ? 'Your planes are after her. Keep your distance'
     : PIRATES.me.loaded > 0 ? 'Bring her within reach' : `${l.kind === 'torpedo' ? 'Torpedo tubes' : l.kind === 'air' ? 'Planes' : 'Missile cells'} reloading. Keep your distance`;
-  const sp = specialOf(), run = sp === 'boost' ? 'Open the throttles' : sp === 'sprint' ? 'Pull together' : null;
-  if (!armed) return run && specialReady() ? `Pirates! [K] ${run} and run for it` : 'Pirates! Run for a harbour, or upwind where square sails can\'t follow';
+  const sp = specialOf(), run = sp === 'boost' ? 'Boost' : sp === 'sprint' ? 'Sprint' : null;
+  if (!armed) return run && specialReady() ? `Pirates! [K] ${run} to escape.` : 'Pirates! Sail upwind or head for port.';
   const loading = rails.filter(r => r > 0).length;
   return loading === 2 ? 'Both broadsides loading. Keep out of her arcs' : loading ? `${upper(side(rails[0] > 0 ? 1 : 0))} guns loaded. Bring her abeam` : 'Guns loaded. Bring her abeam';
 }
@@ -339,7 +339,7 @@ function handleActions(dt: number, speed: number): void {
   if (hit('b', 'B')) {
     G.baitSel = BAIT_ORDER[(BAIT_ORDER.indexOf(G.baitSel) + 1) % 3];
     sfx('move');
-    toast(G.baitSel === 'none' ? 'No bait' : `Using ${SUPPLIES[G.baitSel].name.toLowerCase()}, ${G.bait[G.baitSel]} left`);
+    toast(G.baitSel === 'none' ? 'No bait' : `${SUPPLIES[G.baitSel].name} · ${G.bait[G.baitSel]} left`);
   }
 }
 
@@ -433,7 +433,7 @@ export function shipInput(): void {
   if (hit('x', 'X', 'Delete', 'Backspace') && n) {
     const [f] = G.hold.splice(Math.min(G.shipSel, n - 1), 1);
     G.shipSel = Math.min(G.shipSel, G.hold.length - 1);
-    toast(`Released the ${SPECIES[f.sp].name}`); sfx('splash', 0.6);
+    toast(`Released ${SPECIES[f.sp].name}`); sfx('splash', 0.6);
     track('fish_released', { count_bucket: '1-2', how: 'one' });
     spawn({ kind: 'ring', x: G.boat.x + 14, y: G.boat.y, life: 1, r0: 1, grow: 6 });
     saveGame();

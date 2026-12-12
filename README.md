@@ -68,4 +68,4 @@ TypeScript throughout (`bun run typecheck` checks the client and `convex/`).
 
 ## Credits
 
-Code: MIT (see `LICENSE`). Fonts are self-hosted under the SIL Open Font License: [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans), [Jersey 10](https://fonts.google.com/specimen/Jersey+10), Nunito Sans and Fraunces (licences in `public/fonts/`). Settings → Font switches between Harbour, Pixel and Plain.
+Code: MIT (see `LICENSE`). Fonts are self-hosted under the SIL Open Font License: [Lilita One](https://fonts.google.com/specimen/Lilita+One), [Onest](https://fonts.google.com/specimen/Onest) and [Jersey 10](https://fonts.google.com/specimen/Jersey+10) (licences in `public/fonts/`). Settings → Font switches between Float, Pixel and Plain.

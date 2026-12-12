@@ -20,7 +20,7 @@ import { toast } from '../game/feedback';
 import { heliReady } from '../game/heli';
 import { SPECIAL, specialOf, type Special } from '../game/special';
 import { unlockAudio } from '../audio';
-import { Icon, Fish, viewPct } from './parts';
+import { Icon, viewPct } from './parts';
 
 // ---------- touch mode ----------
 // On from the first touch (or a coarse primary pointer at load), off again as soon as a mouse is used.
@@ -49,8 +49,10 @@ function overHud(x: number, y: number): boolean {
   }
   return false;
 }
+// A held drag updates the course every frame, but the stage only moves when it resizes.
+let seaBounds: DOMRect | null = null;
 function seaPoint(x: number, y: number): [number, number] {
-  const r = canvas!.getBoundingClientRect();
+  const r = seaBounds ??= canvas!.getBoundingClientRect();
   return [G.cam.x + (x - r.left) / r.width * W, G.cam.y + (y - r.top) / r.height * H];
 }
 // two fingers on the sea pinch the zoom, scaled like the wheel (a 1.25x spread is one zoom step)
@@ -92,7 +94,7 @@ function onSeaDown(e: PointerEvent): void {
       .sort((a, b) => Math.hypot(a.at.x - origin.x, a.at.y - origin.y) - Math.hypot(b.at.x - origin.x, b.at.y - origin.y))[0];
     if (target) {
       G.aim = target.stock.id; G.nearSchool = target.stock; dropCourse();
-      toast(`${SPECIES[target.stock.sp].name} selected. Cast when you’re ready.`);
+      toast(`${SPECIES[target.stock.sp].name} selected. Ready to cast.`);
       return;
     }
     const encounter = encountersNear().find(e => Math.hypot(e.x - origin.x, e.y - origin.y) < 18);
@@ -110,6 +112,7 @@ let layer: HTMLDivElement | null = null;
 export function initTouch(): void {
   canvas = document.getElementById('screen') as HTMLCanvasElement | null;
   if (!canvas?.parentElement) return;
+  new ResizeObserver(() => { seaBounds = null; }).observe(canvas);
   document.documentElement.classList.toggle('touch', touch);
   addEventListener('pointerdown', e => setTouch(e.pointerType !== 'mouse'), { capture: true });
   canvas.addEventListener('pointerdown', onSeaDown);
@@ -141,9 +144,9 @@ function Pin({ x, y }: { x: number; y: number }) {
   const [left, top] = viewPct(x, y);
   return (
     <svg class={'course-pin' + (SET.calm ? '' : ' live')} viewBox="0 0 20 20" style={{ left: left + '%', top: top + '%' }} aria-hidden="true">
-      <circle cx="10" cy="10" r="7" fill="none" stroke="#1b2a33" stroke-width="3.4" />
-      <circle cx="10" cy="10" r="7" fill="none" stroke="#f0cf6a" stroke-width="1.8" />
-      <circle cx="10" cy="10" r="2" fill="#f0cf6a" stroke="#1b2a33" stroke-width="1" />
+      <circle cx="10" cy="10" r="7" fill="none" stroke="#292345" stroke-width="3.4" />
+      <circle cx="10" cy="10" r="7" fill="none" stroke="#fffefc" stroke-width="1.8" />
+      <circle cx="10" cy="10" r="2" fill="#fffefc" stroke="#292345" stroke-width="1" />
     </svg>
   );
 }
@@ -171,8 +174,8 @@ function mainAction(): { label: string; icon: string; off: boolean } {
   const f = G.fish;
   if (G.card) return { label: 'OK', icon: 'star', off: false };
   if (!f) return { label: 'Cast', icon: 'rod', off: !offered('SPACE') };
-  if (f.st === 'reel') return { label: SET.reelToggle && f.reeling ? 'Stop' : 'Reel', icon: 'reel', off: false };
-  return { label: 'Strike', icon: 'rod', off: f.st !== 'bite' };
+  if (f.st === 'reel') return { label: SET.reelAssist ? 'Auto' : SET.reelToggle && f.reeling ? 'Stop' : 'Reel', icon: 'reel', off: false };
+  return { label: SET.strike === 'auto' ? 'Auto' : 'Strike', icon: 'rod', off: f.st !== 'bite' };
 }
 function useAction(): { label: string; icon: string } | null {
   if (G.fish || G.card) return null;
@@ -185,14 +188,12 @@ function useAction(): { label: string; icon: string } | null {
   if (G.nearEncounter) return { label: ['prop', 'habitat', 'plankton'].includes(G.nearEncounter.kind) ? 'Inspect' : 'Visit', icon: 'map' };
   return null;
 }
-const MENU_GLYPH = <svg class="tglyph" viewBox="0 0 10 10"><path d="M1.5 2.5h7M1.5 5h7M1.5 7.5h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>;
 const CLOSE_GLYPH = <svg class="tglyph" viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>;
 
 function Controls() {
   const m = G.mode, close = (label: string) => <Btn k="Escape" label={label}>{CLOSE_GLYPH}</Btn>;
   if (m === 'play') return <PlayControls />;
-  if (m === 'map') return <div class="tcorner"><Btn k="z" label="Zoom"><span class="tglyph text">{G.map.zoom === 1 ? '+' : '−'}</span></Btn></div>;
-  if (m === 'log' || m === 'ship' || m === 'emote') return <div class="tcorner">{close('Close')}</div>;
+  if (m === 'emote') return <div class="tcorner">{close('Close')}</div>;
   if (m === 'talk') return <div class="tcorner top">{close('Skip')}</div>;
   return null;
 }
@@ -220,29 +221,31 @@ function PlayControls() {
   return (
     <>
       <div class="tbar">
-        <Btn k="Escape" label="Menu">{MENU_GLYPH}</Btn>
+        <Btn k="Escape" label="Menu"><Icon k="menu" /></Btn>
         <Btn k="m" label="Chart"><Icon k="map" /></Btn>
-        <Btn k="Tab" label="Ship" badge={G.hold.length || undefined}><Icon k="hold" /></Btn>
-        <Btn k="l" label="Log"><Fish sp={0} /></Btn>
+        <Btn k="Tab" label="Ship" badge={G.hold.length || undefined}><Icon k="ship" /></Btn>
+        <Btn k="l" label="Log"><Icon k="book" /></Btn>
         {(G.fish || G.nearSchool) && <>   {/* bait and chum only matter by a school */}
           <Btn k="b" label="Bait" badge={bait === 'none' ? undefined : G.bait[bait]}>{bait === 'none' ? <Icon k="shrimp" cls="sil" /> : <Icon k={bait} />}</Btn>
           <Btn k="c" label="Chum" off={!G.bait.chum} badge={G.bait.chum}><Icon k="chum" /></Btn>
         </>}
       </div>
       <div class="tact">
-        {NET.authed && ONLINE.sailors.length > 0 && <Btn k="g" label="Greet"><span class="tglyph text">Hi</span></Btn>}
-        {G.pet && !G.fish && <Btn k="p" label="Pet"><span class="cat-dot" /></Btn>}
-        {!G.fish && !G.card && castTargets().length > 1 && <Btn k="q" label="Next fish"><Icon k="rod" /></Btn>}
-        <SpecialBtn />
-        {use && <Btn k="e" label={use.label} cls="use" off={!offered('E')}><Icon k={use.icon} /></Btn>}
-        {!G.fish && fighting() && <ArmsButtons />}
-        <Btn k=" " label={main.label} cls={'main' + (G.stats.caught === 0 && !G.fish && !main.off ? ' pulse' : '')} off={main.off}><Icon k={main.icon} /></Btn>
+        <div class="extras">
+          {NET.authed && ONLINE.sailors.length > 0 && <Btn k="g" label="Greet"><span class="tglyph text">Hi</span></Btn>}
+          {G.pet && !G.fish && <Btn k="p" label="Pet"><span class="cat-dot" /></Btn>}
+          {!G.fish && !G.card && castTargets().length > 1 && <Btn k="q" label="Next fish"><Icon k="rod" /></Btn>}
+          <SpecialBtn />
+          {use && <Btn k="e" label={use.label} cls="use" off={!offered('E')}><Icon k={use.icon} /></Btn>}
+          {!G.fish && fighting() && <ArmsButtons />}
+        </div>
+        <Btn k=" " label={main.label} cls="main" off={main.off}><Icon k={main.icon} /></Btn>
       </div>
     </>
   );
 }
 
-const SPECIAL_BTN: Record<Exclude<Special, 'heli'>, [string, string]> = { boost: ['Boost', 'boost'], sprint: ['Sprint', 'boost'], ping: ['Ping', 'sonar'], horn: ['Horn', 'horn'], spinnaker: ['Spinnaker', 'spinnaker'] };
+const SPECIAL_BTN: Record<Exclude<Special, 'heli'>, [string, string]> = { boost: ['Boost', 'boost'], sprint: ['Sprint', 'boost'], ping: ['Ping', 'sonar'], horn: ['Horn', 'horn'], spinnaker: ['Hoist', 'spinnaker'] };
 /** The boat's special on K: the helicopter while there's a catch to fly, else whatever her rig or her build gives her. */
 function SpecialBtn() {
   const sp = specialOf();

@@ -37,13 +37,13 @@ export function needStatus(nd: ProjectNeed): NeedStatus {
 export const nextProject = (): Project | null => PROJECTS.find(pr => !projDone(pr.id)) || null;
 function fundProject(pr: Project): void {
   const st = needStatus(pr.need);
-  if (st.have < st.want) { toast(`This project needs ${st.label} in your hold`, 'bad'); deny(); return; }
+  if (st.have < st.want) { toast(`Bring ${st.label} for this project.`, 'bad'); deny(); return; }
   if (!spend(pr.cost)) return;
   const gone = new Set(st.pick);
   G.hold = G.hold.filter(f => !gone.has(f));
   G.projects.push(pr.id);
   track('project_funded', { project: pr.id, done: G.projects.length });
-  sfx('fanfare'); celebrate(); toast(`Project done: ${pr.name}. ${pr.gives}`, 'good'); markBought(pr.id);
+  sfx('fanfare'); celebrate(); toast(`${pr.name} complete. ${pr.gives}`, 'good'); markBought(pr.id);
   if (pr.id === 'lights') {                       // every lighthouse near home goes on the chart
     const hp = homePort();
     for (const q of poisNear(hp.x, hp.y, 1800)) if (q.type === 'light') G.found.add(q.id);
@@ -60,8 +60,8 @@ async function giveToFund(amt: number): Promise<void> {
   addCoins(-amt); sfx('coin');
   const r = await netGive(amt, G.cheated);
   giving = false;
-  if (r.ok) { toast(`You gave ${money(amt)} to the coastwide fund. Thank you!`, 'good'); track('fund_given', { amount_bucket: bucket(amt) }); }
-  else { addCoins(amt); toast(`${r.why}. Your coins were returned`, 'bad'); }
+  if (r.ok) { toast(`Coastwide fund: +${money(amt)}`, 'good'); track('fund_given', { amount_bucket: bucket(amt) }); }
+  else { addCoins(amt); toast(`${r.why}. Coins refunded.`, 'bad'); }
   saveGame();
 }
 
@@ -84,8 +84,8 @@ export function harbourItems(items: Rows): void {
     kind: 'fund', key: 'fund' + amt, icon: 'coin', label: `Give ${money(amt)} to the coastwide fund`,
     sub: f ? `Round ${f.round}: ${money(f.total)} of ${money(f.goal)} from ${f.givers} sailor${f.givers === 1 ? '' : 's'}` : NET.authed ? 'Loading' : 'Connecting',
     cost: amt, right: money(amt), ok: NET.authed && !G.cheated && G.coins >= amt,
-    why: G.cheated ? 'Saves that used cheats cannot give to the fund' : !NET.authed ? 'You are offline' : short(amt), action: 'Give', act: () => giveToFund(amt),
-    what: `A gift for the whole coast: every sailor fills this fund together. When a round fills, the whole coast hears about it and the next round begins with a bigger goal. It buys nothing for you. Each sailor can give up to ${money(FUND_DAILY)} a day; you have given ${money(f?.mine || 0)} in all.`,
+    why: G.cheated ? 'Cheats disable donations.' : !NET.authed ? 'You are offline' : short(amt), action: 'Give', act: () => giveToFund(amt),
+    what: `All sailors share the goal. Each round raises it. Donations give no personal rewards. Daily limit: ${money(FUND_DAILY)}. Your total: ${money(f?.mine || 0)}.`,
   });
 }
 
@@ -102,7 +102,7 @@ const CAT_NAMES = ['Biscuit', 'Pickle', 'Barnacle', 'Mackerel', 'Pip', 'Sardine'
 export function harbourGift(p: Port): void {
   if (!G.pet && G.stats.caught >= 3) {
     G.pet = { name: CAT_NAMES[Math.floor(Math.random() * CAT_NAMES.length)] };
-    toast(`A stray cat hops aboard. You name it ${G.pet.name}. Press P to pet`, 'good');
+    toast(`${G.pet.name} joins you. [P] Pet the cat.`, 'good');
     setTimeout(() => sfx('meow'), 300);
   }
   const day = dayNum();
@@ -110,5 +110,5 @@ export function harbourGift(p: Port): void {
   G.gifts[p.id] = day;
   let r = Math.random() * 100;
   const [, give] = GIFTS.find(([w]) => (r -= w) < 0) || GIFTS[0];
-  toast(`The harbourmaster gives you ${give()}`, 'good');
+  toast(`Harbour gift: ${give()}`, 'good');
 }

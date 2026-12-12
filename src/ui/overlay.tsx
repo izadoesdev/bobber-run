@@ -15,7 +15,7 @@ import { regionAt } from '../biome';
 import { lockedAt, newWaters, regionAbout } from '../game/regions';
 import { IslandSigns } from './island';
 import { Face } from './faces';
-import { BaitTag, Fish, Key, Wordmark, edgeFade, forTouch, keyed, pin, viewPct } from './parts';
+import { BaitTag, Fish, Icon, Key, Wordmark, edgeFade, forTouch, keyed, pin, viewPct } from './parts';
 
 export function SeaLayer({ step, wp }: { step: Step; wp: Step | null }) {
   return (
@@ -38,8 +38,8 @@ function Speech() {
   return (
     <div class="speech chip" role="status" aria-live="polite">
       <Face who={s.who} name={s.name} role={s.role} talking line={s.text} />
-      <span class="grow"><span class="caps small muted">Story · saved in Journal</span><br /><b class="gold">{s.name}</b> {forTouch(s.text)}</span>
-      <button data-track="speech-dismiss" class="x" aria-label="Dismiss story dialogue" title="Dismiss this note (Esc). Read it later in the Journal." onClick={dismissSpeech}>×</button>
+      <span class="grow"><span class="caps small muted">Saved in journal</span><br /><b class="gold">{s.name}</b> {forTouch(s.text)}</span>
+      <button data-track="speech-dismiss" class="x" aria-label="Dismiss story dialogue" title="Dismiss. Read again in the journal." onClick={dismissSpeech}>×</button>
     </div>
   );
 }
@@ -49,9 +49,9 @@ function Welcome() {
   return <div class={'region-title welcome' + (age > 3 ? ' out' : '')}><Wordmark /></div>;
 }
 
-// the objective on screen: a small bobbing pennant over it when it's in clear view, otherwise an arrow circling
+// the objective on screen: a lime marker over it when it's in clear view, otherwise an arrow circling
 // the boat that points to it, with the distance. Both keep clear of the HUD panels.
-const TARGET_COL = '#f0cf6a', WAYPOINT_COL = '#e6efec';   // gold for the guide's next step, white for your waypoint, as on the charts
+const TARGET_COL = '#d3f85a', WAYPOINT_COL = '#fffefc';   // lime for the guide's next step, white for your waypoint, as on the charts
 let uiBox: DOMRect | null = null, panels: DOMRect[] = [], em = 16, measuredAt = -1e9;
 function measure(): DOMRect | null {
   const now = performance.now();
@@ -60,7 +60,7 @@ function measure(): DOMRect | null {
     const root = document.getElementById('ui');
     uiBox = root?.getBoundingClientRect() ?? null;
     em = root ? parseFloat(getComputedStyle(root).fontSize) || 16 : 16;
-    panels = root ? [...root.querySelectorAll('.hud-left, .mini, .hints, .chat, .toast')].map(e => e.getBoundingClientRect()) : [];
+    panels = root ? [...root.querySelectorAll('.hud-left, .mini, .hints, .chat, .toast, .speech, .prompt-world, .gundeck')].map(e => e.getBoundingClientRect()) : [];
     panels.push(...[...document.querySelectorAll('#touch .tbar, #touch .tact')].map(e => e.getBoundingClientRect()));   // touch buttons
   }
   return uiBox;
@@ -77,15 +77,12 @@ function Marker({ step, force }: { step: Step; force?: boolean }) {
   const [tx, ty] = toPx(p.x, p.y), col = force ? WAYPOINT_COL : TARGET_COL;
   const pct = (x: number, y: number) => pin((x - box.left) / box.width * 100, (y - box.top) / box.height * 100);
   if (tx > box.left + 2 * em && tx < box.right - 2 * em && ty > box.top + 3 * em && ty < box.bottom - 2 * em && !covered(tx, ty - 1.6 * em, em)) {
-    if (force) return null;                         // a waypoint in view has its buoy
-    // the bob moves the pin itself (a compositor move); the shadow is drawn in, not a CSS filter, which had the
-    // compositor redo a drop shadow every frame the pennant moved (a fifth of the game's CPU on its own)
-    const bob = SET.calm ? 0 : Math.sin(G.t * 3) * 0.3;
+    if (force) return null;                         // a waypoint in view has its diamond
     return (
-      <div key="guide-on" class="pin marker on" aria-hidden="true" style={pct(tx, ty - bob * 0.6 * em)}>
+      <div key="guide-on" class="pin marker on" aria-hidden="true" style={pct(tx, ty)}>
         <svg viewBox="0 0 16 17.3" width="1.5em" height="1.62em">
           <path d="M2.5 4.3 L13.5 4.3 L8 13.8 Z" fill="#000a" stroke="#000a" stroke-width="1.5" stroke-linejoin="round" />
-          <path d="M2.5 3 L13.5 3 L8 12.5 Z" fill={col} stroke="#1b2a33" stroke-width="1.5" stroke-linejoin="round" />
+          <path d="M2.5 3 L13.5 3 L8 12.5 Z" fill={col} stroke="#292345" stroke-width="1.5" stroke-linejoin="round" />
         </svg>
       </div>
     );
@@ -101,7 +98,7 @@ function Marker({ step, force }: { step: Step; force?: boolean }) {
         <path d="M14.5 8 L2.5 2.5 L5.5 8 L2.5 13.5 Z" fill="#000a" stroke="#000a" stroke-width="1.4" stroke-linejoin="round" />
       </svg>
       <svg viewBox="0 0 16 16" style={{ rotate: turn }}>
-        <path d="M14.5 8 L2.5 2.5 L5.5 8 L2.5 13.5 Z" fill={col} stroke="#1b2a33" stroke-width="1.4" stroke-linejoin="round" />
+        <path d="M14.5 8 L2.5 2.5 L5.5 8 L2.5 13.5 Z" fill={col} stroke="#292345" stroke-width="1.4" stroke-linejoin="round" />
       </svg>
     </div>
   );
@@ -123,7 +120,7 @@ function RegionTitle() {
   // new waters: once you're back at the helm (a quest's talk usually comes first), for five seconds
   if (newWaters.at > openedFor && G.mode === 'play') { openedFor = newWaters.at; openedT = G.t; }
   const age = G.t - titleT, opened = G.t - openedT;
-  if (opened < 5 && G.mode === 'play') return <div class={'region-title' + (opened > 4 ? ' out' : '')} aria-live="polite">New waters open<small>The rough water has calmed. Look at your chart</small></div>;
+  if (opened < 5 && G.mode === 'play') return <div class={'region-title' + (opened > 4 ? ' out' : '')} aria-live="polite">New waters open<small>Check the chart for new routes.</small></div>;
   if (age > 4.5 || !region || G.mode !== 'play') return null;
   const r = regionAt(G.boat.x, G.boat.y);
   return <div class={'region-title' + (age > 3.6 ? ' out' : '')} aria-live="polite">{r.name}<small>{regionAbout(r)}</small></div>;
@@ -154,11 +151,7 @@ function RouteDots() {
       {dots}
       {end && inView(ex, ey) && (
         <svg class="buoy" viewBox="0 0 16 24" style={pin(ex, ey)}>
-          <path d="M8 1 V9" stroke="#2a1f17" stroke-width="1.2" />
-          <path d="M8.6 1.5 L14 3.6 L8.6 5.7 Z" fill="#f0cf6a" stroke="#2a1f17" stroke-width="0.8" stroke-linejoin="round" />
-          <path d="M4 9 H12 L13 16 Q8 18.5 3 16 Z" fill="#e05a45" stroke="#2a1f17" stroke-width="1" stroke-linejoin="round" />
-          <path d="M3.6 12.2 H12.4" stroke="#fff6dc" stroke-width="1.6" />
-          <ellipse cx="8" cy="18.5" rx="6.5" ry="1.6" fill="#e6efec" fill-opacity="0.35" />
+          <path d="M8 1 15 9 8 17 1 9Z" fill="#fffefc" stroke="#292345" stroke-width="1.5" stroke-linejoin="round" />
         </svg>
       )}
     </div>
@@ -213,7 +206,7 @@ function worldLabels(): JSX.Element[] {
     const [x, y] = viewPct(p.x, p.y - lengthOf(p) * 0.8 - 8), a = edgeFade(x, y, 2, 98, 6, 96, 3);
     if (!a) continue;
     labels.push(
-      <div class={'label-world chip pirate' + (p === aim ? ' aimed' : '')} key={'p' + p.id} style={{ ...pin(x, y), opacity: a }}>
+      <div class={'label-world chip pirate' + (p.mood === 'surrender' ? ' yield' : '') + (p === aim ? ' aimed' : '')} key={'p' + p.id} style={{ ...pin(x, y), opacity: a }}>
         {p.role === 'fireship' ? 'Fire ship' : p.name}{p.role !== 'fireship' && <span class="pclass">{KINDS[p.kind].name}</span>}{pirateStatus(p) && <span class="pstatus">{pirateStatus(p)}</span>}
       </div>,
     );
@@ -237,10 +230,10 @@ function FirstHint() {
   if (G.fish || G.card || G.mode !== 'play') return null;
   const cast = !!G.prompt?.includes('[SPACE]');
   if (!cast && G.t - movedAt < 6) return null;
-  const [x, y] = viewPct(b.x, b.y + 16);
+  const [x, y] = viewPct(b.x, b.y);
   return (
     <div class="prompt-world first-hint" style={pin(x, y)}>
-      {cast ? <><Key k=" " pad="A" />Cast</> : <><Key k="ArrowUp" pad="LS" />Row</>}
+      {cast ? <><Icon k="float" size="s" />Cast<Key k=" " pad="A" /></> : <>Row<Key k="ArrowUp" pad="LS" /></>}
     </div>
   );
 }
@@ -249,9 +242,9 @@ function FirstHint() {
 function BoatPrompt() {
   if (!G.stats.caught && !G.nearEncounter && !G.nearPort && !G.nearWreck && !G.nearTreasure && !threat() && !hailer()) return <FirstHint />;
   if (!G.prompt || G.fish || G.card || G.mode !== 'play') return null;
-  const [x, y] = viewPct(G.boat.x, G.boat.y + 16);
+  const [x, y] = viewPct(G.boat.x, G.boat.y);
   const battle = hailer() || threat();
   return <div class={'prompt-world' + (battle ? ' battle' : '')} style={pin(x, y)}>
-    {keyed(G.prompt)}{G.nearSchool && !battle && <BaitTag />}
+    {battle && <Icon k="warn" size="s" />}{keyed(G.prompt)}{G.nearSchool && !battle && <BaitTag />}
   </div>;
 }
