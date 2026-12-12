@@ -23,9 +23,13 @@ export function nearestUncharted(): { p: Poi; d: number } | null {
 }
 
 // Returning minimap users start this during warm-up. Otherwise the setting's first draw
-// starts the import, and subsequent draws use the real function directly.
-let loading: Promise<void> | undefined;
+// starts the import, and subsequent draws use the real function directly. A failed fetch
+// (a dropped connection) is tried again by a draw five seconds later.
+let loading: Promise<void> | undefined, failed = false;
 export function loadMinimap(): Promise<void> {
-  return loading ??= import('./chart').then(m => { drawChart = m.drawChart; }, () => trackFailure('chart_load'));
+  return loading ??= import('./chart').then(m => { drawChart = m.drawChart; }, () => {
+    if (!failed) { failed = true; trackFailure('chart_load'); }
+    setTimeout(() => { loading = undefined; }, 5000);
+  });
 }
 export let drawChart: typeof import('./chart').drawChart = () => { void loadMinimap(); };

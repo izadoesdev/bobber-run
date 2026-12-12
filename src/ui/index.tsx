@@ -29,8 +29,12 @@ const Journal = deferred(async () => (await loadBooks()).Journal);
 const Logbook = deferred(async () => (await loadBooks()).Logbook);
 const Ship = deferred(async () => (await loadBooks()).Ship);
 // The online dock is part of the first sailing frame, and '/' must work as soon as auth completes.
+// A failed fetch (a dropped connection) is tried again a few times, further apart each time.
 let OnlineChat: typeof import('./chat').Chat | undefined;
-if (NET.on) void import('./chat').then(m => { OnlineChat = m.Chat; });
+function loadChat(tries = 0): void {
+  void import('./chat').then(m => { OnlineChat = m.Chat; }, () => { if (tries < 4) setTimeout(() => loadChat(tries + 1), 3000 * (tries + 1)); });
+}
+if (NET.on) loadChat();
 const Chat = () => OnlineChat ? <OnlineChat /> : null;
 
 let root: HTMLElement | null = null, dirty = true, lastMode = '', lastAt = 0;

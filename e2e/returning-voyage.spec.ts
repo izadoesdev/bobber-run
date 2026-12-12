@@ -274,3 +274,15 @@ test('the journal and port open without waiting for another game frame @both', a
   await page.evaluate(() => { const { G, GAME, homePort, tick } = window.BR; G.talk = null; G.mode = 'play'; GAME.dock(homePort()); tick(0); });
   await expect(page.getByRole('button', { name: /Leave port/i })).toBeVisible();
 });
+
+test('a screen whose code cannot be fetched says so, and opens once it can @both', async ({ page }) => {
+  const books = /\/assets\/screens-[\w-]+\.js$/;
+  await page.route(books, route => route.abort());              // a dropped connection
+  await sail(page);
+  await page.evaluate(() => { const { G, tick } = window.BR; G.journalBack = 'play'; G.mode = 'journal'; tick(0); });
+  await expect(page.getByRole('alert').filter({ hasText: "didn't load" })).toBeVisible();
+  await page.unroute(books);
+  const retry = page.getByRole('button', { name: 'Try again' });
+  if (test.info().project.name === 'phone') await retry.tap(); else await retry.click();
+  await expect(page.getByRole('heading', { name: 'Journal', exact: true })).toBeVisible();
+});

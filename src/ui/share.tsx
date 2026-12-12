@@ -34,16 +34,20 @@ async function share(c: CatchCard): Promise<void> {
   try {
     const sp = SPECIES[c.fish.sp], v = variantName(c.fish.variant), url = link(c);
     const text = `I caught a ${fmtKg(c.fish.kg)} ${v ? v + ' ' : ''}${sp.name} in Bobber Run!`;
-    const blob = await picture(c), file = new File([blob], `bobber-run-${sp.id}.png`, { type: 'image/png' });
+    // no picture (its code or images didn't load): the link is still worth sharing
+    const blob = await picture(c).catch(() => null), file = blob && new File([blob], `bobber-run-${sp.id}.png`, { type: 'image/png' });
     let how: 'native' | 'copy' = 'copy';
-    if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], text, url }); how = 'native'; } catch { return; }   // closing the sheet isn't a share
+    if (file ? navigator.canShare?.({ files: [file] }) : !!navigator.share) {
+      try { await navigator.share(file ? { files: [file], text, url } : { text, url }); how = 'native'; } catch { return; }   // closing the sheet isn't a share
     } else {
       let copied = false;
       try { await navigator.clipboard.writeText(`${text} ${url}`); copied = true; } catch { /* no clipboard: the picture still saves */ }
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      toast(copied ? 'Picture saved and link copied' : 'Picture saved', 'good');
+      if (blob && file) {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      }
+      if (!blob && !copied) { toast('Could not share this catch. Try again.', 'bad'); return; }
+      toast(!blob ? 'Link copied' : copied ? 'Picture saved and link copied' : 'Picture saved', 'good');
     }
     track('share_clicked', { species: sp.id, how, why: shareWhy(c) ?? 'record', ...(c.stars && { stars: c.stars }), ...(c.fish.variant && { variant: c.fish.variant }) });
   } finally { busy = false; }
