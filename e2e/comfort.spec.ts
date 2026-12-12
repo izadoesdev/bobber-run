@@ -258,5 +258,5 @@ test('the Old One guide sends a full hold to market before the lair @both', asyn
     G.hold = Array.from({ length: GAME.cap() }, () => ({ sp: 0, kg: 0.04, value: 3, trophy: false }));
     return guide();
   });
-  expect(step.text).toMatch(/^Sell your \d+ fish at /);
+  expect(step.text).toMatch(/^Sell \d+ fish at /);
 });

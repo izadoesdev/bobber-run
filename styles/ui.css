@@ -110,7 +110,7 @@ a { color: var(--sea); text-decoration: underline; }
 .item.sel:not(.menu *)::before { content: ''; position: absolute; left: 2px; border: 5px solid transparent; border-left-color: var(--lime); }
 .item.static { cursor: default; }
 .price { font-size: var(--fs-l); white-space: nowrap; }
-.price.short { color: var(--muted); text-decoration: line-through; }
+.price.short { color: var(--muted); }
 .price.big { font-size: var(--fs-xl); }
 .flash { outline: 3px solid var(--good); outline-offset: -3px; }
 .scroll { overflow-y: auto; min-height: 0; min-width: 0; flex: 1; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; overscroll-behavior: contain; }

@@ -170,6 +170,7 @@ export function forTouch(s: string): string {
     .replace('[H] to show it.', 'Use Settings to show it.')
     .replace(/press (?:\[SPACE\]|Space) to cast/gi, 'tap Cast').replace(/press (?:\[E\]|E) to dock/gi, 'tap Dock')
     .replace(/press (?:\[SPACE\]|Space) again/gi, 'tap again').replace(/press (?:\[\w+\]|Space|E)/gi, 'tap')
+    .replace(' · [Q] Next fish', '')   // the Next fish button says it
     .replace(/Hold \[SPACE\] to reel/g, 'Hold Reel').replace(/\s*\[[A-Z]+\]\s*/g, ' ').trim();
 }
 export const keyed = (s: string) => forTouch(s).split(/(\[[^\]]+\])/).map(part => {

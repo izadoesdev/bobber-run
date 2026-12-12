@@ -296,10 +296,10 @@ function RegionCard({ at }: { at: { x: number; y: number } }) {
 /** What charting the coast has earned so far, and what the next lighthouse or landmark adds. */
 function ChartedPerks() {
   const { speed, hold } = chartPerks(), places = Math.max(0, G.found.size - 1), lights = [...G.found].filter(id => id.startsWith('light:')).length;
-  const next = speed < 0.12 ? 'each new place adds 1% speed' : hold < 3 ? `${4 - lights % 4} more lighthouse${4 - lights % 4 === 1 ? '' : 's'} for another hold slot` : 'every perk earned';
+  const next = speed < 0.12 ? '+1% per new place' : hold < 3 ? `${4 - lights % 4} more lighthouse${4 - lights % 4 === 1 ? '' : 's'}: +1 hold` : null;
   return (
     <span class="perks chip" title="Charting the coast makes you faster, and every 4 lighthouses add a slot to your hold">
-      <Icon k="map" size="s" /><span>{places} {places === 1 ? 'place' : 'places'} charted: <span class="gold">+{Math.round(speed * 100)}% speed{hold ? `, +${hold} hold` : ''}</span> <span class="muted">({next})</span></span>
+      <Icon k="map" size="s" /><span>{places} {places === 1 ? 'place' : 'places'} charted: <span class="gold">+{Math.round(speed * 100)}% speed{hold ? `, +${hold} hold` : ''}</span> {next && <span class="muted">· {next}</span>}</span>
     </span>
   );
 }
@@ -440,7 +440,7 @@ export function Journal() {
           </aside>
         )}
       </div>
-      <footer class="foot"><span class="muted small">Explore at your own pace. Your stories stay here.</span><button data-track="journal-close" class="btn small-btn" onClick={() => { G.mode = G.journalBack; }}>Close journal <Key k="j" /></button></footer>
+      <footer class="foot"><span class="grow" /><button data-track="journal-close" class="btn small-btn" onClick={() => { G.mode = G.journalBack; }}>Close journal <Key k="j" /></button></footer>
     </div>
   );
 }

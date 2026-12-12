@@ -120,10 +120,9 @@ export function contractItems(p: Port, items: Rows): void {
   const bonus = Math.round((gradeBonus(p.id) + streakBonus()) * 100);
   items.push({
     kind: 'note', icon: 'anchor', label: `Dock hand ${dockHand(p)}: grade ${ROMAN[g - 1]}`, pips: [g, 5], ok: true, act: () => {},
-    sub: `${next !== undefined ? `Deliver ${next - d} more here for grade ${ROMAN[g]}: ${GRADE_GIFT[g].toLowerCase()}` : 'Your best friend on the coast'}`
-      + `${G.streak ? `. Delivery streak ${G.streak}: +${G.streak * 5}%` : ''}`,
+    sub: `${next !== undefined ? `Deliver ${next - d} more for grade ${ROMAN[g]}` : 'Your best friend on the coast'}${G.streak ? ` · streak +${G.streak * 5}%` : ''}`,
     right: bonus ? `+${bonus}% pay` : '',
-    what: 'Deliver here to raise your grade. Higher grades pay more and earn gifts.',
+    what: next !== undefined ? `Grade ${ROMAN[g]} brings ${GRADE_GIFT[g].toLowerCase()}. Higher grades pay more.` : 'Higher grades pay more and earn gifts.',
   });
   for (const c of G.active) {
     const n = have(c.sp), name = SPECIES[c.sp].name, pay = money(contractPay(c));

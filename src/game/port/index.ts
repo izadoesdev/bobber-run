@@ -39,7 +39,7 @@ function rest(): void {
 function innItem(items: Rows): void {
   const day = isDaytime(dayFrac());
   items.push({
-    kind: 'rest', icon: day ? 'lantern' : 'sun', label: day ? 'Rest until dusk' : 'Rest until dawn', sub: day ? 'Night fish come out after dark' : 'Day fish return at dawn',
+    kind: 'rest', icon: day ? 'lantern' : 'sun', label: day ? 'Rest until dusk' : 'Rest until dawn', sub: day ? 'Night fish come out' : 'Day fish return',
     right: 'Free', ok: true, action: 'Rest', act: rest,
     what: day ? 'Skip ahead to dusk. Squid, herring and crabs bite after dark.' : 'Day fish return at first light.',
   });
@@ -78,7 +78,7 @@ function rumourItem(p: Port, items: Rows): void {
   }
   const where = `${Math.round(Math.hypot(c.x - p.x, c.y - p.y) / 10)} m ${dirTo(p.x, p.y, c.x, c.y)}`, word = coveWord(c);
   items.push({
-    kind: 'rumour', icon: 'lantern', label: 'Word on the quay', sub: 'Ask where pirates hide', right: money(ROUND), ok: G.coins >= ROUND, why: short(ROUND),
+    kind: 'rumour', icon: 'lantern', label: 'Word on the quay', sub: 'Where pirates hide', right: money(ROUND), ok: G.coins >= ROUND, why: short(ROUND),
     action: 'Buy a round', what: 'Buy a round to mark a cove on your chart. Learn which ships sail there and whether they take tribute.',
     act: () => {
       if (!spend(ROUND)) return;
