@@ -658,7 +658,7 @@ function spotted(p: Pirate): void {
   if (shouted.has(p.cove.id)) return;
   shouted.add(p.cove.id);
   sfx('alarm', 0.5);
-  toast(`Unmarked sail following you from the ${dirTo(G.boat.x, G.boat.y, p.x, p.y)}.`, 'info');
+  toast(`Unmarked sail following: ${dirTo(G.boat.x, G.boat.y, p.x, p.y)}.`, 'info');
 }
 /** At gun range she runs up the black flag and hails you to heave to: stop and pay tribute, or else. */
 function hail(p: Pirate): void {
@@ -666,7 +666,7 @@ function hail(p: Pirate): void {
   p.hove = 0;
   runOut(p, wrapAngle(bearing(p, G.boat) - p.a) > 0 ? 1 : -1);
   sfx('alarm');
-  toast(`${cap(p.name)} hails you: "Heave to!" Stop to pay tribute or fight.`, 'bad');
+  toast(`${cap(p.name)} hails you. Stop to pay tribute.`, 'bad');
 }
 /** No quarter: the red flag goes up on her and every ship of her cove after you, and they come to fight. */
 function noQuarter(p: Pirate): void {
@@ -677,7 +677,7 @@ function noQuarter(p: Pirate): void {
   tellWays(p);
   sfx('alarm');
   if (p.role === 'fireship') { toast(`Fire ship from the ${dirTo(G.boat.x, G.boat.y, p.x, p.y)}! Keep clear.`, 'bad'); return; }
-  toast(gearLvl('cannon') ? `${cap(p.name)} runs up the red flag: no quarter! Bring her abeam and press R` : `${cap(p.name)} runs up the red flag: no quarter! Run for a harbour, they won't follow you in`, 'bad');
+  toast(gearLvl('cannon') ? `${cap(p.name)} raises a red flag! [R] Fight back.` : `${cap(p.name)} raises a red flag! Head for port.`, 'bad');
 }
 /** A shot across your bow: a harmless splash ahead of you, and the last warning. */
 function warningShot(p: Pirate): void {
@@ -698,8 +698,8 @@ function takeTribute(p: Pirate): void {
   paidAt.set(p.cove.id, G.clock);
   for (const o of PIRATES.ships) if (o.cove.id === p.cove.id && parleying(o)) setMood(o, 'sated');
   sfx('coin', 0.6);
-  toast(taken.length ? `${cap(p.name)}'s crew takes ${taken.length} of your best fish as tribute, and lets you go`
-    : coins > 0 ? `${cap(p.name)}'s crew takes $${coins} as tribute, and lets you go` : `${cap(p.name)}'s crew finds nothing worth taking, and lets you go with a laugh`, 'info');
+  toast(taken.length ? `Tribute: ${taken.length} of your best fish. You’re clear.`
+    : coins > 0 ? `Tribute: $${coins}. You’re clear.` : `${cap(p.name)} lets you pass for free.`, 'info');
   track('pirate_tribute', { kind: p.kind, fish: taken.length, coins_bucket: bucket(coins) });
   saveGame();
 }
@@ -946,7 +946,7 @@ function grappled(p: Pirate, dt: number): void {
   paidAt.set(p.cove.id, G.clock);                                    // her cove has had its plunder from you
   cutLoose(p);
   setMood(p, 'sated');
-  toast(`${cap(p.name)}'s boarders made off with ${taken.length ? `${taken.length} of your best fish` : coins ? `$${coins}` : 'nothing but bruises'}, and cut down some of your crew`, 'bad');
+  toast(`${cap(p.name)} hurt your crew and took ${taken.length ? `${taken.length} of your best fish` : coins ? `$${coins}` : 'nothing'}.`, 'bad');
   track('pirate_boarded_you', { kind: p.kind, fish: taken.length, coins_bucket: bucket(coins) });
   saveGame();
 }
@@ -1455,7 +1455,7 @@ function takeCargo(p: Pirate): void {
   defeated(p);
   addCoins(coins);
   if (map) G.maps.push(map);
-  toast(`Cargo from ${p.name}: +$${coins}${map ? ' and a map to buried treasure' : ''}. White flag raised.`, 'good');
+    toast(`${p.name} surrenders: +$${coins}${map ? ' and a treasure map' : ''}.`, 'good');
   celebrate(); sfx('coin'); setTimeout(() => sfx('coin', 0.8), 110);
   track('pirate_sunk', { kind: p.kind, tier: Math.round(p.tier * 10) / 10, map: !!map });
   saveGame();
@@ -1471,7 +1471,7 @@ function collectLoot(dt: number): void {
     addCoins(l.coins);
     const map = l.map && G.maps.length < 4 ? l.map : null;
     if (map) G.maps.push(map);
-    toast(`Pirate loot: +$${l.coins}${map ? ', and a map to buried treasure' : ''}`, 'good');
+    toast(`Pirate loot: +$${l.coins}${map ? ' and a treasure map' : ''}`, 'good');
     sfx('coin'); setTimeout(() => sfx('coin', 0.8), 110);
     saveGame();
   }
@@ -1497,7 +1497,7 @@ export function raidCove(c: Cove): void {
   G.stats.coves++;
   addCoins(coins);
   if (map) G.maps.push(map);
-  toast(`${c.name} raid: +$${coins}${map ? ' and a map to buried treasure' : ''}. Pirates gone for now.`, 'good');
+  toast(`${c.name} clear for now: +$${coins}${map ? ' and a treasure map' : ''}.`, 'good');
   celebrate(); sfx('coin'); setTimeout(() => sfx('coin', 0.8), 110);
   track('cove_raided', { reward_bucket: bucket(coins) });
   saveGame();

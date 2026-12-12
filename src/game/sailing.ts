@@ -138,7 +138,7 @@ function tickSound(dt: number): void {
   music(G.musicOn, isNight());
 }
 const WEATHER_NEWS: Record<WeatherState, string> = {
-  storm: 'A storm rolls in. Trophy fish bite more often', rain: 'Rain. Rain Trout come out', cloudy: '', clear: '',
+  storm: 'Storm ahead. Trophy fish bite more often.', rain: 'Rain! Look for Rain Trout.', cloudy: '', clear: '',
 };
 
 let rehomeT = 0;
@@ -284,11 +284,11 @@ function spinnakerLine(speed: number): string | null {
  *  A sail still flying no colours gets no call: whether to fire on her first is yours to think of. */
 function fightLine(): string | null {
   const line = threat() || hailer() ? gunLine() : null;
-  return PIRATES.me.wounds.burn > 0 ? [line, 'Ablaze! Stop to douse it'].filter(Boolean).join(' · ') : line;
+  return PIRATES.me.wounds.burn > 0 ? [line, 'Fire! Stop to put it out.'].filter(Boolean).join(' · ') : line;
 }
 function gunLine(): string | null {
-  if (boarder()) return 'Boarders! Fire into her, or sail hard to tear the grapples loose';
-  if (PIRATES.me.taking) return 'Your boarders are fighting for her deck. Hold her alongside: don\'t sail off';
+  if (boarder()) return 'Boarders! Fight back or sail clear.';
+  if (PIRATES.me.taking) return 'Crew boarding. Stay alongside.';
   const bears = railsBearing(), rails = PIRATES.me.rails, side = (r: number) => r ? 'starboard' : 'port', upper = (s: string) => s[0].toUpperCase() + s.slice(1);
   const ready = [0, 1].find(r => bears[r] && rails[r] <= 0), laying = [0, 1].find(r => bears[r]);
   const off = turretOff(), turret = off === null ? null : PIRATES.me.turret > 0 ? `Turrets loading, ${Math.ceil(PIRATES.me.turret)}s` : Math.abs(off) <= TURRET.lay ? '[R] Fire a salvo' : 'The turrets are training onto her...';
@@ -297,13 +297,13 @@ function gunLine(): string | null {
   const guns = ready !== undefined ? `[R] Fire the ${side(ready)} broadside` : chase ?? (laying !== undefined ? `${upper(side(laying))} guns bear, still loading...` : null);
   const h = hailer();
   const armed = gearLvl('cannon') > 0 || boatDef().signature === 'turret' || !!l;
-  if (h) return [`${upper(h.name)} hails you${h.warned ? ', last warning' : ''}: stop to pay tribute, or ${armed ? 'fight' : 'run'}`, guns].filter(Boolean).join(' · ');
+  if (h) return [`${upper(h.name)} hails you. ${h.warned ? 'Last warning! ' : ''}Stop to pay tribute or ${armed ? 'fight' : 'run'}.`, guns].filter(Boolean).join(' · ');
   if (guns) return guns;
   if (boatDef().signature === 'turret') return 'Bring her within the turrets\' reach';
   if (l && !gearLvl('cannon')) return l.kind === 'air' && PIRATES.planes.length ? 'Your planes are after her. Keep your distance'
     : PIRATES.me.loaded > 0 ? 'Bring her within reach' : `${l.kind === 'torpedo' ? 'Torpedo tubes' : l.kind === 'air' ? 'Planes' : 'Missile cells'} reloading. Keep your distance`;
-  const sp = specialOf(), run = sp === 'boost' ? 'Open the throttles' : sp === 'sprint' ? 'Pull together' : null;
-  if (!armed) return run && specialReady() ? `Pirates! [K] ${run} and run for it` : 'Pirates! Run for a harbour, or upwind where square sails can\'t follow';
+  const sp = specialOf(), run = sp === 'boost' ? 'Boost' : sp === 'sprint' ? 'Sprint' : null;
+  if (!armed) return run && specialReady() ? `Pirates! [K] ${run} to escape.` : 'Pirates! Sail upwind or head for port.';
   const loading = rails.filter(r => r > 0).length;
   return loading === 2 ? 'Both broadsides loading. Keep out of her arcs' : loading ? `${upper(side(rails[0] > 0 ? 1 : 0))} guns loaded. Bring her abeam` : 'Guns loaded. Bring her abeam';
 }

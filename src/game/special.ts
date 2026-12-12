@@ -58,7 +58,7 @@ export const pingShown = (): { x: number; y: number; r: number; age: number } | 
 /** Her spinnaker is set and collapsing with the wind too far forward. */
 export const spinFlogging = (rel: number): boolean => RIG.spin > 0.5 && rel > SPIN.flog;
 
-const WAIT: Record<Special, string> = { heli: '', boost: 'The engines are still cooling', ping: 'The sonar is still recharging', spinnaker: 'The crew are bending on a new spinnaker', sprint: 'The crew need their breath back', horn: '' };
+const WAIT: Record<Special, string> = { heli: '', boost: 'Engines cooling', ping: 'Sonar charging', spinnaker: 'Fitting a new spinnaker', sprint: 'Crew resting', horn: '' };
 
 export function useSpecial(): void {
   const sp = specialOf();
