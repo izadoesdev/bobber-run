@@ -1,6 +1,6 @@
 // WebGL2 renderer: one fragment shader draws terrain and water from the heightfield; boats, landmarks, trees and sea
 // life are lit voxel meshes; shadows go along the sun into a world-aligned buffer, wakes into a foam buffer the water
-// reads; then HDR post (bloom, tilt-shift, grading, vignette, grain, rain).
+// reads; then HDR post (core bloom, edge blur, fog, rain).
 import { W, H, clamp, lerp, frac, smooth01, wrapAngle } from '../config';
 import { SAILOR_FX } from '../game/sailing';
 import { ONLINE, type Sailor } from '../online';
@@ -200,9 +200,11 @@ function ensureTargets(): Frame {
 }
 
 // ---------- uniforms ----------
-// the pixel-style dither is anchored to world pixels: STY.org = world pixel of the frame's top-left, and frame height
-const STY = { px: 0, org: [0, 0, 1] };
-function styleUniforms(pg: Program): void { U1(pg, 'uPx', STY.px); U3(pg, 'uOrg', STY.org); }
+let pixelsPerUnit = 0;
+function styleUniforms(pg: Program): void {
+  U1(pg, 'uPx', pixelsPerUnit);
+  gl.uniform1i(pg.u.uChunky ?? null, SET.pixel === 'chunky' ? 1 : 0);
+}
 function sunUniforms(pg: Program, E: Env): void { U3(pg, 'uSun', E.sun); U3(pg, 'uSunC', E.sunC); U3(pg, 'uAmb', E.amb); }
 function lightUniforms(pg: Program, Lt: Lights): void {
   gl.uniform1i(pg.u.uNL ?? null, Lt.nl); gl.uniform4fv(pg.u.uL ?? null, Lt.L); gl.uniform3fv(pg.u.uLC ?? null, Lt.LC); gl.uniform1fv(pg.u.uLZ ?? null, Lt.LZ);
@@ -336,7 +338,10 @@ function paletteTexture(): WebGLTexture {
   const D = new Float32Array(16 * THEME_IDS.length * 4);
   THEME_IDS.forEach((id, row) => {
     const T = THEMES[id], put = (k: number, v: readonly number[]) => D.set(v, (row * 16 + k) * 4);
-    [T.wet, T.sand, T.sand2, T.grass, T.grass2, T.forest, T.rock, T.cliff, T.cliff2, T.accent, T.shallow, T.mid, T.deep].forEach((c, k) => put(k, c));
+    [T.wet, T.sand, T.sand2, T.grass, T.grass2, T.forest, T.rock, T.cliff, T.cliff2, T.accent].forEach((c, k) => put(k, c));
+    // Store deviations so every theme can share all seven terraces.
+    (['shallow', 'mid', 'deep'] as const).forEach((key, i) =>
+      put(10 + i, T[key].map((v, j) => v - THEMES.home[key][j])));
     put(13, [T.beach, T.patch, T.flowers, T.speckle]); put(14, [T.rockAt, T.snow, T.outcrops, T.glow]); put(15, [T.clarity, T.altBeach, T.bands, 0]);
   });
   const t = texture(gl, 16, THEME_IDS.length, gl.RGBA32F, gl.RGBA, gl.FLOAT);
@@ -523,7 +528,7 @@ function room(arr: Float32Array<ArrayBuffer>, need: number): Float32Array<ArrayB
 interface Pool { mesh: MS.Mesh; arr: Float32Array<ArrayBuffer>; n: number; first: number }
 const POOLS = [new Map<MS.Mesh, Pool>(), new Map<MS.Mesh, Pool>()];   // [casts shadow, no shadow]
 // tint: a brightness or an [r,g,b]; glow: how strongly the mesh's glowable voxels shine (lamps 1, sea life by night);
-// clear: how slowly it fades into the water below the waterline (1 for hulls; sea life shows through a little more)
+// Negative clear also marks a silhouette for ink. Its magnitude sets how quickly it fades into the water below the waterline (1 for hulls; sea life shows through a little more)
 function inst(mesh: MS.Mesh, x: number, y: number, yaw = 0, scale = 1, z = 0, pitch = 0, roll = 0, noShadow = false,
   tint: number | readonly number[] = 1, glow = 1, clear = 1): void {
   const pool = POOLS[noShadow ? 1 : 0];
@@ -536,7 +541,7 @@ function inst(mesh: MS.Mesh, x: number, y: number, yaw = 0, scale = 1, z = 0, pi
   e.n++;
 }
 const resetPool = (e: Pool) => { e.n = 0; };
-const DYN = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1]);   // the oars/rod/line instance, placed at the boat
+const DYN = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, -1]);   // the oars/rod/line instance, placed at the boat
 export interface BoatPose { x: number; y: number; a: number }
 /** the player's boat interpolated between physics steps */
 const pose: BoatPose = { x: 0, y: 0, a: 0 };
@@ -943,11 +948,11 @@ function motes(glow: boolean): void {
   }
 }
 // fog banks and warm haze for the composite pass, lit like the scene: rgb and strength
-const FOG_C = [0.84, 0.88, 0.9], HAZE_C = [1.0, 0.86, 0.66], FOGU = [0, 0, 0, 0], HAZEU = [0, 0, 0, 0];
+const FOG_C = [.79, .74, .95], FOGU = [0, 0, 0, 0];
 function airUniforms(pg: Program, E: Env): void {
-  for (let i = 0; i < 3; i++) { const lit = E.amb[i] + E.sunC[i] * 0.6; FOGU[i] = FOG_C[i] * lit; HAZEU[i] = HAZE_C[i] * lit; }
-  FOGU[3] = ATM.fog * (SET.calm ? 0.5 : 1); HAZEU[3] = ATM.haze * (1 - E.dk);
-  U4(pg, 'uFogC', FOGU); U4(pg, 'uHazeC', HAZEU);
+  for (let i = 0; i < 3; i++) FOGU[i] = FOG_C[i] * (E.amb[i] + E.sunC[i] * .75);
+  FOGU[3] = ATM.fog * (SET.calm ? 0.5 : 1);
+  U4(pg, 'uFogC', FOGU);
 }
 const seaScratch: SeaProp[] = [];
 const ICE_MESH: Partial<Record<SeaPropKind, MS.IceKind>> = { floeS: 'floeS', floeM: 'floeM', floeL: 'floeL', berg: 'berg' };
@@ -959,6 +964,7 @@ const PROP_GLOW: Partial<Record<string, readonly number[]>> = { crystal: [0.45, 
 // the rod and fishing line, in world space (scratch, rebuilt each frame)
 const ROD_RGB = [94, 68, 48], LINE_RGB = [236, 232, 220], SLING_RGB = [60, 48, 36];
 const hand = [0, 0, 0], tip = [0, 0, 0], bob = [0, 0, 0], linePrev = [0, 0, 0], lineNext = [0, 0, 0];
+const bladeContacts: number[] = [];
 function buildScene(bs: BoatPose, pois: Poi[], camX: number, camY: number): void {
   POOLS[0].forEach(resetPool); POOLS[1].forEach(resetPool);
   MS.dynBegin(); DYN[0] = bs.x; DYN[1] = bs.y;
@@ -1141,7 +1147,7 @@ function drawPlayerBoat(bs: BoatPose): void {
   let roll = Math.sin(G.t * 1.3 + 1) * 0.035 * wob + b.heel.x;
   if (G.mode === 'sunk') { bz -= G.sunkT * 3; roll += G.sunkT * 0.2; }
   const pitch = Math.sin(G.t * 1.1) * 0.025 * wob + Math.sin(G.t * 4.7 + 2) * chop * 0.012 + b.trim.x;
-  inst(MS.boatMesh(G.boatId, eq), bs.x, bs.y, bs.a, 1, bz, pitch, roll, false, 1.14 + nightK * 0.22);
+  inst(MS.boatMesh(G.boatId, eq), bs.x, bs.y, bs.a, 1, bz, pitch, roll, false, 1 + nightK * .28, 1, -1);
   b3x = bs.x; b3y = bs.y; b3c = Math.cos(bs.a); b3s = Math.sin(bs.a); b3z = bz;
   if (boatDef().special === 'heli' && !HELI_STATE.flight) {                                         // the helicopter on her pad
     const q = W3(HELI.pad, W3a);
@@ -1159,12 +1165,14 @@ function drawPlayerBoat(bs: BoatPose): void {
     const w = windAngle(), q = W3([rig.u, 0, rig.z], W3a), d = blown * 45;
     inst(MS.spinnakerMesh(G.boatId), q[0] + Math.cos(w) * d, q[1] + Math.sin(w) * d, SPECIAL.blownA + blown * 3, 1 - blown / 1.6 * 0.6, q[2] + blown * 12, blown * 1.5, blown * 0.8);
   }
+  bladeContacts.length = 0;
   if (hasOars(G.boatId)) {
     const stow = G.fish || G.mode !== 'play';
     const g = oarsFor(stow ? SHIPPED : strokePose(G.boat.phaseL), eq.prop, stow ? SHIPPED : strokePose(G.boat.phaseR), lookCoat(eq.look));
     for (const l of g.lines) MS.dynBox(W3(l.a, W3a), W3(l.b, W3b), l.wide ? 0.95 : 0.6, l.col);
     for (const pt of g.points) {
       const q = W3(pt.p, W3a);
+      if (!stow && q[2] < .65) bladeContacts.push(q[0], q[1]);
       W3b[0] = q[0] + 0.4; W3b[1] = q[1]; W3b[2] = q[2]; q[0] -= 0.4;
       MS.dynBox(q, W3b, 0.8, pt.col);
     }
@@ -1214,38 +1222,36 @@ interface Env {
   /** unit direction toward the sun (or moon by night) and its colour */
   sun: Vec3; sunC: Vec3;
   amb: Vec3; sky: Vec3;
-  /** post tint, darkness, dusk glow, cloud cover, saturation, exposure */
-  tint: Vec3; dk: number; dusk: number; cloud: number; sat: number; exp: number;
+  dk: number; dusk: number; cloud: number;
   /** mid-depth water colour for the climate at the view centre */
   water: Vec3;
 }
-const ENV: Env = { sun: [0, 0, 0], sunC: [0, 0, 0], amb: [0, 0, 0], sky: [0, 0, 0], tint: [0, 0, 0], dk: 0, dusk: 0, cloud: 0, sat: 0, exp: 0, water: [0, 0, 0] };
+const ENV: Env = { sun: [0, 0, 0], sunC: [0, 0, 0], amb: [0, 0, 0], sky: [0, 0, 0], dk: 0, dusk: 0, cloud: 0, water: [0, 0, 0] };
 const MOON = [Math.cos(Math.PI * 1.6), Math.sin(Math.PI * 1.6), 0.7];
-const SUN_DAY = [1.12, 0.97, 0.77], SUN_DUSK = [1.57, 0.54, 0.27], SUN_NIGHT = [0.32, 0.47, 0.68];
-const AMB_DAY = [0.46, 0.56, 0.75], AMB_DUSK = [0.52, 0.32, 0.65], AMB_NIGHT = [0.14, 0.19, 0.31], AMB_OVERCAST = [0.39, 0.46, 0.56];
-const SKY_DAY = [0.5, 0.92, 1.0], SKY_DUSK = [1.35, 0.51, 0.41], SKY_NIGHT = [0.15, 0.26, 0.48], SKY_OVERCAST = [0.55, 0.65, 0.78];
-const TINT_DAY = [1.04, 1.0, 0.98], TINT_DUSK = [1.19, 0.9, 0.96], TINT_NIGHT = [1.06, 1.05, 1.0];
-const WATER = [0.075, 0.48, 0.53], WATER_WARM = [0.06, 0.58, 0.59], WATER_COLD = [0.19, 0.38, 0.53];
+// Materials are sRGB midtones. Noon top planes add to white, sides retain the violet fill.
+const SUN_DAY = [.37, .35, .30], SUN_DUSK = [.55, .36, .23], SUN_NIGHT = [.20, .23, .38], SUN_STORM = [.20, .22, .27];
+const AMB_DAY = [.63, .65, .70], AMB_DUSK = [.52, .39, .64], AMB_NIGHT = [.19, .21, .38], AMB_OVERCAST = [.52, .54, .62];
+const SKY_DAY = [.506, .863, 1], SKY_DUSK = [.675, .51, .906], SKY_NIGHT = [.161, .157, .341], SKY_OVERCAST = [.337, .329, .537];
+const WATER = [.14, .68, .93], WATER_WARM = [.10, .75, .88], WATER_COLD = [.27, .64, .91];
 const sun0 = [0, 0, 0], grey = [0, 0, 0];
 function environment(cy: number): Env {
   const E = ENV, c = dayFrac(), dk = darkness();
-  const dusk = Math.max(bell(c, 0.6, 0.05), bell(c, 0.95, 0.04), bell(c, -0.05, 0.04)) * (1 - dk * 0.5);
+  const dusk = Math.max(bell(c, 0.585, 0.055), bell(c, 0.95, 0.04), bell(c, -0.05, 0.04)) * (1 - dk * 0.5);
   // the sun arcs across the sky through the day; by night the light comes from a fixed moon
   const dayT = clamp(((c + 0.05) % 1) / 0.69, 0, 1), up = Math.sin(Math.PI * dayT), a = Math.PI * 1.25 + (dayT - 0.5) * 1.3;
-  sun0[0] = Math.cos(a); sun0[1] = Math.sin(a); sun0[2] = 0.3 + 0.6 * up;
+  sun0[0] = Math.cos(a); sun0[1] = Math.sin(a); sun0[2] = 0.65 + 1.0 * up;
   mix3(sun0, sun0, MOON, dk);
   const sl = Math.hypot(sun0[0], sun0[1], sun0[2]);
   E.sun[0] = sun0[0] / sl; E.sun[1] = sun0[1] / sl; E.sun[2] = sun0[2] / sl;
-  const oc = clamp(WX.dark / 0.36, 0, 1), storm = WX.state === 'storm' ? 1 : 0;   // overcast
+  const oc = clamp(WX.dark / .28, 0, 1);
   mix3(E.sunC, mix3(E.sunC, SUN_DAY, SUN_DUSK, dusk), SUN_NIGHT, dk);
-  scale3(E.sunC, E.sunC, (1 - dk * 0.62) * (1 - oc * 0.6));
+  mix3(E.sunC, E.sunC, SUN_STORM, oc * (1 - dk));
   mix3(E.amb, mix3(E.amb, AMB_DAY, AMB_DUSK, dusk), AMB_NIGHT, dk);
-  mix3(E.amb, E.amb, scale3(grey, AMB_OVERCAST, 1 - dk * 0.75), oc * 0.5);
+  mix3(E.amb, E.amb, scale3(grey, AMB_OVERCAST, 1 - dk * .53), oc);
   mix3(E.sky, mix3(E.sky, SKY_DAY, SKY_DUSK, dusk), SKY_NIGHT, dk);
-  mix3(E.sky, E.sky, scale3(grey, SKY_OVERCAST, 1 - dk * 0.8), oc * 0.7);
-  mix3(E.tint, mix3(E.tint, TINT_DAY, TINT_DUSK, dusk), TINT_NIGHT, dk);
+  mix3(E.sky, E.sky, scale3(grey, SKY_OVERCAST, 1 - dk * .43), oc);
   mix3(E.water, mix3(E.water, WATER, WATER_WARM, warmth(cy)), WATER_COLD, coldness(cy));
-  E.dk = dk; E.dusk = dusk; E.cloud = 0.38 + oc * 0.57; E.sat = 1.18 - storm * 0.15 - oc * 0.08 - dk * 0.14; E.exp = 1.06 + dk * 0.15;
+  E.dk = dk; E.dusk = dusk; E.cloud = .12 + oc * .72;
   return E;
 }
 
@@ -1376,7 +1382,7 @@ function lightsFor(bs: BoatPose, pois: Poi[], dk: number): Lights {
 }
 
 // ---------- foam / ripple stamps ----------
-// per stamp: x, y, size (long axis), alpha | kind (0 disc, 1 ring), heading, aspect (short/long), foam share (rest is ripple)
+// per stamp: x, y, size, alpha | kind (disc, ring, blade, school), heading, aspect, foam share
 const FOAM_STRIDE = 8;
 let foamArr = new Float32Array(FOAM_STRIDE * 1024), fN = 0;
 function foam(x: number, y: number, s: number, a: number, kind = 0, ang = 0, asp = 1, fk = 1): void {
@@ -1403,10 +1409,11 @@ function hullWash(x: number, y: number, a: number, L: number, B: number, sp: num
   }
   const k = clamp(sp / 40, 0, 1) * amt;
   if (sp < 2 || k < 0.01) return;
-  const fl = 1 + Math.sin(t * 9) * 0.08, hl = L / 2, hb = B / 2;
+  // The boat definitions give half-length and half-beam.
+  const fl = 1 + Math.sin(t * 9) * 0.06, hl = L, hb = B;
   for (const sg of SIDES) {
-    washAt(hl * 0.46, sg * (hb + L * 0.115), L * 0.98 * fl, 1.32 * k, a - sg * 0.43, 0.28); // narrow, curling bow wave
-    for (let i = 0; i < 3; i++) washAt(hl * (0.05 - i * 0.6), sg * (hb + 1.6 + i * 1.5), L * 0.5, 0.9 * k * (1 - i * 0.2), a - sg * 0.2, 0.38);
+    washAt(hl * .64, sg * hb * .87, L * 1.29 * fl, 1.34 * k, a - sg * .48, .15);
+    for (let i = 0; i < 4; i++) washAt(hl * (.16 - i * .48), sg * (hb + 1.2 + i * 1.4), L * .62, k * (1 - i * .12), a - sg * .21, .24);
     if (vee) for (let i = 1; i <= 5; i++) washAt(-hl - i * L * 0.42, sg * (hb + i * L * 0.2) + Math.sin(t * 2 + i) * 0.6, 3.2 + i * 0.5, 0.9 * k * (1 - i / 6), a + sg * 0.6, 0.45);
   }
   washAt(hl + 0.5, 0, B * 1.1 * fl, 0.9 * k, a + Math.PI / 2, 0.55);                                      // cap of foam at the stem
@@ -1420,7 +1427,8 @@ function foamPoints(bs: BoatPose): number {
     else if (p.kind === 'dot') foam(p.x, p.y, p.foam ? 4.8 : 2.6, k * 0.87, 0);
   }
   const b = G.boat, bd = boatDef();
-  hullWash(bs.x, bs.y, bs.a, bd.L, bd.B, G.mode === 'play' ? Math.hypot(b.vx, b.vy) : 0, 0);
+  hullWash(bs.x, bs.y, bs.a, bd.L, bd.B, G.mode === 'play' ? Math.hypot(b.vx, b.vy) : 0, 0, 1, true);
+  for (let i = 0; i < bladeContacts.length; i += 2) foam(bladeContacts[i], bladeContacts[i + 1], 8, 1.3, 2, bs.a, .9);
   const cx = G.cam.x + W / 2, cy = G.cam.y + H / 2, mx = W / 2 + 60, my = H / 2 + 60;
   for (let i = 0; i < fleet.length; i++) {
     const sh = fleet[i];
@@ -1438,8 +1446,15 @@ function foamPoints(bs: BoatPose): number {
   signFoam();
   const tgt = G.nearSchool;
   if (tgt && !G.fish && Math.hypot(G.boat.vx, G.boat.vy) < 10) {   // the school a cast would go to: a slow ring on the water
-    const ph = frac(G.t * 0.45), r = schoolLook(tgt.sp).radius;
-    foam(tgt.x, tgt.y, (r * (0.9 + ph * 0.3)) * 2, (1 - ph) * 0.45, 1, 0, 0.75, 0.5);
+    const look = schoolLook(tgt.sp);
+    // Centre the broken rim on the visible shoal as it mills around its fixed cast point.
+    let x = 0, y = 0, n = 0;
+    for (const f of tgt.swim ?? []) {
+      if (n >= look.count) break;
+      x += f.x; y += f.y; n++;
+    }
+    const cx = n ? x / n : tgt.x, cy = n ? y / n : tgt.y;
+    foam(cx, cy, Math.max(31, look.radius * 2.6), 1.4, 3, 0, .80);
   }
   for (let i = 0; i < schoolFx.length; i += 3) {          // darting and leaping fish ruffle the surface
     const kind = schoolFx[i + 2];
@@ -1664,7 +1679,7 @@ function drawFrame(alpha: number): void {
   while ((CAM[2] + PAD * 2) / fs + SNAP * 2 + 3 > F.TW || (CAM[3] + PAD * 2) / fs + SNAP * 2 + 3 > F.TH) fs *= 2;
   const x0 = Math.floor(camX / SNAP) * SNAP - PAD, y0 = Math.floor(camY / SNAP) * SNAP - PAD;
   holdHeights(F, camX - PAD, camY - PAD, camX + CAM[2] + PAD, camY + CAM[3] + PAD, fs);
-  STY.px = upx; STY.org[0] = Math.round(camX * upx); STY.org[1] = Math.round(camY * upx); STY.org[2] = h;
+  pixelsPerUnit = upx;
   // foam and shadow buffers: world position of texel 0's corner and the world size of the whole buffer
   HR[0] = x0 - fs / 2; HR[1] = y0 - fs / 2; HR[2] = F.TW * fs; HR[3] = F.TH * fs;
   // heights texture: the same, for a texel 0 placed on a whole number of wraps near the window (so it repeats onto it)
@@ -1690,7 +1705,10 @@ function drawFrame(alpha: number): void {
   gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, fw, fh);
   into(F.shadow); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
   uploadPools();
+  // Keep the darkest (low contact) caster where it overlaps a taller silhouette.
+  gl.enable(gl.BLEND); gl.blendEquation(gl.MAX);
   drawMeshes(1, F, E, Lt);
+  gl.blendEquation(gl.FUNC_ADD);
   // 2. foam / ripple stamps
   into(F.foam); gl.clear(gl.COLOR_BUFFER_BIT);
   gl.disable(gl.SCISSOR_TEST);
@@ -1712,7 +1730,7 @@ function drawFrame(alpha: number): void {
   bindTex(pg, 'uH', F.tex, 0); bindTex(pg, 'uFoam', F.foam.tex, 1); bindTex(pg, 'uShadow', F.shadow.tex, 2);
   bindTex(pg, 'uTh', F.th, 3); bindTex(pg, 'uPal', palTex, 4);
   U4(pg, 'uHR', HR); U4(pg, 'uHT', HT); U4(pg, 'uCam', CAM); U1(pg, 'uT', G.t); U1(pg, 'uWT', WX.waveT); U1(pg, 'uWind', WX.wind); U1(pg, 'uRain', WX.rain);
-  U1(pg, 'uNight', E.dk); U1(pg, 'uCloud', E.cloud); U1(pg, 'uFlash', WX.flash * (SET.calm ? 0.15 : 1)); U2(pg, 'uWD', Math.cos(windAngle()), Math.sin(windAngle()));
+  U1(pg, 'uNight', E.dk); U1(pg, 'uCloud', E.cloud); U1(pg, 'uDusk', E.dusk); gl.uniform1i(pg.u.uCalm ?? null, SET.calm ? 1 : 0); U2(pg, 'uWD', Math.cos(windAngle()), Math.sin(windAngle()));
   sunUniforms(pg, E); U3(pg, 'uSky', E.sky); styleUniforms(pg); lightUniforms(pg, Lt);
   quad();
   if (Lt.nb && E.dk > 0.02) {                       // lighthouse beams in the air (depth test on, depth write still off)
@@ -1740,9 +1758,9 @@ function drawFrame(alpha: number): void {
   }
   const scene = FB.scene;
   // 4. post: bloom and tilt-shift blur at quarter size, each skipped while its effect is off; then composite
-  const bloomK = (0.35 + E.dk * 0.55) * R.fx.bloom, tilt = (px ? 0.2 : 0.58) * R.fx.tilt;
+  const bloomK = (.18 + E.dk * .34) * R.fx.bloom, tilt = (px ? .18 : .36) * R.fx.tilt;
   if (bloomK > 0) {
-    begin(PG.bright, FB.qa, scene); U1(PG.bright, 'uTh', hdr ? 1.0 : 0.82); quad();
+    begin(PG.bright, FB.qa, scene); U1(PG.bright, 'uTh', hdr ? 1.06 : .96); quad();
     for (let i = 0; i < 2; i++) {
       begin(PG.blur, FB.qb, FB.qa); U2(PG.blur, 'uDir', 1 / FB.qa.w, 0); quad();
       begin(PG.blur, FB.qa, FB.qb); U2(PG.blur, 'uDir', 0, 1 / FB.qa.h); quad();
@@ -1758,12 +1776,10 @@ function drawFrame(alpha: number): void {
   const cp = PG.comp;
   gl.useProgram(cp.p);
   bindTex(cp, 'uScene', scene.tex, 0); bindTex(cp, 'uBloom', FB.qa.tex, 1); bindTex(cp, 'uBlur', FB.ta.tex, 2); U2(cp, 'uUVS', UVS[0], UVS[1]);
-  // pixel styles: the ink edge replaces film grain; tilt-shift is gentler
-  styleUniforms(cp); U1(cp, 'uQ', px ? 63 : 0); U1(cp, 'uInk', px ? 0.9 * (R.fx.ink ?? 1) : 0);
-  U1(cp, 'uT', G.t); U1(cp, 'uExp', E.exp); U1(cp, 'uSat', E.sat); U1(cp, 'uVig', 0.42); U1(cp, 'uTilt', tilt); U1(cp, 'uGrain', SET.calm || px ? 0 : 0.01);
-  U1(cp, 'uGrade', R.fx.grade ?? 1); U1(cp, 'uDusk', E.dusk);
-  U1(cp, 'uRain', WX.rain); U1(cp, 'uDrops', WX.rain * (SET.calm ? 0.5 : 1)); U4(cp, 'uCam', CAM); U1(cp, 'uFlash', WX.flash * (SET.calm ? 0.15 : 1)); U1(cp, 'uBloomK', bloomK); U1(cp, 'uSlant', 0.3 + WX.wind * 0.7);
-  U3(cp, 'uTint', E.tint); U2(cp, 'uRes', out ? w : cv.width, out ? h : cv.height);
+  styleUniforms(cp); U1(cp, 'uInk', (px ? .93 : .70) * (R.fx.ink ?? 1));
+  U1(cp, 'uT', G.t); U1(cp, 'uTilt', tilt);
+  U1(cp, 'uRain', WX.rain * (SET.calm ? .5 : 1)); U4(cp, 'uCam', CAM);
+  U1(cp, 'uFlash', SET.calm ? 0 : WX.flash); U1(cp, 'uBloomK', bloomK); U1(cp, 'uSlant', .3 + WX.wind * .7);
   airUniforms(cp, E);
   quad();
   if (out) present(out, h, (camX0 - camX) * upx, (camY0 - camY) * upx, R.S / upx);

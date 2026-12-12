@@ -20,7 +20,7 @@ export interface Mesh { vao: WebGLVertexArrayObject; vbo: WebGLBuffer; ibo: WebG
 interface Geometry { verts: Float32Array; idx: Uint16Array | Uint32Array }
 
 let gl: WebGL2RenderingContext, instBuf: WebGLBuffer;
-const AOL = [0.52, 0.7, 0.86, 1.0];              // brightness by number of open neighbours at a corner
+const AOL = [0.68, 0.80, 0.92, 1.0];              // brightness by number of open neighbours at a corner
 const FACES: Vec3[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 // noBottom: skip downward faces, which the camera (looking down from the south) never sees on a model that only
 // turns about the vertical, and which never catch the sun for its shadow
