@@ -1,5 +1,3 @@
-@import './menus.css';
-
 /* Float Pop: a white sticker, a lavender well and a single hard ink shadow. */
 html { font-size: calc(16px * var(--ui-k, 1)); }
 #ui, #touch {

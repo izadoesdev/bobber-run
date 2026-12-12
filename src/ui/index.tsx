@@ -1,6 +1,8 @@
 // DOM UI (Preact), rendered from the live game state; Preact diffs the changes. While sailing it renders every
 // frame (labels pinned to the moving world must keep up with the sea); on other screens only after input, a change
 // of screen, or 15 times a second for small animations, since restyling the UI every frame was most of the CPU.
+import '../../styles/menus.css';
+import '../../styles/screens.css';
 import { Chat } from './chat';
 import { Leaderboard } from './leaders';
 import { IslandDialog } from './island';
