@@ -28,7 +28,7 @@ export function Stories() {
   return (
     <section class="stories" aria-label="Optional stories">
       <h2>Optional stories</h2>
-      <p class="muted small">Exploring adds stories here. Start one when you want a side quest. Pause any time without losing progress.</p>
+      <p class="muted small">Visit new shores to find stories. Pause one any time and keep your progress.</p>
       {GROUPS.map(({ status, label }) => {
         const rows = entries.filter(e => e.status === status);
         return rows.length > 0 && <details class="story-group" key={status} open={status === 'active'}>

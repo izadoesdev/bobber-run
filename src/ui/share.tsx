@@ -82,7 +82,7 @@ async function picture(c: CatchCard): Promise<Blob> {
     tx += w + 12;
   }
   g.fillStyle = colour('divider'); g.fillRect(x, 480, width, 2);
-  g.font = '700 30px Onest, sans-serif'; g.fillText(`Caught by ${byName()}`, x, 536, width);
+  g.fillStyle = ink; g.font = '700 30px Onest, sans-serif'; g.fillText(`Caught by ${byName()}`, x, 536, width);
   return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('no image')), 'image/png'));
 }
 

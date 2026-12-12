@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { clamp, dirTo, money } from '../config';
 import { G, logged, cap, boatDef, equipment, fishValue, speedMul, deckLvl, deckBoat, gearLvl, smallFry, releaseSmallFry, toggleHelper, SMALL_FRY, buyFishChart, fishChartPrice, chartable } from '../game';
 import { track } from '../analytics';
@@ -42,12 +43,20 @@ function pointAt(e: PointerEvent): void {
   tip = { x: e.clientX - w.left, y: e.clientY - w.top, cx: e.clientX - c.left, cy: e.clientY - c.top, w: c.width, h: c.height, until };
 }
 export function Chart() {
+  const wrap = useRef<HTMLDivElement>(null);
+  const cover = useRef<DOMRect | null>(null);
+  useLayoutEffect(() => {
+    const card = wrap.current!.querySelector('.region-card')!;
+    const ro = new ResizeObserver(() => { cover.current = card.getBoundingClientRect(); });
+    ro.observe(card); ro.observe(wrap.current!);
+    return () => ro.disconnect();
+  }, []);
   const m = G.map, base = m.zoom === 1 ? 2.2 : 4.6;           // world units per CSS pixel
   const step = guide(), on = SET.guide, target = on ? step.at ?? null : null;
   const draw: DrawFn = (ctx, w, h, dpr) => {
     // the region card, in canvas pixels, so region names don't sit under it
-    const card = document.querySelector('.region-card')?.getBoundingClientRect(), cv = ctx.canvas.getBoundingClientRect();
-    const avoid = card && card.width ? { x0: (card.left - cv.left) * dpr, y0: (card.top - cv.top) * dpr, x1: (card.right - cv.left) * dpr, y1: (card.bottom - cv.top) * dpr } : null;
+    const card = cover.current;
+    const avoid = card && card.width ? { x0: (card.left) * dpr, y0: (card.top) * dpr, x1: (card.right) * dpr, y1: (card.bottom) * dpr } : null;
     drawChart(ctx, w, h, G.boat.x + m.x, G.boat.y + m.y, base / dpr, { dpr, labels: true, grid: true, budget: 10, sextant: G.up.sextant, target, waypoint: G.waypoint, islands: true, zone: m.zoneSp, avoid });
     compassRose(ctx, w - 34 * dpr, 42 * dpr, 20 * dpr);
   };
@@ -72,9 +81,9 @@ export function Chart() {
     <div class="screen paper doc chart-screen">
       <header class="head">
         <Heading icon="sextant">Sea chart</Heading>
-        <div class="legend">{LEGEND.filter(([k]) => drawn.has(k)).map(([k, el]) => <span key={k}>{el}</span>)}</div>
+        <div class="legend chip">{LEGEND.filter(([k]) => drawn.has(k)).map(([k, el]) => <span key={k}>{el}</span>)}</div>
       </header>
-      <div class="chartwrap">
+      <div class="chartwrap" ref={wrap}>
         <div class="chart-chips">
           {G.waypoint && <ChartWaypoint />}
           {m.zoneSp != null && <ZoneChip sp={m.zoneSp} />}
@@ -97,7 +106,7 @@ export function Chart() {
           onWheel={e => { m.zoom = e.deltaY > 0 ? 2 : 1; }}
         />
         {spot && tip && !(drag && moved > 6) && (
-          <div class="chart-tip" style={{ left: tip.x + (flip ? -14 : 14) + 'px', top: tip.y + 14 + 'px', transform: flip ? 'translateX(-100%)' : undefined }}>
+          <div class="chart-tip chip" style={{ left: tip.x + (flip ? -14 : 14) + 'px', top: tip.y + (tip.y > tip.h * .6 ? -14 : 14) + 'px', transform: `translate(${flip ? '-100%' : '0'}, ${tip.y > tip.h * .6 ? '-100%' : '0'})` }}>
             <b>{spot.title}</b>{spot.sub && <span class="muted">{spot.sub}</span>}{spot.act && <span class="gold">{spot.act}</span>}
           </div>
         )}
@@ -110,7 +119,8 @@ export function Chart() {
       </div>
       <footer class="foot">
         <span>{on ? <><span class="gold">Next:</span> {stepLine(step)}</> : `${hp.name} is ${Math.round(Math.hypot(G.boat.x - hp.x, G.boat.y - hp.y) / 10)} m away`}</span>
-        <span class="hints-inline"><span class="hint muted">Drag to look around</span><Hint k="z">Zoom</Hint><Hint k="c">Recentre</Hint><button data-track="chart-close" class="btn small-btn" onClick={closeChart}>{m.back === 'journal' ? 'Back to journal' : m.back === 'log' ? 'Back to logbook' : 'Close chart'}<Key k="m" pad="Y" /></button></span>
+        <span class="hints-inline"><span class="hint">Drag to pan</span><Hint k="z">Zoom</Hint><Hint k="c">Recentre</Hint></span>
+        <button data-track="chart-close" class="btn small-btn" onClick={closeChart}>{m.back === 'journal' ? 'Back to journal' : m.back === 'log' ? 'Back to logbook' : 'Close chart'}<Key k="m" pad="Y" /></button>
       </footer>
     </div>
   );
@@ -132,7 +142,7 @@ function ZoneChip({ sp }: { sp: number }) {
   const e = G.log[SPECIES[sp].id], home = nearestHome(sp);
   return (
     <div class="chip zone-on"><Fish sp={sp} size="s" /><span>{e ? SPECIES[sp].name : 'Unknown fish'}{zoneKnown(sp) ? ': gold water is where it lives' : ''}{e?.at?.length ? ', pins are where you caught it' : ''}</span>
-      {home && <button class="btn small-btn" onClick={() => setWaypoint(home.x, home.y)}>Waypoint to nearest</button>}
+      {home && <button class="btn small-btn" onClick={() => setWaypoint(home.x, home.y)}>Mark nearest</button>}
       <button class="x" aria-label="Stop showing this fish" onClick={() => { G.map.zoneSp = null; }}>×</button></div>
   );
 }
@@ -167,12 +177,12 @@ function FishChartRow({ sp }: { sp: number }) {
   const s = SPECIES[sp], e = G.log[s.id], known = zoneKnown(sp), price = fishChartPrice(sp), spots = e?.at?.length ?? 0;
   return (
     <div class="fish-chart">
-      {(e || known) && <button data-track="fish-show-on-chart" class="btn small-btn" onClick={() => showOnChart(sp)}>Show on chart</button>}
-      {chartable(sp) && !known && <button data-track="fish-chart-buy" class="btn small-btn" disabled={G.coins < price} onClick={() => buyFishChart(sp)}>Buy its chart · {money(price)}</button>}
+      {(e || known) && <button data-track="fish-show-on-chart" class="btn primary small-btn" onClick={() => showOnChart(sp)}><Icon k="map" size="s" />Show on chart</button>}
+      {chartable(sp) && !known && <button data-track="fish-chart-buy" class="btn small-btn" disabled={G.coins < price} onClick={() => buyFishChart(sp)}>Buy chart · {money(price)}</button>}
       <span class="muted small">{s.legend ? 'Legends are on no chart. Follow the stories.'
         : known ? `Its waters are on your chart${spots ? `, with ${spots} spot${spots === 1 ? '' : 's'} where you caught it` : ''}.`
         : e ? `Catch ${5 - e.n} more to learn where it lives, or buy its chart.`
-        : 'Buy its chart to see where it lives, before you ever catch one.'}</span>
+        : 'Buy a chart to find its waters.'}</span>
     </div>
   );
 }
@@ -180,16 +190,25 @@ function FishChartRow({ sp }: { sp: number }) {
 const WHEN: Record<string, string> = { any: 'Any time', day: 'By day', night: 'At night', twilight: 'At dusk or dawn' };
 const WX_TXT: Record<string, string> = { any: '', rain: ', in rain', storm: ', in storms' };
 const FIGHTS: Record<string, string> = {
-  steady: 'Pulls steadily', darter: 'Darts off suddenly', generic: 'Pulls hard in bursts', jumper: 'Jumps. Stop reeling while it is in the air', erratic: 'Pulls in random directions', boss: 'Fights in three rounds',
+  steady: 'Pulls steadily', darter: 'Darts off suddenly', generic: 'Pulls hard in bursts', jumper: 'Stop reeling when it jumps', erratic: 'Pulls in random directions', boss: 'Fights in three rounds',
 };
+const Close = ({ k, pad }: { k: string; pad: string }) => (
+  <button class="btn" onClick={() => G.pressed.add('Escape')}>Close<Key k={k} pad={pad} /></button>
+);
+
 export function Logbook() {
   const sel = clamp(G.logSel || 0, 0, SPECIES.length - 1), s = SPECIES[sel], e = G.log[s.id], world = NET.records[s.id];
   return (
-    <div class="screen paper doc flush">
-      <div class="journal">
+    <div class="screen doc album">
+      <header class="head">
+        <Heading icon="book">Logbook</Heading>
+        <span class="chip"><Icon k="book" size="s" />{logged()} of {SPECIES.length} species</span>
+        <Close k="l" pad="LB" />
+      </header>
+      <div class="journal panel">
         <div class="page">
-          <header class="head"><Heading icon="rod">Logbook</Heading><span class="muted">{logged()} of {SPECIES.length} species</span></header>
-          {!logged() && <p class="muted small">Land a fish to record its name and best weight here.</p>}
+          <div class="row wrap"><h2 class="title">Fish &amp; creatures</h2><span class="muted small">{G.stats.caught} caught · {G.stats.trophies} trophies · {money(G.earned)} earned</span></div>
+          {!logged() && <p class="muted small">Cast in the ripples to log your first fish.</p>}
           <div class="lgrid">{SPECIES.map((sp, i) => (
             <Cell cls="lcell" sel={i === sel} onClick={() => { G.logSel = i; }}>
               <Fish sp={i} size="l" cls={G.log[sp.id] ? '' : 'sil'} />{G.log[sp.id]?.trophy && <Icon k="star" size="s" cls="corner" />}
@@ -197,9 +216,11 @@ export function Logbook() {
             </Cell>
           ))}</div>
         </div>
-        <div class="page">
+        <div class="page subject" key={sel}>
           <div class="hero"><Fish sp={sel} cls={'huge' + (e ? '' : ' sil')} /></div>
-          <h2 class={'center-t' + (s.legend ? ' gold' : '')}>{e ? s.name : 'Unknown species'}</h2>
+          <div class="row wrap"><h2>{e ? s.name : 'Unknown species'}</h2>
+            {e && <span class="chip"><Icon k="star" size="s" />{e.n} caught</span>}
+          </div>
           <div class="center-t">{isRunningNow(s.id) && <span class="stamp good" title="Sells for a quarter more this week, and has its own weekly board">Running this week</span>}{s.legend && <span class="stamp gold">Legend</span>}{e?.trophy && <span class="stamp bad">Trophy caught</span>}</div>
           <dl class="facts">
             <dt>Where</dt><dd>{s.where}</dd>
@@ -207,8 +228,8 @@ export function Logbook() {
             <dt>Rod</dt><dd class={s.rod > G.up.rod ? 'bad' : 'good'}>Level {s.rod + 1}{s.rod > G.up.rod ? '. Yours is too weak' : ''}</dd>
             {s.deck > 0 && <><dt>Boat</dt><dd class={s.deck > deckLvl() ? 'bad' : 'good'}>{deckBoat(sel).name}{s.deck < 2 ? ' or larger' : ''}{s.deck > deckLvl() ? '. Yours is too small' : ''}</dd></>}
             <dt>Worth</dt><dd class="gold">About {money(s.base)}</dd>
-            <dt>Fights</dt><dd>{FIGHTS[s.fight]}</dd>
-            {e && <><dt>Caught</dt><dd><Mastery n={e.n} /></dd><dt>Your best</dt><dd>{fmtKg(e.best)}</dd></>}
+            <dt>Behaviour</dt><dd>{FIGHTS[s.fight]}</dd>
+            {e && <><dt>Mastery</dt><dd><Mastery n={e.n} /></dd><dt>Your best</dt><dd>{fmtKg(e.best)}</dd></>}
             {world && <><dt>World record</dt><dd class="gold">{fmtKg(world.kg)} by {world.name}</dd></>}
           </dl>
           {e && !s.legend && <Variants sp={sel} got={e.vars ?? []} />}
@@ -216,8 +237,7 @@ export function Logbook() {
         </div>
       </div>
       <footer class="foot">
-        <span>Caught {G.stats.caught}, trophies {G.stats.trophies}, earned {money(G.earned)}</span>
-        <span class="hints-inline"><Hint k="ArrowLeft" k2="ArrowRight" pad="D-pad">Browse</Hint><Hint k="l" pad="LB">Close</Hint></span>
+        <span class="hints-inline"><Hint k="ArrowLeft" k2="ArrowRight" pad="D-pad">Browse species</Hint></span>
       </footer>
     </div>
   );
@@ -245,7 +265,7 @@ function ChartedPerks() {
   const { speed, hold } = chartPerks(), places = Math.max(0, G.found.size - 1), lights = [...G.found].filter(id => id.startsWith('light:')).length;
   const next = speed < 0.12 ? 'each new place adds 1% speed' : hold < 3 ? `${4 - lights % 4} more lighthouse${4 - lights % 4 === 1 ? '' : 's'} for another hold slot` : 'every perk earned';
   return (
-    <span class="perks" title="Charting the coast makes you faster, and every 4 lighthouses add a slot to your hold">
+    <span class="perks chip" title="Charting the coast makes you faster, and every 4 lighthouses add a slot to your hold">
       <Icon k="map" size="s" /><span>{places} {places === 1 ? 'place' : 'places'} charted: <span class="gold">+{Math.round(speed * 100)}% speed{hold ? `, +${hold} hold` : ''}</span> <span class="muted">({next})</span></span>
     </span>
   );
@@ -282,14 +302,16 @@ export function Ship() {
   const helpers = ([['deckhand', 'Deckhand', 'Sometimes lands a second, smaller fish from the same school'], ['net', 'Drift net', 'Catches small fish while you drift slowly over them'], ['pots', 'Crab pots', 'Haul a crab into your hold now and then']] as const).filter(([k]) => gearLvl(k) > 0);
   const fry = smallFry().length;
   return (
-    <div class="screen panel rivets">
+    <div class="screen doc ship">
       <header class="head">
-        <div><Heading icon="hull">{bd.name}</Heading><div class="sub">{PAINTS.find(p => p.id === G.paint)?.name} paint. {bd.what}.</div></div>
-        <div class="row"><span class="caps">Hold worth</span><span class="coins">{money(tot)}</span><span class="muted">{fmtKg(kg)}</span></div>
+        <Heading icon="ship">{bd.name}</Heading>
+        <div class="chip"><Icon k="hold" size="s" />{money(tot)} · {fmtKg(kg)}</div>
+        <Close k="Tab" pad="B" />
       </header>
-      <div class="body">
+      <div class="body panel">
         <div class="col side">
           <BoatPortrait id={bd.id} fit={equipment()} />
+          <div class="sub">{PAINTS.find(p => p.id === G.paint)?.name} paint. {bd.what}.</div>
           <Stat label="Speed" k={speedMul() / 3.1}>{Math.round(speedMul() * 100)}%</Stat>
           <HullStat />
           <Stat label="Hold" k={G.hold.length / cp} tone="gold">{G.hold.length}/{cp}</Stat>
@@ -317,14 +339,12 @@ export function Ship() {
               <span>{fmtKg(sel.kg)}{sel.gold ? ', golden' : ''}{sel.trophy ? ', trophy' : ''}{need.get(sel.sp) ? ', wanted for a contract' : ''}</span><span class="grow" />
               <button data-track="release-fish" class="btn" onClick={() => { G.pressed.add('x'); }}>Release<Key k="x" /></button>
             </>
-            : <><Icon k="hold" size="l" /><span class="grow">Your hold is empty. <span class="muted">Cast near a school to fill it.</span></span></>}</div>
-          {fry > 0 && <div class="well pad row"><span class="grow">{fry} small fish worth under {money(SMALL_FRY)} each. Fish kept for contracts and the harbour stay.</span>
+            : <><Icon k="hold" size="l" /><span class="grow">Hold empty. <span class="muted">Cast in the ripples to fill it.</span></span></>}</div>
+          {fry > 0 && <div class="well pad row"><span class="grow">{fry} small fish worth under {money(SMALL_FRY)} each. Contract and harbour fish stay aboard.</span>
             <button data-track="release-small" class="btn" onClick={releaseSmallFry}>Release small fish</button></div>}
-        </div>
-        <div class="col side">
           <div class="list-head caps">Upgrades</div>
           {fitted.map(k => <Item k={k} name={UPGRADES[k].name(bd)} sub={UPGRADES[k].lv[G.up[k] - 1]}><Pips n={G.up[k]} of={UPGRADES[k].costs.length} /></Item>)}
-          {!fitted.length && <p class="muted">No upgrades yet. Buy them in the Upgrades tab at any port.</p>}
+          {!fitted.length && <p class="muted">Visit Upgrades at any port to fit new gear.</p>}
           {helpers.length > 0 && <>
             <div class="list-head caps">Helpers</div>
             {helpers.map(([k, name, what]) => (
@@ -337,7 +357,6 @@ export function Ship() {
       </div>
       <footer class="foot">
         <span class="hints-inline">{sel && <><Hint k="ArrowLeft" k2="ArrowRight" pad="D-pad">Choose fish</Hint><Hint k="x">Release</Hint></>}</span>
-        <Hint k="Tab" pad="B">Close</Hint>
       </footer>
     </div>
   );
@@ -352,16 +371,16 @@ function JournalNextStep() {
   };
   return <section class="journal-next" aria-label="Next step">
     <div class="caps small">Next step</div><p>{stepLine(step)}</p>
-    {step.at && <button data-track="journal-show-on-chart" class="btn small-btn" onClick={show}>Show on chart</button>}
+    {step.at && <button data-track="journal-show-on-chart" class="btn primary small-btn" onClick={show}>Show on chart</button>}
   </section>;
 }
 
 export function Journal() {
   const st = story(), cur = currentQuest(), pr = cur && questProgress(cur);
   return (
-    <div class="screen paper doc">
-      <header class="head"><Heading icon="map">Journal</Heading><span class="muted">Main story · {Math.min(st.i, QUESTS.length)} of {QUESTS.length} quests</span><ChartedPerks /></header>
-      <div class="body">
+    <div class="screen doc diary">
+      <header class="head"><Heading icon="book">Journal</Heading><span class="chip"> {Math.min(st.i, QUESTS.length)} of {QUESTS.length} quests</span><ChartedPerks /></header>
+      <div class="body panel">
         <div class="col journal-list">
           {cur && <div>
             <div class="list-head caps">Chapter {cur.ch + 1}: {CHAPTERS[cur.ch]}</div>
@@ -381,14 +400,13 @@ export function Journal() {
           <aside class="detail paper">
             <h2>{cur.title}</h2>
             <JournalNextStep />
-            <p><span class="caps">Goal</span> {cur.goal}{pr && pr.want > 1 ? ` (${pr.have}/${pr.want})` : ''}</p>
             <div class="row"><Face who={cur.by} name={PEOPLE[cur.by].name} role={PEOPLE[cur.by].role} size="s" /><span class="muted small">{PEOPLE[cur.by].name}, {PEOPLE[cur.by].role}</span></div>
             {cur.intro.map(([, line]) => <p>{forTouch(line)}</p>)}
             {cur.hint && <p class="muted">{forTouch(cur.hint)}</p>}
           </aside>
         )}
       </div>
-      <footer class="foot"><span class="muted small">Stories wait for you. No need to finish them to keep exploring.</span><button data-track="journal-close" class="btn small-btn" onClick={() => { G.mode = G.journalBack; }}>Close journal <Key k="j" /></button></footer>
+      <footer class="foot"><span class="muted small">Explore at your own pace. Your stories stay here.</span><button data-track="journal-close" class="btn small-btn" onClick={() => { G.mode = G.journalBack; }}>Close journal <Key k="j" /></button></footer>
     </div>
   );
 }

@@ -18,7 +18,7 @@ import { waypointMetres, waypointRoute } from '../waypoint';
 import { clamp, dirTo, money } from '../config';
 import { SET } from '../settings';
 
-const COL = { you: '#ff9a6b', port: '#f0cf6a', yard: '#f2c230', light: '#efe9dc', wreck: '#dcb074', dim: '#8a949c', ink: '#1b2a33', red: '#c0493a', green: '#8fd48a' };
+const COL = { you: '#ff604d', port: '#ffd957', yard: '#ffd957', light: '#fffefc', wreck: '#dcb074', dim: '#8a949c', ink: '#292345', red: '#ff604d', green: '#8fd48a' };
 
 interface ChartOptions {
   /** ms to spend building missing map tiles this frame; the rest are drawn on later frames */
@@ -76,10 +76,10 @@ type Seen = (k: Legend, x: number, y: number) => void;
 export type Legend = 'you' | 'port' | 'shipyard' | 'light' | 'wreck' | 'cove' | 'pirate' | 'treasure' | 'escaped' | 'owned' | 'frenzy' | 'uncharted' | 'target' | 'waypoint' | 'sailor' | 'island' | 'school';
 /** The kinds of mark the last full chart showed, so its legend only explains what's on it. */
 export const drawn = new Set<Legend>();
-const font = (ctx: Ctx, px: number, u: number): void => { ctx.font = `600 ${Math.round(px * u)}px Pixelify, monospace`; };
+const font = (ctx: Ctx, px: number, u: number): void => { ctx.font = `600 ${Math.round(Math.max(px, 14) * u * SET.ui)}px ${SET.font === 'plain' ? 'system-ui' : 'Onest'}`; };
 /** Chart lettering: dark-outlined so it reads on land and sea. */
 function inked(ctx: Ctx, s: string, x: number, y: number, u: number, fill: string): void {
-  ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(27,42,51,0.85)'; ctx.strokeText(s, x, y);
+  ctx.lineWidth = 3 * u; ctx.strokeStyle = '#292345'; ctx.strokeText(s, x, y);
   ctx.fillStyle = fill; ctx.fillText(s, x, y);
 }
 /** A name on a small parchment plate, its left end at (x, y): how a chart names its ports. */
@@ -89,7 +89,7 @@ function plate(ctx: Ctx, s: string, x: number, y: number, u: number): void {
   ctx.beginPath(); ctx.roundRect(x, y - h / 2, w, h, 3 * u);
   ctx.fillStyle = 'rgba(27,42,51,0.35)'; ctx.fill();                     // a soft drop under it
   ctx.beginPath(); ctx.roundRect(x, y - h / 2 - u, w, h, 3 * u);
-  rimmed(ctx, '#f4ead2', 1.2 * u);
+  rimmed(ctx, '#fffefc', 1.2 * u);
   ctx.fillStyle = COL.ink; ctx.textBaseline = 'middle'; ctx.fillText(s, x + 4.5 * u, y - 0.5 * u);
 }
 /** A closed path through `pts` ([x0, y0, x1, y1, ...]), scaled by `u`. */
@@ -109,7 +109,7 @@ export function drawChart(ctx: Ctx, w: number, h: number, cx: number, cy: number
   if (opt.labels) drawn.clear();
   const seen: Seen = opt.labels ? (k, x, y) => { if (x > 0 && y > 0 && x < w && y < h) drawn.add(k); } : () => {};
   ctx.imageSmoothingEnabled = false;
-  if (!(opt.keep ? cachedTerrain(opt.keep, ctx, w, h, wx0, wy0, wpp, u, budget) : drawTerrain(ctx, w, h, wx0, wy0, wpp, u, budget, !!opt.grid))) { ctx.fillStyle = '#4f7389'; ctx.fillRect(0, 0, w, h); }
+  if (!(opt.keep ? cachedTerrain(opt.keep, ctx, w, h, wx0, wy0, wpp, u, budget) : drawTerrain(ctx, w, h, wx0, wy0, wpp, u, budget))) { ctx.fillStyle = '#e3deff'; ctx.fillRect(0, 0, w, h); }
   if (opt.zone != null) {
     // its own slice, not the map's leftovers, and in proportion to real time: a slow machine drawing few frames
     // builds more per frame, so the waters fill in about as fast everywhere
@@ -132,7 +132,7 @@ export function drawChart(ctx: Ctx, w: number, h: number, cx: number, cy: number
   drawPois(ctx, pois, S, u, showUncharted, seen);
   drawTreasure(ctx, S, u, seen);
   drawLair(ctx, S, u);
-  if (G.frenzy && isSeen(G.frenzy.s.x, G.frenzy.s.y)) { const [x, y] = S(G.frenzy.s.x, G.frenzy.s.y); star(ctx, x, y, 5 * u, Math.floor(G.t * 4) % 2 ? COL.port : '#fff6d6'); seen('frenzy', x, y); }
+  if (G.frenzy && isSeen(G.frenzy.s.x, G.frenzy.s.y)) { const [x, y] = S(G.frenzy.s.x, G.frenzy.s.y); star(ctx, x, y, 5 * u, COL.port); seen('frenzy', x, y); }
   if (son >= 3) for (const p of pois) if (p.school && schoolShown(p.school) && SPECIES[p.school.sp].legend) star(ctx, ...S(p.school.x, p.school.y), 4 * u, COL.port);
   if (opt.labels) drawLabels(ctx, pois, S, u);
   if (opt.target) { const at = S(opt.target.x, opt.target.y); drawTarget(ctx, w, h, at, u, !!opt.round); if (opt.labels) drawn.add('target'); }
@@ -155,14 +155,8 @@ function drawTarget(ctx: Ctx, w: number, h: number, [x, y]: [number, number], u:
   ctx.lineJoin = 'round';
   if (!round) u *= 1.8;                     // bigger on the full chart, where it must stand out among the marks
   if (inside) {
-    ctx.beginPath(); ctx.arc(x, y, 5 * u, 0, 7);
-    ctx.lineWidth = 3.4 * u; ctx.strokeStyle = COL.ink; ctx.stroke();
-    ctx.lineWidth = 1.8 * u; ctx.strokeStyle = COL.port; ctx.stroke();
-    // a pennant on a pole above the ring, flying left so it clears the place labels on the right
-    ctx.fillStyle = COL.ink;
-    ctx.fillRect(x - 0.8 * u, y - 15 * u, 1.6 * u, 10 * u);
-    ctx.beginPath(); ctx.moveTo(x - u, y - 15.5 * u); ctx.lineTo(x - 9 * u, y - 12.25 * u); ctx.lineTo(x - u, y - 9 * u); ctx.closePath();
-    ctx.lineWidth = 1.2 * u; ctx.strokeStyle = COL.ink; ctx.stroke(); ctx.fillStyle = COL.port; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x, y - 2 * u); ctx.lineTo(x - 5 * u, y - 11 * u);
+    ctx.lineTo(x + 5 * u, y - 11 * u); ctx.closePath(); rimmed(ctx, '#d3f85a', 1.5 * u);
     return;
   }
   const a = Math.atan2(dy, dx);
@@ -173,7 +167,7 @@ function drawTarget(ctx: Ctx, w: number, h: number, [x, y]: [number, number], u:
   }
   ctx.save();
   ctx.translate(ex, ey); ctx.rotate(a);
-  poly(ctx, u, 6, 0, -4.5, -5, -2, 0, -4.5, 5); rimmed(ctx, COL.port, 1.4 * u);
+  poly(ctx, u, 6, 0, -4.5, -5, -2, 0, -4.5, 5); rimmed(ctx, '#d3f85a', 1.4 * u);
   ctx.restore();
 }
 
@@ -298,7 +292,7 @@ function drawRegionNames(ctx: Ctx, w: number, h: number, wx0: number, wy0: numbe
     const open = regionOpen(r), name = r.name.toUpperCase().split('').join('\u200A'), why = open ? '' : opensAfter(r) ?? '';
     font(ctx, 12, u);
     const tw = ctx.measureText(why).width;
-    ctx.font = `${Math.round(22 * u)}px Jersey, monospace`;
+    ctx.font = `${Math.round(22 * u)}px ${SET.font === 'plain' ? 'system-ui' : SET.font === 'pixel' ? 'Jersey' : 'Lilita'}`;
     // keep the name, and the padlock note under a closed region, whole on the chart
     const half = Math.max(ctx.measureText(name).width / 2 + 4 * u, why ? tw / 2 + 8 * u : 0);
     if (half * 2 <= w) x = clamp(x, half, w - half);
@@ -310,13 +304,13 @@ function drawRegionNames(ctx: Ctx, w: number, h: number, wx0: number, wy0: numbe
       y = by > h * 0.55 ? (above >= top ? above : below) : (below <= bottom ? below : above);
     }
     y = clamp(y, top, bottom);
-    ctx.lineJoin = 'round'; ctx.lineWidth = 4 * u; ctx.strokeStyle = '#fff7dc'; ctx.strokeText(name, x, y);
+    ctx.lineJoin = 'round'; ctx.lineWidth = 4 * u; ctx.strokeStyle = '#fffefc'; ctx.strokeText(name, x, y);
     ctx.fillStyle = open ? '#154456' : COL.ink; ctx.fillText(name, x, y);
     if (open) continue;
     font(ctx, 12, u);
     const py = y + 20 * u;
     padlock(ctx, x - tw / 2 - 3 * u, py, u);
-    inked(ctx, why, x + 6 * u, py, u, '#f4ead2');
+    inked(ctx, why, x + 6 * u, py, u, '#fffefc');
   }
   ctx.restore();
 }
@@ -387,8 +381,8 @@ function drawPois(ctx: Ctx, pois: Poi[], S: Project, u: number, showUncharted: b
     const [x, y] = S(p.x, p.y), found = G.found.has(p.id);
     seen(found ? p.type : 'uncharted', x, y);
     if (found && p.type === 'port' && p.shipyard) seen('shipyard', x, y);
-    if (!found && !showUncharted) {                                    // something's there: a faint ring until you've seen it
-      ctx.beginPath(); ctx.arc(x, y, 2.4 * u, 0, 7); ctx.lineWidth = 1.2 * u; ctx.strokeStyle = 'rgba(240,248,250,0.55)'; ctx.stroke();
+    if (!found && !showUncharted) {
+      ctx.beginPath(); ctx.rect(x - 3 * u, y - 3 * u, 6 * u, 6 * u); rimmed(ctx, COL.dim, 1.4 * u);
       continue;
     }
     if (p.type === 'port') { portMark(ctx, x, y, u, found); if (found && p.shipyard) yardBadge(ctx, x, y - 12.5 * u, u * 2); }
@@ -401,13 +395,13 @@ function drawPois(ctx: Ctx, pois: Poi[], S: Project, u: number, showUncharted: b
 function coveMark(ctx: Ctx, x: number, y: number, u: number): void {
   ctx.fillStyle = COL.ink; ctx.fillRect(x - 3.2 * u, y - 7.4 * u, 1.4 * u, 9 * u); ctx.fillRect(x - 2.4 * u, y - 7.6 * u, 7.2 * u, 5.2 * u);
   ctx.fillStyle = '#26262c'; ctx.fillRect(x - 1.8 * u, y - 7 * u, 6 * u, 4 * u);
-  ctx.fillStyle = '#efe9dc'; ctx.fillRect(x + 0.2 * u, y - 6.2 * u, 2 * u, 1.6 * u); ctx.fillRect(x + 0.6 * u, y - 4.6 * u, 1.2 * u, 0.8 * u);
+  ctx.fillStyle = '#fffefc'; ctx.fillRect(x + 0.2 * u, y - 6.2 * u, 2 * u, 1.6 * u); ctx.fillRect(x + 0.6 * u, y - 4.6 * u, 1.2 * u, 0.8 * u);
 }
 /** A shipyard's badge on its port: the yellow gantry crane over the slip, on a dark tile. */
 function yardBadge(ctx: Ctx, x: number, y: number, u: number): void {
   ctx.fillStyle = COL.ink; ctx.fillRect(x - 3 * u, y - 3 * u, 6 * u, 6 * u);
   ctx.fillStyle = COL.yard; ctx.fillRect(x - 2.1 * u, y - 2.1 * u, 4.2 * u, 1.1 * u); ctx.fillRect(x - 2.1 * u, y - 1 * u, 1 * u, 3.1 * u); ctx.fillRect(x + 1.1 * u, y - 1 * u, 1 * u, 3.1 * u);
-  ctx.fillStyle = '#efe9dc'; ctx.fillRect(x - 0.25 * u, y - 1 * u, 0.5 * u, 1.6 * u);
+  ctx.fillStyle = '#fffefc'; ctx.fillRect(x - 0.25 * u, y - 1 * u, 0.5 * u, 1.6 * u);
 }
 /** A port: a gold disc with an anchor on it (grey until charted). */
 function portMark(ctx: Ctx, x: number, y: number, u: number, found: boolean): void {
@@ -454,7 +448,7 @@ function drawTreasure(ctx: Ctx, S: Project, u: number, seen: Seen): void {
 function drawLair(ctx: Ctx, S: Project, u: number): void {
   if ((logged() < 10 && !G.log.oldone) || !isSeen(LAIR.x, LAIR.y)) return;
   const [x, y] = S(LAIR.x, LAIR.y);
-  ctx.fillStyle = Math.floor(G.t * 2) % 2 ? COL.red : '#efe9dc';
+  ctx.fillStyle = COL.red;
   ctx.beginPath(); ctx.arc(x, y, 4.5 * u, 0, 7); ctx.fill();
   ctx.fillStyle = COL.ink;
   ctx.fillRect(x - 2 * u, y - u, 1.4 * u, 1.4 * u);
@@ -538,7 +532,7 @@ function drawIslandNames(ctx: Ctx, cx: number, cy: number, rad: number, S: Proje
 }
 /** The waypoint: its water route from the boat as a dashed line to a white diamond, or on the minimap an arrow on the rim
  *  when it's outside (the line is clipped to the dial). */
-const WP = '#e6efec';
+const WP = '#fffefc';
 function drawWaypoint(ctx: Ctx, w: number, h: number, S: Project, [x, y]: [number, number], u: number, round: boolean, label: Point | null): void {
   const [bx, by] = S(G.boat.x, G.boat.y), r = w / 2 - 6 * u;
   const inside = round ? Math.hypot(x - w / 2, y - h / 2) < r : x > 0 && x < w && y > 0 && y < h;
@@ -578,7 +572,7 @@ function sailorMarks(): Mark[] {
   const near = new Set(ONLINE.sailors.map(s => s.uid));
   return [...ONLINE.sailors, ...ONLINE.far.filter(f => !near.has(f.uid))];   // far includes the nearby ones too
 }
-const paintColour = (id?: string): string => PAINTS.find(p => p.id === id)?.ramp?.[2] ?? '#e6efec';
+const paintColour = (id?: string): string => PAINTS.find(p => p.id === id)?.ramp?.[2] ?? '#fffefc';
 /** Other players: a dot in their paint (outlined so it reads on land and sea), with their name on the full chart. */
 function drawSailors(ctx: Ctx, w: number, h: number, S: Project, u: number, labels: boolean, seen: Seen): void {
   const marks = sailorMarks();
@@ -597,10 +591,9 @@ function drawSailors(ctx: Ctx, w: number, h: number, S: Project, u: number, labe
 
 /** You: a bright arrow with a ripple spreading from it, so it's found at a glance among the marks. */
 function drawBoat(ctx: Ctx, S: Project, u: number): void {
-  const b = G.boat, [bx, by] = S(b.x, b.y), k = SET.calm ? 0.4 : (G.t * 0.7) % 1;
+  const b = G.boat, [bx, by] = S(b.x, b.y);
   ctx.save();
   ctx.translate(bx, by);
-  ctx.beginPath(); ctx.arc(0, 0, (8 + 9 * k) * u, 0, 7); ctx.lineWidth = 1.6 * u; ctx.strokeStyle = `rgba(255,246,214,${0.85 * (1 - k)})`; ctx.stroke();
   ctx.beginPath(); ctx.arc(0, 0, 8 * u, 0, 7); ctx.fillStyle = 'rgba(27,42,51,0.35)'; ctx.fill();
   ctx.rotate(b.a);
   poly(ctx, u, 9, 0, -6, -5.5, -3, 0, -6, 5.5);
@@ -617,24 +610,11 @@ function star(ctx: Ctx, x: number, y: number, r: number, col: string): void {
 }
 
 export function compassRose(ctx: Ctx, x: number, y: number, r: number): void {
-  const ink = 'rgba(58,42,28,0.75)';
-  ctx.save();
-  ctx.translate(x, y);
-  Object.assign(ctx, { strokeStyle: ink, fillStyle: ink, lineWidth: Math.max(1, r / 30) });
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke();
-  ctx.beginPath(); ctx.arc(0, 0, r * 0.82, 0, 7); ctx.stroke();
-  // eight points, the long ones on the cardinals; north (i = 6, pointing up) in red
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * Math.PI * 2, L = i % 2 ? r * 0.55 : r * 0.95;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(a - 0.12) * r * 0.12, Math.sin(a - 0.12) * r * 0.12);
-    ctx.lineTo(Math.cos(a) * L, Math.sin(a) * L);
-    ctx.lineTo(Math.cos(a + 0.12) * r * 0.12, Math.sin(a + 0.12) * r * 0.12);
-    ctx.closePath();
-    ctx.fillStyle = i === 6 ? '#a0402e' : ink; ctx.fill();
-  }
-  Object.assign(ctx, { font: `${Math.round(r * 0.32)}px Jersey, monospace`, textAlign: 'center', textBaseline: 'middle' });
-  ctx.fillText('N', 0, -r * 1.2);
+  ctx.save(); ctx.translate(x, y);
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); rimmed(ctx, '#fffefc', 2);
+  ctx.beginPath(); ctx.moveTo(0, -r * .2); ctx.lineTo(-r * .35, r * .6);
+  ctx.lineTo(0, r * .42); ctx.lineTo(r * .35, r * .6); ctx.closePath(); rimmed(ctx, COL.you, 2);
+  ctx.fillStyle = COL.ink; font(ctx, 14, r / 20); ctx.textAlign = 'center'; ctx.fillText('N', 0, -r * .33);
   ctx.restore();
 }
 
@@ -642,7 +622,7 @@ export function compassRose(ctx: Ctx, x: number, y: number, r: number): void {
 /** What the chart shows at a spot and what clicking it does: open an island's card, clear the waypoint, set one (snapped to a mark), or nothing. */
 interface Spot { title: string; sub?: string; act?: string; island?: string; snap?: Point; clear?: boolean; none?: boolean }
 const away = (p: Point): string => `${Math.max(1, Math.round(Math.hypot(p.x - G.boat.x, p.y - G.boat.y) / 10))} m ${dirTo(G.boat.x, G.boat.y, p.x, p.y)}`;
-const SAIL = 'Click to sail here';
+const SAIL = 'Mark waypoint to sail here';
 /** The claimable island whose land is at (x, y), if any. */
 const islandAt = (x: number, y: number) => claimableNear(x, y, 10).find(c => Math.hypot(c.x - x, c.y - y) < c.R * 0.8);
 /** What is at world point (x, y) on the chart, picking marks within `r` world units. */
