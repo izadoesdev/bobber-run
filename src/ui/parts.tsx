@@ -100,6 +100,12 @@ export const Icon = ({ k = '', src, size = '', cls = '' }: IconProps) =>
 export const Fish = ({ sp, size = '', cls = '' }: { sp: number; size?: IconSize; cls?: string }) =>
   <Icon src={fishIcon(sp)} size={size} cls={cls} />;
 
+export const Wordmark = () => <span class="wordmark"><img alt="" src="/bobber.svg" />Bobber <span>Run</span></span>;
+
+/** A coloured signal flag identifies the section, including when the rest of the header wraps. */
+export const Heading = ({ icon, children }: { icon: string; children: ComponentChildren }) =>
+  <h1 class="heading"><span class="signal"><Icon k={icon} size="s" /></span>{children}</h1>;
+
 export type Tone = '' | 'gold' | 'warn' | 'bad';
 export const Bar = ({ k, tone = '' }: { k: number; tone?: Tone }) =>
   <div class={'bar ' + tone}><i style={{ width: clamp(k, 0, 1) * 100 + '%' }} /></div>;

@@ -1,5 +1,8 @@
 /* Page and stage: the canvas fills the window; #ui sits exactly over it. */
-html, body { margin: 0; height: 100%; background: #1b2a33; overflow: hidden; }
+html, body { margin: 0; height: 100%; background: #102d42; overflow: hidden; }
+#launch { position: fixed; inset: 0; display: grid; align-content: center; justify-items: center; gap: 12px;
+  background: linear-gradient(#113247 49%, #194655 49% 50%, #10354a 50% 54%, #102d42 54%);
+  font: bold 18px/1.5 sans-serif; color: #fff7dc; pointer-events: none; }
 body { display: flex; align-items: center; justify-content: center; }
 #stage { position: relative; flex: none; }
 canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }

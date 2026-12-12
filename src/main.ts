@@ -1,5 +1,4 @@
 // Entry: canvas sizing, the fixed-step simulation loop with render interpolation, and debug hooks.
-import '../styles/base.css';
 import '../styles/ui.css';
 import { W, H, STEP, setView } from './config';
 import * as GAME from './game';
@@ -175,4 +174,7 @@ window.BR = {
 // starts by a biting school (menus.ts), so its sea; otherwise the harbour behind the title, and the saved boat's sea
 // next, for Continue
 const start = hasSave() ? null : starterSpot(SHARED?.at), first = start ? tilesAround(start.x, start.y) : tilesAround(G.cam.x + W / 2, G.cam.y + H / 2), spot = savedSpot();
-void warmTiles([...first, ...(spot ? tilesAround(spot.x, spot.y) : [])], first.length, 4000).then(() => requestAnimationFrame(frame));
+void warmTiles([...first, ...(spot ? tilesAround(spot.x, spot.y) : [])], first.length, 4000).then(() => requestAnimationFrame(ts => {
+  document.getElementById('launch')?.remove();
+  frame(ts);
+}));

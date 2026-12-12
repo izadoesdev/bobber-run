@@ -21,14 +21,20 @@ function brighten(hex: string, factor: number): string {
 }
 
 for (const name of ['paper-ink', 'paper-muted', 'paper-gold', 'paper-good', 'paper-bad', 'paper-warn']) {
-  test(`${name} is readable on every parchment gradient stop`, () => {
-    for (const bg of ['#f8eed6', '#e8d6ad', '#d4ba8a']) expect(contrast(token(name), bg)).toBeGreaterThanOrEqual(4.5);
+  test(`${name} is readable on both chart-paper gradient stops`, () => {
+    for (const bg of ['paper', 'paper-shade']) expect(contrast(token(name), token(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+}
+for (const name of ['text', 'muted', 'gold', 'good', 'warn', 'bad', 'sea']) {
+  test(`${name} is readable on enamel, including selected items`, () => {
+    for (const bg of ['deck-hi', 'deck', 'deck-lo', 'focus-bg']) expect(contrast(token(name), token(bg))).toBeGreaterThanOrEqual(4.5);
   });
 }
 test('button labels are readable at both ends of their shared gradient, including hover', () => {
   const hover = Number(/\.btn:hover\s*\{\s*filter:\s*brightness\(([\d.]+)\)/.exec(css)?.[1]);
   expect(Number.isFinite(hover)).toBe(true);
   for (const bg of ['button-hi', 'button-lo']) for (const k of [1, hover]) {
-    expect(contrast(brighten('#fff6dc', k), brighten(token(bg), k))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(brighten(token('button-label'), k), brighten(token(bg), k))).toBeGreaterThanOrEqual(4.5);
   }
+  expect(contrast(token('paper-ink'), token('gold'))).toBeGreaterThanOrEqual(4.5);
 });
