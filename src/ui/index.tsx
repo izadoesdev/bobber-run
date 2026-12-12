@@ -3,6 +3,7 @@
 // of screen, or 15 times a second for small animations, since restyling the UI every frame was most of the CPU.
 import '../../styles/menus.css';
 import '../../styles/screens.css';
+import '../../styles/hud.css';
 import { Chat } from './chat';
 import { Leaderboard } from './leaders';
 import { IslandDialog } from './island';

@@ -8,9 +8,13 @@ test('a new species offers Share, which saves a picture of the catch', async ({ 
   const share = page.locator('.card .share');
   await expect(share).toBeVisible();
   const download = page.waitForEvent('download');
-  await page.evaluate(() => { (navigator as { canShare?: unknown }).canShare = undefined; });   // as on a desktop browser with no share sheet
+  await page.evaluate(() => {
+    (navigator as { canShare?: unknown }).canShare = undefined;
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { document.body.dataset.shared = text; } } });
+  });
   await share.click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^bobber-run-.+\.png$/);
-  await expect(page.locator('.toast')).toContainText('Link copied and picture saved');
+  await expect(page.locator('body')).toHaveAttribute('data-shared', /\?catch=/);
+  await expect(page.locator('.toast')).toContainText('Picture saved and link copied');
 });
