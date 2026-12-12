@@ -85,7 +85,7 @@ export function Chat() {
   // collapsed: the last few lines while they're fresh, fading out; nothing at all with the log hidden
   const recent = open || G.fish || G.card || SET.chat !== 'show' ? [] : ONLINE.log.filter(l => now - l.at < FADE_MS).slice(-3);
   return (
-    <div class={'chat' + (open ? ' open' : G.fish || G.card ? ' fishing' : '')}>
+    <div class={'chat' + (open ? ' open' : '') + (G.fish || G.card ? ' fishing' : '')}>
       {open ? (
         <div class="chat-panel">
           <header>

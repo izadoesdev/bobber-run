@@ -54,9 +54,10 @@ test('removed boats are absent from the shipyard and old saves retain the rest o
   });
   expect(loaded).toEqual({ boat: 'row', owned: ['row', 'skiff'], fleet: {}, coins: 12345 });
   await dockHome(page);
-  const yard = page.getByRole('button', { name: /^Shipyard/i });
+  const yard = page.getByRole('tab', { name: /^Shipyard/i });
   if (info.project.name === 'phone') await yard.tap(); else await yard.click();
-  await expect(yard).toHaveAttribute('aria-current', 'page');
+  await expect(yard).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel')).toContainText('Motor Launch');
   await expect(page.locator('.list.well')).toContainText('Motor Launch');
   await expect(page.locator('.list.well')).not.toContainText('databuddy.cc');
   await expect(page.locator('.list.well')).not.toContainText('context.dev');

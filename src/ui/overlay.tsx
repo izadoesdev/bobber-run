@@ -252,6 +252,6 @@ function BoatPrompt() {
   const [x, y] = viewPct(G.boat.x, G.boat.y + 16);
   const battle = hailer() || threat();
   return <div class={'prompt-world' + (battle ? ' battle' : '')} style={pin(x, y)}>
-    {keyed(G.prompt)}{G.nearSchool && G.prompt.includes('[SPACE]') && <BaitTag />}
+    {keyed(G.prompt)}{G.nearSchool && !battle && <BaitTag />}
   </div>;
 }

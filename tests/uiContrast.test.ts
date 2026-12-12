@@ -26,10 +26,15 @@ for (const name of ['paper-ink', 'paper-muted', 'paper-gold', 'paper-good', 'pap
   });
 }
 for (const name of ['text', 'muted', 'gold', 'good', 'warn', 'bad', 'sea']) {
-  test(`${name} is readable on enamel, including selected items`, () => {
+  test(`${name} is readable on enamel, including selected list items`, () => {
     for (const bg of ['deck-hi', 'deck', 'deck-lo', 'focus-bg']) expect(contrast(token(name), token(bg))).toBeGreaterThanOrEqual(4.5);
   });
 }
+test('the selected menu item keeps its label readable on its own fill', () => {
+  const sel = /\.menu:not\(\.row\) \.sel \{[^}]*--focus-bg:\s*var\(--([\w-]+)\);\s*color:\s*var\(--([\w-]+)\)/.exec(css);
+  expect(sel).not.toBeNull();
+  expect(contrast(token(sel![2]), token(sel![1]))).toBeGreaterThanOrEqual(4.5);
+});
 test('button labels are readable at both ends of their shared gradient, including hover', () => {
   const hover = Number(/\.btn:hover\s*\{\s*filter:\s*brightness\(([\d.]+)\)/.exec(css)?.[1]);
   expect(Number.isFinite(hover)).toBe(true);

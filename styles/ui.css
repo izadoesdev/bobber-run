@@ -691,7 +691,7 @@ html.touch #ui .screen.flush .foot { padding-right: 76px; }
 html.touch .hints { display: none; }
 /* the first minute: a key cap and a verb under the boat, breathing; touch has its pulsing Cast button instead */
 .prompt-world.first-hint { display: inline-flex; align-items: center; gap: 0.35em; font-size: 1.1em; animation: hint-breathe 1.6s ease-in-out infinite; }
-@keyframes hint-breathe { 0%, 100% { transform: translate(-50%, 0); } 50% { opacity: 1; transform: translate(-50%, -0.15em); } }
+@keyframes hint-breathe { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -0.15em); } }   /* it rises and settles at full strength: a dimmed cue would fall below the text contrast */
 html.touch .prompt-world.first-hint { display: none; }
 /* the logbook's fish chart row, the chart's "showing" line, the ship screen's helpers */
 .fish-chart { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; margin-top: 0.6em; }

@@ -208,7 +208,7 @@ function Detail({ p, it }: { p: PortT; it: PortRow | null }) {
   if (!it) return <aside class="detail paper" />;
   const finished = it.kind === 'project' && !!it.pr && projDone(it.pr.id);
   return (
-    <aside key={it.key} class={'detail paper' + (flashing(it.key) ? ' flash' : '')}>
+    <aside key={it.key ?? `${it.kind}:${it.label}`} class={'detail paper' + (flashing(it.key) ? ' flash' : '')}>
       <DetailVisual p={p} it={it} />
       <h2>{it.kind === 'take' ? `Contract: ${it.label}` : it.label}</h2>
       {it.kind === 'sell' ? <SellDetail p={p} /> : <div class="d-body"><DetailBody it={it} /></div>}
@@ -294,17 +294,17 @@ export function Port({ p }: { p: PortT }) {
         <div><Heading icon="anchor">{p.name}</Heading><Services p={p} /></div>
         <div class="row"><Forecast /><span class="purse"><Icon k="coin" /><span class="coins">{money(G.coinsShown)}</span></span></div>
       </header>
-      <nav class="tabs" aria-label="Port services" ref={nav}>
+      <nav class="tabs" role="tablist" aria-label="Port services" ref={nav}>
         <Key k="q" pad="LB" />
         {tabs.map((t, i) => (
-          <button data-track={`port-tab-${t}`} aria-current={i === tab ? 'page' : undefined} class={'tab' + (i === tab ? ' on' : '') + (t === 'SHIPYARD' && !p.shipyard ? ' none' : '')} onClick={() => setTab(i)}>
+          <button data-track={`port-tab-${t}`} role="tab" id={`port-tab-${i}`} aria-selected={i === tab} aria-controls="port-panel" class={'tab' + (i === tab ? ' on' : '') + (t === 'SHIPYARD' && !p.shipyard ? ' none' : '')} onClick={() => setTab(i)}>
             <Icon k={TAB[t][1]} size="s" />{TAB[t][0]}<span class="tnum">{i + 1}</span>
           </button>
         ))}
         <Key k="e" pad="RB" />
       </nav>
       {G.menu.tab === 0 && <Board p={p} />}
-      <div class="body">
+      <div class="body" role="tabpanel" id="port-panel" aria-labelledby={`port-tab-${tab}`}>
         <div class="list well">{items.map((x, i) => isRow(x) ? <Row it={x} i={i} /> : <div class="list-head caps">{x.label}</div>)}</div>
         <Detail p={p} it={it} />
       </div>

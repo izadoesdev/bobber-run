@@ -307,6 +307,7 @@ function drawRegionNames(ctx: Ctx, w: number, h: number, wx0: number, wy0: numbe
     if (Math.abs(x - bx) < half + 48 * u && Math.abs(y - by) < 44 * u) {
       y = by > h * 0.55 ? by - 56 * u : by + 56 * u;
     }
+    y = clamp(y, 15 * u, h - (why ? 30 : 15) * u);           // nor off the top or bottom edge
     ctx.lineJoin = 'round'; ctx.lineWidth = 4 * u; ctx.strokeStyle = '#fff7dc'; ctx.strokeText(name, x, y);
     ctx.fillStyle = open ? '#154456' : COL.ink; ctx.fillText(name, x, y);
     if (open) continue;

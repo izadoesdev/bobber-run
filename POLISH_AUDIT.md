@@ -100,13 +100,13 @@ Remote browser checks found stale DOM after direct fixture-state mutations and a
 
 The first cast showed a key without a verb, pale shores swallowed fishing instructions, and a centred chart put the region name over the boat. The new enamel instruments, marked action keys and chart-paper details address those cases. The journal leads with the next step on phones, port tabs follow selection, and Settings, Controls and island actions stay outside the scrolling list. The sea now reflects bands of sky between broken wave crests, with warmer beaches, lit pennants at trading piers and less rain and fog over solid silhouettes.
 
-Compared 162 pairs of offline Chromium captures at 1440×900, 1280×800, 390×844 and 915×412, including all three pixel styles on a foggy coast. Extra layout checks covered all fonts at 100% and 150%. The launch capture deliberately held the main module; chat used local fixture data. Alternating 12-second production `sailbench` runs on Metal held p99 at 16.8 ms on desktop and a 4× CPU-throttled phone, with no long tasks. These are emulations, not physical-device or live-service tests.
+Compared 162 pairs of offline Chromium captures at 1440×900, 1280×800, 390×844 and 915×412, including all three pixel styles on a foggy coast. Extra layout checks covered all fonts at 100% and 150%. The launch capture deliberately held the main module; chat used local fixture data. Alternating 12-second production `sailbench` runs on Metal, against a build of the previous commit (b462e11), measured p99 frame time at 16.8 ms before and 16.8 ms after on desktop, and the same on a 4× CPU-throttled phone, with no long tasks either way. These are emulations, not physical-device or live-service tests.
 
-Typechecking and all 285 unit tests passed. After updating the cast, Back and Shipyard checks, parallel SwiftShader runs still timed out on phone frames. The complete run with the CI worker count (`E2E_PORT=4891 bun run e2e --workers=1`) passed 173/173 with unchanged timeouts.
+Typechecking and all 285 unit tests passed. Runs with several SwiftShader workers timed out on phone frames, so the suite was run with the CI worker count (`E2E_PORT=4891 bun run e2e --workers=1`): 173/173 passed with no failures or retries, and no test timeout was raised. A second single-worker run after the fishing-dial and chart-note fixes (5f7fb05) also passed 173/173, as did CI's four shards on that commit.
 
 ## Verification
 
-Latest completed local verification includes the shipping cleanup, returning-voyage clarity, first-voyage clarity, and earlier session-comfort and guidance work:
+The verification below predates the pass above. It covers the shipping cleanup, returning-voyage clarity, first-voyage clarity, and earlier session-comfort and guidance work:
 
 - Client and Convex typechecks: passed.
 - Relay-server typecheck: passed.
