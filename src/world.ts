@@ -697,8 +697,8 @@ function stepSlot(i: number, j: number, sl: HotSlot): void {
   const view = observer;
   if (view) {
     if (view.hooked && sl.spot.schools.includes(view.hooked)) return;
-    const inView = sl.spot.schools.some(s => Math.hypot(s.x - view.x, s.y - view.y) < view.r + schoolReach(s.sp));
-    if (sl.up && inView && (n !== sl.n || !up)) return;
+    // Visibility only vetoes a dive or relocation, not ordinary drift.
+    if (sl.up && (n !== sl.n || !up) && sl.spot.schools.some(s => Math.hypot(s.x - view.x, s.y - view.y) < view.r + schoolReach(s.sp))) return;
   }
   if (up && n !== sl.n) { sl.n = n; placeSpot(i, j, sl); }
   else if (!up && sl.up) for (const s of sl.spot.schools) s.spooked = DOWN;
