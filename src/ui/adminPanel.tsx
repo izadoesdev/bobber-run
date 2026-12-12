@@ -70,14 +70,19 @@ export function AdminPanel() {
         {q.trim().length >= 2 && <>
           <div class="caps small">All captains</div>
           <div class="admin-list">
-            {found === null ? <p class="muted small">Searching…</p> : found.length ? found.filter((f): f is AdminPlayer & { x: number; y: number } => f.x != null && f.y != null).map(f => (
-              <div class="admin-row">
-                <span class="grow"><b>{f.name}</b>{f.online && <span class="gold small"> online</span>}
-                  <span class="muted small"> {away(f.x, f.y)} · {regionAt(f.x, f.y).name} · story {f.story ?? 0}{f.online || f.savedAt == null ? '' : ` · seen ${ago(f.savedAt)}`}</span></span>
-                <button class="btn small-btn" title="Set a waypoint to their last spot" onClick={() => { setWaypoint(f.x, f.y); toast(`Waypoint set to ${f.name}`, 'good'); }}>Sail</button>
-                <button class="btn small-btn" title="Jump next to their last spot" onClick={() => teleport(f.x + 40, f.y, f.name)}>Go</button>
-              </div>
-            )) : <p class="muted small">No captain by that name.</p>}
+            {found === null ? <p class="muted small">Searching…</p> : found.length ? found.map(f => {
+              const at = f.x != null && f.y != null ? { x: f.x, y: f.y } : null;   // a captain with no saved spot is listed, without a way there
+              return (
+                <div class="admin-row">
+                  <span class="grow"><b>{f.name}</b>{f.online && <span class="gold small"> online</span>}
+                    <span class="muted small"> {at ? `${away(at.x, at.y)} · ${regionAt(at.x, at.y).name}` : 'no saved spot'} · story {f.story ?? 0}{f.online || f.savedAt == null ? '' : ` · seen ${ago(f.savedAt)}`}</span></span>
+                  {at && <>
+                    <button class="btn small-btn" title="Set a waypoint to their last spot" onClick={() => { setWaypoint(at.x, at.y); toast(`Waypoint set to ${f.name}`, 'good'); }}>Sail</button>
+                    <button class="btn small-btn" title="Jump next to their last spot" onClick={() => teleport(at.x + 40, at.y, f.name)}>Go</button>
+                  </>}
+                </div>
+              );
+            }) : <p class="muted small">No captain by that name.</p>}
           </div>
         </>}
         <p class="muted small">{ONLINE.total ? `${ONLINE.total} sailing now` : ''}</p>

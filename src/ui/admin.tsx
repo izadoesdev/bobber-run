@@ -14,7 +14,7 @@ import { sfx } from '../audio';
 import { deferred } from './deferred';
 
 const Panel = deferred(() => import('./adminPanel').then(m => m.AdminPanel));
-export const AdminPanel = () => isAdmin() ? <Panel /> : null;
+export const AdminPanel = () => isAdmin() && ADMIN.open ? <Panel /> : null;   // the tools' code loads when they are opened
 export const isAdmin = (): boolean => !!NET.profile?.admin;
 /** The panel's state: open, and whether the next chart click teleports instead of setting a waypoint. */
 export const ADMIN = { open: false, clickTeleport: false };

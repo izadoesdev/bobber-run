@@ -43,8 +43,8 @@ async function visit(returning) {
   if (loadOnly) console.log(JSON.stringify({ url, net, returning, ...result }));
   return result.playable;
 }
-const ready = await visit(false);
-if (process.argv.includes('return')) await visit(true);
+let ready = await visit(false);
+if (process.argv.includes('return')) ready = await visit(true);
 if (loadOnly) { await b.close(); process.exit(0); }
 await p.waitForTimeout(3000);
 const lt = await p.evaluate(() => window.__startup.tasks);

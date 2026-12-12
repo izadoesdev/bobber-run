@@ -11,13 +11,15 @@ import { BOARDS } from './leaders';
 
 const KEEP_MS = 30_000;
 interface Fetched<T> { at: number; data: T | null; loading: boolean }
-const cache = new Map<LeaderBy | 'week', Fetched<unknown>>();
+// per account as well as per board: the rows carry your own rank and catches, which a different sailor must not see
+const cache = new Map<string, Fetched<unknown>>();
 /** A board's last fetch, fetched again (keeping the old rows meanwhile) once it is older than KEEP_MS. */
 function fetched<T>(by: LeaderBy | 'week', load: () => Promise<T | null>): Fetched<T> {
-  let c = cache.get(by) as Fetched<T> | undefined;
+  const key = `${NET.profile?.userId ?? ''}|${by}`;
+  let c = cache.get(key) as Fetched<T> | undefined;
   if (!c || (!c.loading && Date.now() - c.at > KEEP_MS)) {
     const entry: Fetched<T> = c = { at: Date.now(), data: c?.data ?? null, loading: true };
-    cache.set(by, entry);
+    cache.set(key, entry);
     void load().then(d => { entry.data = d; entry.loading = false; entry.at = Date.now(); });
   }
   return c;

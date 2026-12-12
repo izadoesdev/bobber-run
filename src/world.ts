@@ -389,13 +389,13 @@ function coveRoll(i: number, j: number, main: Island | undefined): Rng | null {
   const r = mulberry(hash(i, j, 313));
   return r() > 0.12 + 0.12 * smooth01((dist - PIRATE_FROM) / 6000) ? null : r;
 }
-/** Same bounds and order as poisNear. Yield after each candidate cell, even
- * when another landmark prevented placement, so the survey can be sliced. */
+/** Same bounds and order as poisNear. Yield after every cell, including one the cove roll rejects or where
+ * another landmark prevented placement, so an approach surveys one cell per frame. */
 export function* surveyCoves(x: number, y: number, rad: number): Generator<Cove | undefined> {
   const i0 = Math.floor((x - rad) / CELL) - 1, i1 = Math.floor((x + rad) / CELL) + 1;
   const j0 = Math.floor((y - rad) / CELL) - 1, j1 = Math.floor((y + rad) / CELL) + 1;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    if (!coveRoll(i, j, cellIslands(i, j)[0])) continue;
+    if (!coveRoll(i, j, cellIslands(i, j)[0])) { yield undefined; continue; }
     const c = cellPois(i, j).find(p => p.type === 'cove');
     yield c && Math.abs(c.x - x) < rad && Math.abs(c.y - y) < rad ? c : undefined;
   }

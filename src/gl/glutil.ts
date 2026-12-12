@@ -20,13 +20,13 @@ export function program(gl: GL, vs: string, fs: string): Program {
 export function programs<K extends string>(gl: GL, sources: Record<K, [string, string]>): Record<K, Program> {
   const shaders = new Map<string, WebGLShader>();
   function compile(type: GLenum, src: string): WebGLShader {
-    const cached = shaders.get(src);
+    const key = `${type}:${src}`, cached = shaders.get(key);
     if (cached) return cached;
     const s = gl.createShader(type);
     if (!s) throw new Error('createShader failed');
     gl.shaderSource(s, src);
     gl.compileShader(s);
-    shaders.set(src, s);
+    shaders.set(key, s);
     return s;
   }
   const links = new Map<K, WebGLProgram>();
