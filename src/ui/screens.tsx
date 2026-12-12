@@ -21,7 +21,7 @@ import { Stories } from './stories';
 import { Face } from './faces';
 import { ADMIN, teleport } from './admin';
 import type { UpgradeKey } from '../types';
-import { drawChart, compassRose, zoneKnown, chartAt, drawn, type Legend } from './chart';
+import { drawChart, compassRose, zoneKnown, chartAt, drawn, onObjectiveMark, type Legend } from './chart';
 import { Canvas, Cell, Fish, Heading, Hint, HullStat, Icon, Key, Pips, Stat, keyed, forTouch, type DrawFn } from './parts';
 import { BoatPortrait } from './boats';
 import type { ComponentChildren } from 'preact';
@@ -49,7 +49,10 @@ export function Chart() {
     const card = wrap.current!.querySelector('.region-card')!;
     const ro = new ResizeObserver(() => { cover.current = card.getBoundingClientRect(); });
     ro.observe(card); ro.observe(wrap.current!);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      if (bookPosition && G.mode !== bookPosition.name) bookPosition = null;   // the excursion ended somewhere else: forget the page
+    };
   }, []);
   const m = G.map, base = m.zoom === 1 ? 2.2 : 4.6;           // world units per CSS pixel
   const step = guide(), on = SET.guide, target = on ? step.at ?? null : null;
@@ -65,7 +68,10 @@ export function Chart() {
   const pick = () => {
     if (!tip) return null;
     const at = { x: G.boat.x + m.x + (tip.cx - tip.w / 2) * base, y: G.boat.y + m.y + (tip.cy - tip.h / 2) * base };
-    return { at, spot: chartAt(at.x, at.y, 12 * base, target && { at: target, text: stepLine(step) }) };
+    // the objective's triangle stands above its spot, so a click on the triangle picks the objective too
+    const mark = target && onObjectiveMark((at.x - target.x) / base, (at.y - target.y) / base);
+    const p = mark ? target : at;
+    return { at, spot: chartAt(p.x, p.y, 12 * base, target && { at: target, text: stepLine(step) }) };
   };
   const spot = pick()?.spot;
   const click = (): void => {

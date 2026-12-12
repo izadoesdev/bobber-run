@@ -88,7 +88,7 @@ h2, .title { font-size: var(--fs-xl); }
 .btn.primary, .tab.sel, .menu .item.sel, .btn.sel { background: var(--lime); color: var(--ink); }
 .btn.danger, .menu .item.sel.danger { background: var(--coral); color: var(--ink); }
 @media (hover: hover) {
-  .btn:hover:not(:disabled), .tab:hover:not(.sel), .menu .item:hover:not(.sel) { background: var(--wind); color: var(--ink); }
+  .btn:hover:not(:disabled), .tab:hover:not(.sel, .on), .menu .item:hover:not(.sel) { background: var(--wind); color: var(--ink); }
   .item:not(.static):hover:not(.sel,.menu *) { background: var(--well); }
 }
 :is(.btn,.tab,.menu .item,.tb):active:not(:disabled), .tb.down { translate: 0 3px; transition-duration: 70ms; }

@@ -20,6 +20,7 @@ import { courseTarget } from '../game/autopilot';
 import { hailer, threat } from '../game/pirates';
 import { openChart } from '../game/chart';
 import { SPOOL } from '../game/fishing';
+import { CARD_HOLD } from '../game/sailing';
 import { BaitTag, Canvas, Fish, Hint, Icon, Key, WX_ICON, cap1, clockText, keyed, type DrawFn } from './parts';
 
 // stable keys so a toast keeps its element (and its fade) as older ones leave
@@ -289,7 +290,7 @@ function CatchCard({ c }: { c: CatchCardState }) {
         {c.back && <div class="small gold">Still carrying your hook from day {c.back.day}{c.back.lost > 1 ? `, ${c.back.lost} times,` : ''}</div>}
         {c.bonus && <div class="small gold">{c.bonus}</div>}
         {firstEver && <div class="small">First catch · About <span class="gold">{worth}</span> at market</div>}
-        <div class="row wrap"><ShareButton c={c} /><button class="btn primary small-btn continue" onClick={() => G.pressed.add(' ')}>Continue<Key k=" " pad="A" /></button></div>
+        <div class="row wrap"><ShareButton c={c} /><button class="btn primary small-btn continue" disabled={c.t <= CARD_HOLD} onClick={() => G.pressed.add(' ')}>Continue<Key k=" " pad="A" /></button></div>
       </div>
     </div>
   );

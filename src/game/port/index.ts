@@ -41,7 +41,7 @@ function innItem(items: Rows): void {
   items.push({
     kind: 'rest', icon: day ? 'lantern' : 'sun', label: day ? 'Rest until dusk' : 'Rest until dawn', sub: day ? 'Night fish come out after dark' : 'Day fish return at dawn',
     right: 'Free', ok: true, action: 'Rest', act: rest,
-    what: day ? 'Rest until night fish bite. Look for squid, herring and crabs.' : 'Day fish return at first light.',
+    what: day ? 'Skip ahead to dusk. Squid, herring and crabs bite after dark.' : 'Day fish return at first light.',
   });
 }
 

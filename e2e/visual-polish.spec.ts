@@ -13,7 +13,10 @@ test('Float typography is local, smooth and switchable without losing the pixel 
   await page.evaluate(() => document.fonts.ready);
   expect(await page.locator('#ui').evaluate(e => getComputedStyle(e).fontFamily)).toContain('Onest');
   expect(await page.locator('h1').evaluate(e => getComputedStyle(e).fontFamily)).toContain('Lilita');
-  expect(await page.evaluate(() => document.fonts.check('400 16px Lilita') && document.fonts.check('400 16px "Onest"'))).toBe(true);
+  // a face that actually loaded, not just a family name the browser can stand in for
+  const loaded = (family: string) => page.evaluate(f => Array.from(document.fonts.values()).some(face => face.family.replace(/["']/g, '') === f && face.status === 'loaded'), family);
+  await expect.poll(() => loaded('Lilita')).toBe(true);
+  await expect.poll(() => loaded('Onest')).toBe(true);
 
   for (const [name, family] of [['Pixel', 'Jersey'], ['Plain', 'system-ui'], ['Float', 'Lilita']]) {
     await font.scrollIntoViewIfNeeded();
@@ -23,6 +26,7 @@ test('Float typography is local, smooth and switchable without losing the pixel 
     else await font.click({ position });
     await expect(font).toContainText(name);
     expect(await page.locator('h1').evaluate(e => getComputedStyle(e).fontFamily)).toContain(family);
+    if (name === 'Pixel') await expect.poll(() => loaded('Jersey')).toBe(true);
     expect(await page.locator('#ui').evaluate(e => getComputedStyle(e).fontFamily)).toContain(name === 'Plain' ? 'system-ui' : 'Onest');
     if (info.project.name === 'phone') expect(await page.locator('#touch').evaluate(e => getComputedStyle(e).fontFamily)).toContain(family);
   }
@@ -136,8 +140,15 @@ test('the phone rail follows all seven services and leaves transactions in view 
     await expect(selected).toHaveAttribute('data-track', `port-tab-${tab}`);
     await expect(selected).toBeInViewport({ ratio: 1 });
     await expect(page.locator('[data-track=port-leave]')).toBeInViewport({ ratio: 1 });
+    // a selected row with an action keeps its button in view; a finished harbour project has none
     const action = page.locator('.d-foot button');
-    if (await action.count()) await expect(action).toBeInViewport({ ratio: 1 });
+    const acts = await page.evaluate(() => {
+      const { G, GAME } = window.BR;
+      const it = GAME.portItems(G.menu.port)[G.menu.sel] as { kind: string; action?: string; pr?: { id: string } } | undefined;
+      return !!it?.action && !(it.kind === 'project' && (G.projects as string[]).includes(it.pr?.id ?? ''));
+    });
+    if (acts) await expect(action).toBeInViewport({ ratio: 1 });
+    else await expect(action).toHaveCount(0);
   }
   // Completed projects are disabled, but the selected one still needs the inverted row.
   const row = page.locator('.port .item.sel.off');
@@ -148,15 +159,18 @@ test('the phone rail follows all seven services and leaves transactions in view 
 test('the market quotes the real batch total when each successive fish pays less', async ({ page }) => {
   await sail(page);
   await dockHome(page);
-  const total = await page.evaluate(() => {
+  const { total, low, high } = await page.evaluate(() => {
     const { G, GAME } = window.BR;
     G.active = [];
     G.hold = Array.from({ length: 3 }, () => ({ sp: 0, kg: 1, value: 100, trophy: false }));
     G.menu.sel = GAME.portItems(G.menu.port).findIndex((r: { kind: string }) => r.kind === 'sell');
     const each = GAME.fishValue(G.hold[0]);
-    return [0, 1, 2].reduce((sum, i) => sum + Math.round(each * GAME.priceAt(G.menu.port, 0, i)), 0);
+    const prices = [0, 1, 2].map(i => Math.round(each * GAME.priceAt(G.menu.port, 0, i)));   // each fish sold lowers the next one's price
+    return { total: prices.reduce((sum, v) => sum + v, 0), low: Math.min(...prices), high: Math.max(...prices) };
   });
-  await expect(page.locator('.ledger .row').first()).toContainText(/× 3.*\$[\d,]+–\$[\d,]+ each/);
+  const usd = (v: number) => '$' + v.toLocaleString('en-US');
+  await expect(page.locator('.ledger .row').first()).toContainText('× 3');
+  await expect(page.locator('.ledger .row').first()).toContainText(`${usd(low)}–${usd(high)} each`);
   const sell = page.locator('[data-track=port-sell]');
   await expect(sell).toContainText(`$${total}`);
   await sell.click();

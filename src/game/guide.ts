@@ -60,7 +60,7 @@ function fishStep(text: string, ok?: (s: School) => boolean, rad?: number): Step
 }
 function earnStep(amount: number, what: string): Step {
   if (full() || (G.hold.length > 0 && boatDist(nearestPort().end) < dockNear() * 1.5)) return sellStep();
-  return fishStep(`Sell fish to earn ${money(amount)} more for ${what}`);
+  return fishStep(`Catch and sell fish to earn ${money(amount)} more for ${what}`);   // it points at a school, not a port
 }
 function buyStep(k: UpgradeKey, what: string): Step {
   const upgrade = UPGRADES[k];

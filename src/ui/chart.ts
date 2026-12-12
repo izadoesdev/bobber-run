@@ -148,15 +148,21 @@ function cellClosed(i: number, j: number): boolean {
   const x0 = i * CELL, y0 = j * CELL, x1 = x0 + CELL, y1 = y0 + CELL;
   return lockedAt(x0, y0) && lockedAt(x1, y0) && lockedAt(x0, y1) && lockedAt(x1, y1) && lockedAt(x0 + CELL / 2, y0 + CELL / 2);
 }
-/** The objective: a gold ring and pennant on the spot, or a gold arrow on the rim (circle or box) pointing at it. */
+// The objective's triangle stands above its spot: tip `low` units up, base `high` units up, `half` units each side.
+// The full chart draws it `FULL` times larger, and a click anywhere on it picks the objective (onObjectiveMark).
+const MARK = { low: 2, high: 11, half: 5 }, FULL = 1.8;
+/** Whether a point `dx`, `dy` CSS pixels from the objective (right and down) is on its triangle on the full chart. */
+export const onObjectiveMark = (dx: number, dy: number): boolean =>
+  Math.abs(dx) <= MARK.half * FULL && dy <= -MARK.low * FULL && dy >= -MARK.high * FULL;
+/** The objective: a lime triangle over the spot, or a gold arrow on the rim (circle or box) pointing at it. */
 function drawTarget(ctx: Ctx, w: number, h: number, [x, y]: [number, number], u: number, round: boolean): void {
   const cx = w / 2, cy = h / 2, dx = x - cx, dy = y - cy, pad = 7 * u;
   const inside = round ? Math.hypot(dx, dy) < w / 2 - pad : x > pad && x < w - pad && y > pad && y < h - pad;
   ctx.lineJoin = 'round';
-  if (!round) u *= 1.8;                     // bigger on the full chart, where it must stand out among the marks
+  if (!round) u *= FULL;                    // bigger on the full chart, where it must stand out among the marks
   if (inside) {
-    ctx.beginPath(); ctx.moveTo(x, y - 2 * u); ctx.lineTo(x - 5 * u, y - 11 * u);
-    ctx.lineTo(x + 5 * u, y - 11 * u); ctx.closePath(); rimmed(ctx, '#d3f85a', 1.5 * u);
+    ctx.beginPath(); ctx.moveTo(x, y - MARK.low * u); ctx.lineTo(x - MARK.half * u, y - MARK.high * u);
+    ctx.lineTo(x + MARK.half * u, y - MARK.high * u); ctx.closePath(); rimmed(ctx, '#d3f85a', 1.5 * u);
     return;
   }
   const a = Math.atan2(dy, dx);

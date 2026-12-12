@@ -137,7 +137,7 @@
 .reading .icon { width: 36px; height: 36px; }
 .alert .reading { color: var(--bad); }
 .plaque { position: absolute; top: 90%; left: 50%; transform: translateX(-50%); width: max-content; min-width: 100%; max-width: min(88vw,420px); display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--milk); border-radius: 24px; border: var(--line); box-shadow: var(--lift); font-weight: 700; line-height: 1.15; }
-.plaque .title { font-size: var(--fs-l); }
+.plaque .title { font-size: var(--fs-l); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* shrinks only when a narrow phone runs out of room */
 .plaque .ic { display: flex; }
 .plaque .ic .icon { height: 26px; }
 .plaque .right { white-space: nowrap; font-size: var(--fs-s); }

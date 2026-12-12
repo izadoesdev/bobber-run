@@ -114,7 +114,7 @@ function tickFeedback(dt: number): void {
   if (G.card) {
     G.card.t += dt;
     const life = G.stats.caught === 1 || G.card.back ? 7 : 3.2;   // the very first catch, and a fish that got away, get a longer look
-    if (G.card.t > life || (G.card.t > 0.6 && hit(' ', 'Enter'))) { G.card = null; G.pressed.delete(' '); }
+    if (G.card.t > life || (G.card.t > CARD_HOLD && hit(' ', 'Enter'))) { G.card = null; G.pressed.delete(' '); }
   }
 }
 // soundscape follows the boat: speed wash, nearby surf, weather, engine, luffing sails, and the deep ocean far out
@@ -404,6 +404,8 @@ export function updateCamera(dt: number, bx: number, by: number): void {
 // ship screen: browse the hold (three to a row), release fish you don't want
 /** Fish worth less than this count as small fry for "Release small fish". */
 export const SMALL_FRY = 20;
+/** Seconds a fresh catch card ignores Space, Enter and its Continue button, so the reel key held into the catch can't skip it. */
+export const CARD_HOLD = 0.6;
 /** The small fish in the hold that nothing needs (contracts and the harbour project keep theirs). */
 export function smallFry(): Fish[] {
   const kept = keptBack();
