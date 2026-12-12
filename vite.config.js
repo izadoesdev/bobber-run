@@ -5,5 +5,10 @@ export default defineConfig({
   // release tag on analytics events and errors; Railway sets the commit sha at build time
   define: { __BUILD__: JSON.stringify((process.env.RAILWAY_GIT_COMMIT_SHA || 'dev').slice(0, 7)) },
   plugins: [preact()],
-  build: { target: 'es2022', assetsInlineLimit: 0 },
+  build: {
+    target: 'es2022', assetsInlineLimit: 0,
+    // The screens share game state with the entry. Keep static dependencies together rather
+    // than splitting them into extra requests and separate Brotli dictionaries.
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'game', tags: ['$initial'] }] } } },
+  },
 });
