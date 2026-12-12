@@ -40,8 +40,9 @@ export function programs<K extends string>(gl: GL, sources: Record<K, [string, s
   const result = {} as Record<K, Program>;
   for (const [key, p] of links) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-      for (const src of sources[key]) {
-        const s = shaders.get(src)!;
+      const [vs, fs] = sources[key];
+      for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+        const s = shaders.get(`${type}:${src}`)!;
         if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
           const listing = src.split('\n').map((l, i) => `${i + 1}: ${l}`).join('\n');
           throw new Error(gl.getShaderInfoLog(s) + '\n' + listing);

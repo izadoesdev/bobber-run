@@ -3,12 +3,12 @@
   align-items: flex-start; width: max-content; max-width: min(42%, 540px); }
 /* coins, hold and hull read as one connected sticker, split by hairlines, rather than three loose pills. Each segment
    draws the hairline on its left and the bar clips sideways the one at the start of a row, so a narrow bar that wraps
-   starts each row clean (the coin floater still rises above the bar) */
+   starts each row clean (the coin floater rises into the counter from just under it, inside the segment) */
 .hud-bar { display: flex; flex-wrap: wrap; overflow-x: clip; background: var(--milk); border: var(--line); border-radius: 26px; box-shadow: var(--lift); }
 .hud-bar .seg { background: none; border: 0; border-left: 2px solid var(--divider); margin-left: -2px; border-radius: 0; box-shadow: none; }
 .seg { display: flex; position: relative; align-items: center; gap: 8px; font: var(--verb); min-height: 51px; padding: 4px 14px; }
 .seg .coins { min-width: 1.35em; }
-.floater { position: absolute; left: 100%; top: 0; background: var(--golden); padding: 4px; border-radius: 12px; z-index: 2; color: var(--ink); animation: rise 1.4s ease-out forwards; }
+.floater { position: absolute; right: 0; top: 100%; background: var(--golden); padding: 4px; border-radius: 12px; z-index: 2; color: var(--ink); animation: rise 1.4s ease-out forwards; }
 @keyframes rise { to { transform: translateY(-1em); opacity: 0; } }
 .mini-bar { display: flex; gap: 3px; transform: skew(-8deg); }
 .mini-bar i { width: 11px; height: 18px; border-radius: 3px; border: 1.5px solid var(--ink); background: linear-gradient(to right,var(--fill) var(--hp),var(--divider) var(--hp)); }
@@ -232,7 +232,7 @@
   .app:has(.objective) .toasts:not(.low) { top: calc(var(--top) + 186px); }
   .touch .hud-left > .chip { max-width: min(62vw, 330px); }
   .touch .hud-left > .sail-tip { font-size: .875rem; }
-  .touch .floater { left: auto; right: 0; top: 100%; font: 750 .875rem/1.2 var(--font-body); }
+  .touch .floater { font: 750 .875rem/1.2 var(--font-body); }
   .touch .mini .pct { right: 90%; max-width: 70px; padding: 4px; }
   .touch .tbar { left: 50%; transform: translateX(-50%); }
   .touch .tbar .tl { font-size: min(.875rem, 3.6vw); }

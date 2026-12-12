@@ -237,6 +237,10 @@ function FirstHint() {
     </div>
   );
 }
+function hasBait(): boolean {
+  for (const k in G.bait) if (G.bait[k as keyof typeof G.bait] > 0) return true;
+  return false;
+}
 // what you can do right here (cast, dock, salvage) as a small label under the boat instead of a panel; the
 // fishing prompts stay at the bottom, where a warning has to be loud
 function BoatPrompt() {
@@ -245,7 +249,7 @@ function BoatPrompt() {
   const [x, y] = viewPct(G.boat.x, G.boat.y);
   const battle = hailer() || threat();
   // by a school, the bait on the hook and the chum aboard with their keys, once there is any (touch has its own bait buttons)
-  const baited = G.nearSchool && !battle && Object.values(G.bait).some(n => n > 0);
+  const baited = G.nearSchool && !battle && hasBait();
   return <div class={'prompt-world' + (battle ? ' battle' : '')} style={pin(x, y)}>
     {battle && <Icon k="warn" size="s" />}{keyed(G.prompt)}{baited && <BaitTag />}
   </div>;
