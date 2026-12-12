@@ -92,7 +92,7 @@ export class Vox {
 const LIGHT = (() => { const l = [-0.62, -0.15, 0.77], n = Math.hypot(...l); return l.map(x => x / n); })();
 /** the four sub-sample offsets in a pixel, as x, y pairs */
 const SUB = [0.25, 0.25, 0.75, 0.25, 0.25, 0.75, 0.75, 0.75];
-const INK = hex('#1b2a33');
+const INK = hex('#292345');
 
 /** thin parts drawn over the voxels (oar shafts); `wide` doubles them vertically */
 export interface VoxLine { a: Vec3; b: Vec3; col: RGB; wide?: boolean }
@@ -104,6 +104,8 @@ export interface VoxRenderOpts {
   rad?: number;
   /** only voxels below this height get the dark contact edge underneath */
   outlineZ?: number;
+  /** Joined exterior keyline for a boat portrait, never around individual cubes. */
+  silhouette?: boolean;
   shadow?: boolean;
 }
 /** A rendered sprite; (cx, cy) is where the model origin lands on `img`. */
@@ -120,7 +122,7 @@ function narrow(r: { lo: number; hi: number }, p: number, q: number, L: number, 
   r.hi = Math.min(r.hi, Math.ceil(Math.max(a, b)) + 1);
 }
 
-export function renderVox(M: Vox, angle: number, { lines = [], points = [], rad = 0, outlineZ = 3, shadow = true }: VoxRenderOpts = {}): VoxFrame {
+export function renderVox(M: Vox, angle: number, { lines = [], points = [], rad = 0, outlineZ = 3, shadow = true, silhouette = false }: VoxRenderOpts = {}): VoxFrame {
   const c = Math.cos(angle), s = Math.sin(angle);
   const R = Math.ceil(Math.max(M.rad, rad)) + 2, w = R * 2, h = R * 2 + M.nz, cx = R, cy = R + M.nz;
   const cv = document.createElement('canvas');
@@ -153,7 +155,7 @@ export function renderVox(M: Vox, angle: number, { lines = [], points = [], rad 
       if (lit[m]) {
         const nu3 = normals[ix * 3], nv3 = normals[ix * 3 + 1], nz3 = normals[ix * 3 + 2];
         const lam = (nu3 * c - nv3 * s) * LIGHT[0] + (nu3 * s + nv3 * c) * LIGHT[1] + nz3 * LIGHT[2];
-        tone = lam > 0.62 ? 2 : lam > 0.05 ? 1 : 0;
+        tone = lam > (silhouette ? 0.8 : 0.62) ? 2 : lam > 0.05 ? 1 : 0;
       }
       return m * 3 + tone + z * 4096;
     }
@@ -192,12 +194,13 @@ export function renderVox(M: Vox, angle: number, { lines = [], points = [], rad 
     const q = proj(pt.p);
     put(Math.round(q[0]), Math.round(q[1]), pt.col, pt.p[2] + 1);
   }
-  // dark contact edge: an ink pixel under each low solid pixel that has nothing below it
+  // Read only the original depth buffer, so ink cannot grow another edge.
   for (let py = h - 1; py > 0; py--) for (let px = 0; px < w; px++) {
-    const o = (py * w + px) * 4, a = ((py - 1) * w + px) * 4;
-    if (d[o + 3] === 0 && d[a + 3] === 255 && zb[(py - 1) * w + px] < outlineZ) {
+    const i = py * w + px, o = i * 4;
+    if (zb[i] >= 0) continue;
+    const edge = silhouette && (zb[i - 1] >= 0 || zb[i + 1] >= 0 || zb[i + w] >= 0 || zb[i - w] >= 0);
+    if (edge || (zb[i - w] >= 0 && zb[i - w] < outlineZ)) {
       d[o] = INK[0]; d[o + 1] = INK[1]; d[o + 2] = INK[2]; d[o + 3] = 255;
-      zb[py * w + px] = -1;
     }
   }
   g.putImageData(id, 0, 0);
@@ -214,7 +217,7 @@ function castShadow(M: Vox, c: number, s: number, w: number, h: number, cx: numb
     x = Math.round(x); y = Math.round(y);
     if (x < 0 || y < 0 || x >= sw || y >= shh) return;
     const o = (y * sw + x) * 4;
-    sdd[o] = 27; sdd[o + 1] = 42; sdd[o + 2] = 51; sdd[o + 3] = 80;
+    sdd[o] = 66; sdd[o + 1] = 54; sdd[o + 2] = 120; sdd[o + 3] = 80;
   };
   M.each((u, v, z) => {
     const x = cx + u * c - v * s + z * 0.55, y = cy + u * s + v * c + z * 0.28;

@@ -10,83 +10,79 @@ import { GREY_PAINT, NAVY_PAINT, NAVY_TRIM, STEEL_BOOT, WHITE_PAINT, navyVox } f
 
 /** Shared materials (ids into voxel RGB). */
 export const M = {
-  cat: mat(['#b8b0a2', '#efe9de', '#fffaf0']), catd: mat(['#9a4e22', '#d9803a', '#f2b36a']),
-  bottom: mat(['#6e2a26', '#9a3a32', '#c0493a']), paint: mat(['#a9a291', '#d3cbb9', '#efe9dc']), stripe: mat(['#2b4566', '#3f5f8a', '#5b7fae']),
-  gun: mat(['#7a5530', '#b4874a', '#dcb074']), floor: mat(['#6a4828', '#83603a', '#9c7646']), lining: mat(['#6a4828', '#8f6a3c', '#b08250']),
-  seat: mat(['#7a5530', '#a67a42', '#c89a5a']), coat: mat(['#a47f22', '#d9ae3e', '#f0cf6a']), skin: mat(['#b07c58', '#d79f76', '#ecbd94']),
-  pants: mat(['#1f2c36', '#2e4050', '#435a6e']), hat: mat(['#14212a', '#26394a', '#3a5068']), oar: mat(['#8a6236', '#b4874a', '#d3a868']),
-  blade: mat(['#b9b1a0', '#d8d0bf', '#efe9dc']), tip: mat(['#8e3328', '#c0493a', '#d8665a']), boot: mat(['#1b2a33', '#2b3a44', '#3d4c56']),
-  stone: mat(['#5c6670', '#8a949c', '#b3bbc0']), white: mat(['#aaa393', '#d9d2c2', '#f4efe4']), redp: mat(['#7e2c25', '#b0423a', '#cf5a4c']),
-  iron: mat(['#14212a', '#1b2a33', '#33454f']), glass: mat(['#e2b94a', '#f0cf6a', '#fbeaa8'], true), roof: mat(['#6e2a24', '#9a3a31', '#bc4a3c']),
-  plank: mat(['#6e4c2a', '#8f6a3c', '#b08250']), plank2: mat(['#5e4024', '#7a5530', '#9a7044']), post: mat(['#2e2218', '#4a3624', '#5e4430']),
-  wet: mat(['#3a2c20', '#54402c', '#6e553a']), wetp: mat(['#4f5a52', '#6b7a70', '#8a9a8e']), flag: mat(['#a47f22', '#e2b94a', '#f0cf6a']),
-  window: mat(['#2b4566', '#3f5f8a', '#86b0bf']), door: mat(['#3a2818', '#5e4024', '#7a5530']), crate: mat(['#7a5530', '#a67a42', '#c89a5a']),
-  band: mat(['#3a2818', '#5e4024', '#7a5530']), lamp: mat(['#f0cf6a', '#fbeaa8', '#fff6d6'], true), grassm: mat(['#4a6a3a', '#6e9050', '#86a65c']),
-  skiff: mat(['#24423a', '#3a6656', '#548a72']), navy: mat(['#17233a', '#26405e', '#3a5c80']), trawl: mat(['#22404c', '#30586a', '#467486']),
-  launch: mat(['#213d4a', '#355f70', '#557f8b']), sailSeam: mat(['#aaa38f', '#ccc5b1', '#e6dfcc']),
-  sail: mat(['#c2baa8', '#e2dccc', '#f8f4ea']), net: mat(['#2e4a34', '#3f6a46', '#5a8a5a']), orange: mat(['#a8562a', '#d9733a', '#f0955a']),
-  copper: mat(['#7a4a24', '#b0703a', '#d8945a']), ironp: mat(['#3d4852', '#5c6670', '#7d8790']), steel: mat(['#7a848c', '#a9b1b7', '#d3d8da']),
-  gilt: mat(['#8a6a1e', '#c49a32', '#f0cf6a']), sailred: mat(['#7e2c25', '#b0423a', '#d0594c']), fishm: mat(['#4a5a6a', '#8a9aa8', '#cfd8dc']),
-  tackle: mat(['#2e5a3a', '#3f7a4a', '#5a9a62']), rope: mat(['#8a7448', '#b49a62', '#d6bf86']), ropeD: mat(['#5e4c2e', '#7a6440', '#9a8256']),
+  cat: mat(['#b6cbfa', '#eff3ff', '#fffefc']), catd: mat(['#b74438', '#ff823c', '#ffb275']),
+  bottom: mat(['#441f48', '#832c52', '#b4415e']), paint: mat(['#a33250', '#ff604d', '#ff9d78']), stripe: mat(['#272443', '#43458d', '#777dce']),
+  gun: mat(['#834754', '#e99450', '#ffcb76']), floor: mat(['#653751', '#b35846', '#e99450']), lining: mat(['#73384b', '#c47044', '#ffac5d']),
+  seat: mat(['#834754', '#e99450', '#ffcb76']), coat: mat(['#292345', '#43458d', '#6876ce']), skin: mat(['#ad5263', '#ffad79', '#ffdb91']),
+  pants: mat(['#292345', '#46335b', '#834754']), hat: mat(['#c16b22', '#ffb728', '#ffe777']), oar: mat(['#834754', '#e99450', '#ffcb76']),
+  blade: mat(['#b6cbfa', '#eff3ff', '#fffefc']), tip: mat(['#b6cbfa', '#eff3ff', '#fffefc']), boot: mat(['#17162d', '#2d264a', '#53496d']),
+  stone: mat(['#53496d', '#8178a1', '#b8b3cc']), white: mat(['#b6cbfa', '#eff3ff', '#fffefc']), redp: mat(['#a33250', '#ff604d', '#ff9d78']),
+  iron: mat(['#17162d', '#2d264a', '#53496d']), glass: mat(['#e99450', '#ffbe4b', '#fff986'], true), roof: mat(['#82264c', '#e8424f', '#ff927d']),
+  plank: mat(['#834754', '#e99450', '#ffcb76']), plank2: mat(['#73384b', '#c47044', '#ffac5d']), post: mat(['#292345', '#46335b', '#834754']),
+  wet: mat(['#4c274f', '#834754', '#b75f4f']), wetp: mat(['#294668', '#527084', '#87b6ba']), flag: mat(['#d87c2c', '#ffd957', '#fff598']),
+  window: mat(['#302957', '#4076b7', '#8ee6ff']), door: mat(['#4c274f', '#834754', '#b75f4f']), crate: mat(['#834754', '#e99450', '#ffcb76']),
+  band: mat(['#73384b', '#c47044', '#ffac5d']), lamp: mat(['#ffbe4b', '#fff986', '#fffdc0'], true), grassm: mat(['#19755e', '#2da659', '#66ca41']),
+  skiff: mat(['#a33250', '#ff604d', '#ff9d78']), navy: mat(['#272443', '#43458d', '#777dce']), trawl: mat(['#14465e', '#167e80', '#30c69d']),
+  launch: mat(['#156365', '#30c69d', '#93f2cc']), sailSeam: mat(['#9293bd', '#b6cbfa', '#d5eeff']),
+  sail: mat(['#b6cbfa', '#eff3ff', '#fffefc']), net: mat(['#123e59', '#156365', '#30c69d']), orange: mat(['#b74438', '#ff823c', '#ffb275']),
+  copper: mat(['#73384b', '#c47044', '#ffac5d']), ironp: mat(['#53496d', '#65628e', '#b8b3cc']), steel: mat(['#65628e', '#b8b3cc', '#d5eeff']),
+  gilt: mat(['#9f5425', '#e49b38', '#fff598']), sailred: mat(['#a33250', '#ff604d', '#ff9d78']), fishm: mat(['#26407c', '#8ee6ff', '#f4fffc']),
+  tackle: mat(['#156365', '#30c69d', '#93f2cc']), rope: mat(['#b76544', '#ffcb76', '#fff0b7']), ropeD: mat(['#4c274f', '#834754', '#b75f4f']),
   // big ships: each hull and waterline band has its own material so paint and plating only touch those
-  schoon: mat(['#16262a', '#22393d', '#345257']), schband: mat(['#9a7430', '#c9a04e', '#e8c97a']),
-  coal: mat(['#15191c', '#22282c', '#363e44']), dred: mat(['#76261f', '#a8352b', '#c84a3c']), buff: mat(['#9a7a4e', '#c8a46c', '#e6c894']),
-  fhull: mat(['#142c46', '#1f4266', '#30608c']), fband: mat(['#a8401f', '#d85a2a', '#f07a46']), fdeck: mat(['#3e5248', '#556b60', '#6e867a']),
-  navr: mat(['#a8302a', '#e04a3a', '#ff8a7a'], true), navg: mat(['#2a7a3a', '#3ab05a', '#8ae09a'], true),
+  schoon: mat(['#1d3257', '#195963', '#2e9d9f']), schband: mat(['#d87c2c', '#ffd957', '#fff598']),
+  coal: mat(['#17162d', '#2d264a', '#53496d']), dred: mat(['#82264c', '#e8424f', '#ff927d']), buff: mat(['#b76544', '#ffcb76', '#fff0b7']),
+  fhull: mat(['#272443', '#3459ac', '#6285dd']), fband: mat(['#9f5425', '#e49b38', '#fff598']), fdeck: mat(['#345782', '#5d98a5', '#93d6cd']),
+  navr: mat(['#82264c', '#ff604d', '#ff9d78'], true), navg: mat(['#156365', '#30c69d', '#93f2cc'], true),
   // pirates: black canvas and the bone of a skull
-  sailblk: mat(['#1c1c22', '#33333b', '#4e4e58']), sailblkS: mat(['#121218', '#24242c', '#383842']), bone: mat(['#b8b0a0', '#e2dccc', '#fbf6ea']),
+  sailblk: mat(['#17162d', '#2d264a', '#53496d']), sailblkS: mat(['#17162d', '#201c39', '#353050']), bone: mat(['#dfb479', '#fff0b7', '#fffefc']),
 };
 const PAINT_MAT: Record<string, number> = Object.fromEntries(PAINTS.flatMap(p => p.ramp ? [[p.id, mat(p.ramp)]] : []));
-/** '#rrggbb' darkened to k of itself */
-const shade = (c: string, k: number): string => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
-const seamOf = (r: readonly [string, string, string]): number => mat([shade(r[0], 0.86), shade(r[1], 0.86), shade(r[2], 0.86)]);
-/** the rowboat's clinker seams: a shade darker than its paint, whatever the paint */
-const SEAM = seamOf(['#a9a291', '#d3cbb9', '#efe9dc']), PAINT_SEAM: Record<string, number> = Object.fromEntries(PAINTS.flatMap(p => p.ramp ? [[p.id, seamOf(p.ramp)]] : []));
+// The same colour can be paint on a hull, cloth on a sail or enamel on a cabin.
+// Give each finish its own material id so a paint job never needs a height cutoff.
+function finish() {
+  const ids = new Map<number, number>();
+  return (base: number): number => {
+    let id = ids.get(base);
+    if (id === undefined) {
+      id = RGB.push(RGB[base]) - 1;
+      ids.set(base, id);
+    }
+    return id;
+  };
+}
+export const enamel = finish();
+const waterline = finish();
+const wing = mat(['#ce5936', '#ff9646', '#ffcb76']);
+const butter = mat(['#eda74e', '#ffd957', '#fff0b7']);
 
 /** hair and eyes for the people aboard */
-export const HAIR = mat(['#3a2414', '#5a3a20', '#7a5230']), EYE = mat(['#141a1e', '#1f2629', '#2c3438']);
+export const HAIR = mat(['#402341', '#663345', '#914750']), EYE = mat(['#17162d', '#292345', '#353154']);
 
 // ---------- rowboat ----------
-const HL = 14, HB = 6.2, HZ = 5;
-const hullLen = (z: number) => HL * (0.78 + 0.22 * Math.min(z, HZ) / HZ);
-function hullHW(u: number, z: number): number {
-  const zf = Math.min(z, HZ) / HZ, t = u / hullLen(z); if (t > 1 || t < -1) return -1;
-  const b = t >= 0 ? HB * Math.pow(1 - t * t, 0.6) : HB * Math.pow(1 - Math.pow(-t, 4), 0.45);
-  return b * (0.45 + 0.55 * zf);
-}
-const ztop = (u: number) => HZ + (u > 7 ? 1 : 0) + (u > 11 ? 1 : 0) + (u < -12 ? 1 : 0);
+const HZ = 5;
 const BOAT = new Vox(-17, 17, -10, 10, 15);
 (() => {
   const B = BOAT;
-  for (let z = 0; z < B.nz; z++) for (let u = -17; u <= 17; u++) for (let v = -10; v <= 10; v++) {
-    if (z > ztop(u)) continue;
-    const hw = hullHW(u, z); if (hw < 0 || Math.abs(v) > hw + 0.3) continue;
-    const in1 = Math.abs(v) <= hw - 1.1 && Math.abs(u) <= hullLen(z) - 1.6, in2 = Math.abs(v) <= hw - 2.1 && Math.abs(u) <= hullLen(z) - 2.6;
-    if (z >= 2 && in2) continue;
-    let m: number;
-    if (z === ztop(u)) m = in1 ? M.gun : M.paint;
-    else if (z === 1 && in2) m = (v + 21) % 3 === 0 ? M.plank2 : M.floor;          // floorboards with dark seams
-    else if (in1 && z >= 1) m = (u + 30) % 3 === 0 ? M.plank2 : M.lining;          // ribs inside the hull
-    else m = z <= 1 ? M.bottom : z === ztop(u) - 1 ? M.stripe : z % 2 ? M.paint : SEAM;          // clinker planks, each lap a shade darker
-    B.set(u, v, z, m);
+  const { hw } = buildHull(B, { HL: 14, HB: 6.2, HZ, paint: M.paint, stripe: M.stripe, sternPow: 9, rake: 0.14 });
+  // Two thick slats with a butter edge; leave the footwell open to the bow.
+  for (const start of [-10, 0]) for (let u = start; u <= start + 2; u++) {
+    const h = Math.floor(hw(u, 4) - 1.1);
+    B.box(u, u, -h, h, 4, 4, u === start ? M.buff : M.seat);
   }
-  // a painted eye either side of the bow, a rope fender on the stem, the name board across the stern
-  for (const v of [-1, 1]) for (let u = 12; u <= 14; u++) { const hw = hullHW(u, 4); if (hw > 0) B.set(u, Math.round(v * (hw + 0.3)), 4, u === 13 ? M.white : M.stripe); }
-  B.box(14, 14, 0, 0, 5, 7, M.rope);
-  for (let v = -3; v <= 3; v++) for (let u = -17; u <= -10; u++) if (B.get(u, v, 4) && !B.get(u - 1, v, 4)) { B.set(u, v, 4, M.plank2); if (Math.abs(v) <= 1) B.set(u, v, 5, M.plank2); break; }
-  // a stem post at the bow and a coil of rope on the floor aft of the rower
-  for (let u = 17; u > 0; u--) if (B.get(u, 0, ztop(u))) { B.set(u, 0, ztop(u) + 1, M.gun); break; }
-  for (let u = -6; u <= -4; u++) for (let v = -1; v <= 1; v++) B.set(u, v, 2, u === -5 && v === 0 ? M.ropeD : M.rope);
-  for (const [u0, u1] of [[0, 2], [7, 8], [-10, -9]]) for (let u = u0; u <= u1; u++) for (let v = -8; v <= 8; v++)
-    if (Math.abs(v) <= hullHW(u, 4) - 0.6 && !B.get(u, v, 4)) B.set(u, v, 4, M.seat);
+  B.box(7, 8, -1, 1, 2, 4, M.seat);
+  B.box(11, 12, 0, 0, 6, 6, M.white);
   // the rower faces the bow (the way you travel) and pushes the oars from locks just in front of him
   for (const v of [-6, 6]) { B.set(4, v, 6, M.gun); B.set(4, v, 7, M.gun); }
   B.box(0, 2, -2, 2, 5, 8, M.coat); for (const v of [-3, 3]) { B.box(1, 1, v, v, 6, 8, M.coat); B.set(2, v, 6, M.skin); }   // sleeves, hands on the oars
   B.box(0, 2, -2, 2, 8, 8, M.stripe);                                                                                       // a collar
   B.box(0, 2, -1, 1, 9, 10, M.skin); B.box(0, 0, -1, 1, 9, 10, HAIR);
   B.set(2, -1, 10, EYE); B.set(2, 1, 10, EYE); B.set(3, 0, 10, M.skin); B.box(2, 3, -1, 1, 9, 9, HAIR); B.set(3, 0, 9, M.skin);   // eyes, nose, beard
-  for (let u = -1; u <= 3; u++) for (let v = -2; v <= 2; v++) if (Math.abs(v) < 2 || (u >= 0 && u <= 2)) B.set(u, v, 11, M.hat);   // brim
-  B.box(0, 2, -1, 1, 12, 12, M.hat); B.set(1, 0, 13, M.hat); B.set(2, 0, 11, M.stripe);
+  // Always a sunny sou'wester. A captain's personal colour goes around the crown.
+  for (let u = -2; u <= 4; u++) for (let v = -3; v <= 3; v++) {
+    if (Math.hypot(u - 1, v) <= 3.4) B.set(u, v, 11, M.hat);
+    if (Math.hypot(u - 1, v) <= 2.3) { B.set(u, v, 12, M.redp); B.set(u, v, 13, M.hat); }
+  }
+  B.box(0, 1, -1, 0, 13, 13, M.flag);
   for (const v of [-2, -1, 1, 2]) { B.box(3, 5, v, v, 5, 5, M.pants); B.set(6, v, 3, M.boot); B.set(6, v, 4, M.pants); B.set(6, v, 5, M.pants); }
   B.finalize();
 })();
@@ -116,12 +112,14 @@ export function oarGeom(pose: number, lvl = 0, poseR = pose, coat = M.coat): { l
       const dl = Math.hypot(B[0] - O[0], B[1] - O[1], B[2] - O[2]);
       BS = [B[0] - (B[0] - O[0]) / dl * 5, B[1] - (B[1] - O[1]) / dl * 5, B[2] - (B[2] - O[2]) / dl * 5];
     }
-    // better propulsion upgrades show as darker shafts and painted, then gilded, blades
+    const band = (t: number): Vec3 => [BS[0] + t * (B[0] - BS[0]), BS[1] + t * (B[1] - BS[1]), BS[2] + t * (B[2] - BS[2])];
     lines.push(
       { a: Hd, b: BS, col: RGB[lvl >= 2 ? M.post : M.oar][sgn < 0 ? 2 : 1] },
-      { a: BS, b: B, col: RGB[lvl >= 3 ? M.gilt : lvl >= 1 ? M.stripe : M.blade][2], wide: true },
+      { a: BS, b: band(0.3), col: RGB[M.blade][2], wide: true },
+      { a: band(0.3), b: band(0.74), col: RGB[lvl >= 3 ? M.gilt : lvl >= 1 ? M.stripe : M.redp][1], wide: true },
+      { a: band(0.74), b: B, col: RGB[M.tip][2], wide: true },
     );
-    points.push({ p: B, col: RGB[M.tip][1] });
+    points.push({ p: B, col: RGB[M.tip][2] });
     if (ps !== SHIPPED) {                          // the rower's arm and hand on the handle
       lines.push({ a: [1, sgn * 3, 7.5], b: Hd, col: RGB[coat][sgn < 0 ? 2 : 1] });
       points.push({ p: Hd, col: RGB[M.skin][2] });
@@ -147,7 +145,7 @@ export interface HullSpec {
 }
 /** hull half-width at (u, z) (negative outside the hull's length), and the gunwale height at u */
 interface Hull { hw: (u: number, z: number) => number; top: (u: number) => number }
-export function buildHull(V: Vox, { HL, HB, HZ, paint, stripe = M.paint, gun = M.gun, deckFrom = 99, deckZ = 1, floorMat = M.floor, sternPow = 4, transom = 0, entry = 0, rake = 0.22, boot, deckMat, seams = floorMat !== M.steel, lining = M.lining }: HullSpec): Hull {
+export function buildHull(V: Vox, { HL, HB, HZ, paint, stripe = M.paint, gun = M.white, deckFrom = 99, deckZ = 1, floorMat = M.floor, sternPow = 4, transom = 0, entry = 0, rake = 0.22, boot, deckMat, seams = floorMat !== M.steel, lining = M.lining }: HullSpec): Hull {
   const len = (z: number) => HL * (1 - rake + rake * Math.min(z, HZ) / HZ), tail = transom ? -HL * transom : -1e9;
   const hw = (u: number, z: number) => {
     const zf = Math.min(z, HZ) / HZ, t = u / len(z);
@@ -157,17 +155,26 @@ export function buildHull(V: Vox, { HL, HB, HZ, paint, stripe = M.paint, gun = M
   };
   // sheer: the gunwale steps up toward the bow and at the very stern
   const top = (u: number) => HZ + (u > HL * 0.5 ? 1 : 0) + (u > HL * 0.8 ? 1 : 0) + (u < -HL * 0.86 ? 1 : 0);
-  for (let z = 0; z < V.nz; z++) for (let u = V.u0; u < V.u0 + V.nu; u++) for (let v = V.v0; v < V.v0 + V.nv; v++) {
-    const zt = top(u); if (z > zt) continue;
-    const h = hw(u, z); if (h < 0 || Math.abs(v) > h + 0.3 || u < tail) continue;
-    const in1 = Math.abs(v) <= h - 1.1 && Math.abs(u) <= len(z) - 1.6 && u >= tail + 1.1, in2 = Math.abs(v) <= h - 2.1 && Math.abs(u) <= len(z) - 2.6 && u >= tail + 2.1;
-    if (in2 && z > deckZ) { if (u > deckFrom && z === zt) V.set(u, v, z, deckMat ?? ((v + 99) % 3 ? M.plank : M.plank2)); continue; }
-    let m: number;
-    if (z === zt) m = in1 ? gun : stripe;
-    else if (in2 && z === deckZ) m = (v + 99) % 3 === 0 && seams ? M.plank2 : floorMat;   // planks with dark seams
-    else if (in1 && z >= 1) m = lining;
-    else m = z <= 1 ? M.bottom : z === zt - 1 ? stripe : boot && z === 2 ? boot : paint;
-    V.set(u, v, z, m);
+  const body = enamel(paint), belt = waterline(boot ?? stripe);
+  const rim = HB > 4 ? 2 : 1;
+  for (let z = 0; z <= HZ + 2; z++) for (let u = -Math.floor(HL); u <= HL; u++) {
+    const zt = top(u), h = hw(u, z);
+    if (z > zt || h < 0 || u < tail) continue;
+    const edge = Math.floor(h + 0.3);
+    const end = Math.min(len(z) - Math.abs(u), u - tail);
+    for (let v = -edge; v <= edge; v++) {
+      const inset = Math.min(edge - Math.abs(v), end);
+      let m: number;
+      if (inset < rim) {
+        // The outer two steps are always enamel, even at the raised stem.
+        m = z <= 1 ? M.bottom : z === 2 ? belt : body;
+      } else if (z === zt && inset < rim + 1) m = gun;
+      else if (z === zt && u > deckFrom) m = deckMat ?? M.plank;
+      else if (inset < rim + 1) m = lining;
+      else if (z <= deckZ) m = seams && z === deckZ && (v + 100) % 5 === 0 ? M.plank2 : floorMat;
+      else continue;
+      V.set(u, v, z, m);
+    }
   }
   return { hw, top };
 }
@@ -198,15 +205,21 @@ const SKIFF = lazyVox(() => {
   for (const [a, b] of [[-3, -2], [7, 8]]) for (let u = a; u <= b; u++) for (let v = -8; v <= 8; v++) {
     if (Math.abs(v) <= hw(u, 4) - 0.6 && !V.get(u, v, 4)) V.set(u, v, 4, M.seat);
   }
-  const belly = (u: number) => (4 - u) * 0.13;
-  sail(V, [[-11, 10], [3, 10], [3, 28]], belly, M.sail, M.sailSeam);
-  sail(V, [[6, 8], [15, 8], [5, 26]], () => -1, M.sail, M.sailSeam);
+  sail(V, [[-13, 10], [3, 10], [3, 28], [-8, 19]], u => 3 * Math.sin((3 - u) / 16 * Math.PI));
+  sail(V, [[6, 8], [15, 8], [5, 26]], u => -2 - Math.sin((u - 5) / 10 * Math.PI), butter);
+  V.each((u, v, z, m) => {
+    if (m !== M.sail) return;
+    const slash = z - u * 0.34;
+    if (slash >= 17 && slash < 21) V.set(u, v, z, M.sailred);
+    else if (z === 10) V.set(u, v, z, M.sailSeam);
+  });
   V.box(4, 4, 0, 0, 1, 29, M.oar);
-  V.line([4, 1, 9], [-12, 2, 9], M.oar);
+  V.line([4, 1, 9], [-13, 1, 9], M.post);
   V.line([4, 0, 28], [15, 0, 7], M.ropeD);
-  for (const side of [-1, 1]) V.line([4, 0, 24], [3, side * 5, 6], M.ropeD);
-  V.line([-16, 0, 6], [-12, 0, 7], M.oar);
-  V.box(11, 12, -1, 1, 7, 7, M.gun);
+  for (let u = -4; u <= 3; u++) {
+    const notch = Math.max(0, -2 - u);
+    V.box(u, u, 0, 1, 27 + notch, 30 - notch, M.redp);
+  }
   sailor(V, -13, 4);
   return V.finalize();
 });
@@ -408,11 +421,11 @@ const FLAGSHIP = lazyVox(() => {
 });
 // ---------- the new fleet: small craft, sport boats and yachts ----------
 const Y = {
-  teak: mat(['#6e4a2a', '#9a6a3e', '#c08a52']), teakD: mat(['#5a3c22', '#7e5632', '#9e7044']), cream: mat(['#c8c0a8', '#e8e2cc', '#fbf8ec']),
-  chrome: mat(['#8a949c', '#c8d0d6', '#f0f4f6']), tint: mat(['#16222c', '#22344a', '#36506a']), pool: mat(['#2a7ea8', '#3fa8d0', '#7fd8f0']),
-  rubber: mat(['#1a1c1e', '#2a2e32', '#3e4448']), ice: mat(['#7e1e1a', '#a82a22', '#d04030']), deck: mat(['#3e464c', '#525c63', '#68737a']),
-  carbon: mat(['#1c2430', '#28344a', '#3a4a64']), race: mat(['#7a0e14', '#c01c26', '#ec3f3a']), sub: mat(['#a8800e', '#e0b81e', '#fbe05a']), green: mat(['#12261c', '#1d3d2c', '#2c543e']),
-  seam: mat(['#b0a894', '#cec8b6', '#e6e0d0']), rib: mat(['#5c6670', '#7d8790', '#a0a8b0']),
+  teak: mat(['#b76544', '#ffcb76', '#fff0b7']), teakD: mat(['#a65344', '#eb9f56', '#ffcb76']), cream: mat(['#dfb479', '#fff0b7', '#fffefc']),
+  chrome: mat(['#65628e', '#b6cbfa', '#fffefc']), tint: mat(['#201c39', '#302957', '#4076b7']), pool: mat(['#2185ec', '#23cfe9', '#a0f5d3']),
+  rubber: mat(['#17162d', '#2d264a', '#53496d']), ice: mat(['#b74438', '#ff823c', '#ffb275']), deck: mat(['#53496d', '#65628e', '#b8b3cc']),
+  carbon: mat(['#17162d', '#343253', '#52547c']), race: mat(['#82264c', '#e8424f', '#ff927d']), sub: mat(['#d87c2c', '#ffd957', '#fff598']), green: mat(['#156365', '#30c69d', '#93f2cc']),
+  seam: mat(['#9293bd', '#b6cbfa', '#d5eeff']), rib: mat(['#65628e', '#b8b3cc', '#d5eeff']),
 };
 interface Cabin {
   u0: number; u1: number; hv: number; z0: number; z1: number;
@@ -556,7 +569,7 @@ const YACHT = lazyVox(() => {
 // a polar ship: red hull with a black ice belt, a tall white house with two rows of windows, a wide bridge, red funnel and crane
 const ICEBREAKER = lazyVox(() => {
   const V = new Vox(-36, 38, -14, 14, 40); buildHull(V, { HL: 34, HB: 11.5, HZ: 9, paint: Y.ice, stripe: M.white, gun: Y.ice, deckZ: 6, floorMat: Y.deck, seams: false, transom: 0.7, sternPow: 6 });
-  V.each((u, v, z, m) => { if (u > 18 && z <= 5 && (m === Y.ice || m === M.bottom)) V.set(u, v, z, M.coal); });   // the ice belt on the bow
+  V.each((u, v, z, m) => { if (u > 18 && z <= 5 && (m === enamel(Y.ice) || m === M.bottom)) V.set(u, v, z, M.coal); });   // the ice belt on the bow
   cabin(V, { u0: 2, u1: 20, hv: 7, z0: 7, z1: 21, win: [12, 16, 20] }); lifeRing(V, 5, 7, 9);
   cabin(V, { u0: 14, u1: 21, hv: 10, z0: 23, z1: 25, win: [24, 25] });                  // the bridge, wider than the house
   V.box(17, 17, 0, 0, 27, 33, M.iron); V.box(17, 17, -4, 4, 31, 31, M.iron);              // the mast and its radar yard
@@ -674,7 +687,7 @@ const LINER = lazyVox(() => {
   const V = new Vox(-74, 76, -18, 18, 50), H = buildHull(V, { HL: 70, HB: 15, HZ: 9, paint: M.white, stripe: M.navy, gun: M.white, boot: M.navy, deckFrom: -80, deckZ: 7, floorMat: Y.teak, deckMat: Y.teak, transom: 0.9, sternPow: 6, entry: 0.8, rake: 0.3 });
   for (let u = -62; u <= 60; u += 3) for (const s of [-1, 1]) {                           // portholes
     const v = s * Math.floor(H.hw(u, 5) + 0.3);
-    if (V.get(u, v, 5) === M.white) V.set(u, v, 5, Y.tint);
+    if (V.get(u, v, 5) === enamel(M.white)) V.set(u, v, 5, Y.tint);
   }
   cabin(V, { u0: -62, u1: 54, hv: 13, z0: 10, z1: 13, rake: 0, win: [11, 12] });
   cabin(V, { u0: -56, u1: 48, hv: 12, z0: 15, z1: 18, rake: 2, win: [16, 17] });
@@ -807,7 +820,7 @@ const MOUNT: Record<BoatId, Mount> = {
     crates: [[-2, -9, 10], [-2, 6, 10], [-12, 5, 10]], pile: [[-22, -2, 10], [-21, 1, 10], [-19, -4, 10], [-18, 3, 10], [-16, -1, 10], [-15, 2, 10]] },
 };
 /** Every material that is sailcloth, for weather to hole (pirateships.ts adds its own). */
-export const SAIL_MATS = new Set<number>([M.sail, M.sailSeam, M.sailred, M.sailblk, M.sailblkS]);
+export const SAIL_MATS = new Set<number>([M.sail, M.sailSeam, M.sailred, butter, M.sailblk, M.sailblkS]);
 // what a hull looks like burnt, and a shot hole in it
 const CHAR = mat(['#141210', '#221e1a', '#332c26']), HOLE = mat(['#08080a', '#0e0e12', '#16161c']);
 /**
@@ -830,12 +843,13 @@ export function weather(V: Vox, torn: number, scorch: number, seed: number, hull
 }
 export function cloneVox(V: Vox): Vox { const c = new Vox(V.u0, V.u0 + V.nu - 1, V.v0, V.v0 + V.nv - 1, V.nz); c.d.set(V.d); return c; }
 const PLATE = [0, M.copper, M.ironp, M.steel, M.gilt];   // hull plating material by level (0 = unplated)
+// At z=2 only these tagged boot colours are plating, never fittings of the same colour.
 const STRIPE: Record<BoatId, number> = {
-  row: M.stripe, skiff: M.paint, launch: M.white, trawler: M.white, schooner: M.schband, drifter: M.dred, flagship: M.fband, boatdev: BD.blue,
-  speedboat: M.redp, catamaran: M.navy, research: M.white, yacht: M.white, icebreaker: M.white, motoryacht: M.navy, superyacht: M.gilt, liner: M.navy,
+  row: M.stripe, skiff: M.paint, launch: M.white, trawler: M.white, schooner: M.schband, drifter: M.dred, flagship: M.fband, boatdev: Y.carbon,
+  speedboat: Y.race, catamaran: M.navy, research: M.white, yacht: M.white, icebreaker: M.white, motoryacht: Y.carbon, superyacht: M.gilt, liner: M.navy,
   get cutter() { return NAVY_TRIM; }, get patrol() { return STEEL_BOOT; }, get gunboat() { return STEEL_BOOT; },
   get dreadnought() { return STEEL_BOOT; }, get destroyer() { return STEEL_BOOT; }, get missile() { return STEEL_BOOT; }, get carrier() { return STEEL_BOOT; },
-};   // the visible waterline band that plating replaces
+};
 /** What a boat visibly carries: paint, plating and the level of each piece of fitted gear (0 = none). */
 export interface Fit {
   paint: string;
@@ -862,10 +876,9 @@ type Put = (u: number, v: number, z: number, m: number) => void;
 // Every rowboat is a little different: the rower's coat and hat, the trim along the gunwale, a pennant at the stern
 // and what sits on the stern seat all come from a hash of the captain's name, so everyone sees the same boat for you.
 // Paint jobs still colour the hull and plating still covers the trim; gear fitted later takes the stern seat.
-const LOOK_COAT = [M.coat, mat(['#7e3a26', '#b0523a', '#d0705a']), mat(['#2e5a46', '#3f7a5e', '#5a9a78']), M.stripe,
-  mat(['#4e2e4a', '#6e4268', '#8e5a88']), mat(['#1f5a5e', '#2e7a7e', '#4a9a9a']), M.orange, M.paint];
-const LOOK_HAT = [M.hat, M.redp, mat(['#24382a', '#33503a', '#4a6a48']), mat(['#4a5258', '#6a747a', '#8a9298']), M.door, M.flag];
-const LOOK_TRIM = [M.stripe, M.redp, M.net, mat(['#8a6a1e', '#c49a32', '#e2b94a']), mat(['#1f5a5e', '#2e7a7e', '#4a9a9a']), mat(['#4e2e4a', '#6e4268', '#8e5a88']), M.iron];
+const LOOK_COAT = [M.coat, M.redp, M.net, M.fhull, mat(['#53234e', '#9958b5', '#c7bdff']), M.trawl, M.orange, M.white];
+const LOOK_HAT = [M.iron, M.redp, M.net, M.white, M.door, M.flag];
+const LOOK_TRIM = [M.stripe, M.redp, M.net, M.gilt, M.launch, M.schoon, M.iron];
 const LOOK_FLAG = [M.redp, M.white, M.stripe, M.flag, M.net, M.orange];
 interface Look { coat: number; hat: number; trim: number; flagA: number; flagB: number; split: boolean; stern: number }
 const looks = new Map<number, Look>();
@@ -907,18 +920,18 @@ function recolour(id: BoatId, eq: Fit, V: Vox): void {
   const paint = eq.paint === 'classic' ? 0 : PAINT_MAT[eq.paint];
   const plate = PLATE[eq.plate] ?? 0;
   const look = id === 'row' ? lookOf(eq.look) : null;
-  if (look) { remap.set(M.coat, look.coat); remap.set(M.hat, look.hat); remap.set(M.stripe, look.trim); }
+  const sides = enamel(model.hull), belt = waterline(STRIPE[id]);
+  if (look) { remap.set(M.coat, look.coat); remap.set(M.redp, look.hat); remap.set(belt, look.trim); }
+  if (paint) remap.set(sides, paint);
+  if (plate) { remap.set(M.bottom, plate); remap.set(belt, plate); }
   const layer = V.nu * V.nv, sails = id === 'skiff' || id === 'schooner';
   for (let i = 0; i < V.d.length; i++) {
     const original = V.d[i], z = Math.floor(i / layer);
     let material = remap.get(original) ?? original;
-    if (z < model.outlineZ) {
-      if (paint && original === model.hull) material = paint;
-      if (paint && id === 'row' && original === SEAM) material = PAINT_SEAM[eq.paint];
-      if (plate && (original === M.bottom || original === STRIPE[id])) material = plate;
-    }
-    if (sails && original === M.sail && eq.prop >= 2) material = eq.prop >= 4 || z % 4 === 0 ? M.sailred : M.sail;
-    if (eq.jolly && (original === M.sail || original === M.sailred)) material = M.sailblk;
+    // The orange in the Kingfisher ramp is otherwise only visible in CPU portraits.
+    if (eq.paint === 'kingfisher' && original === sides && z === 3 && V.u0 + i % V.nu > model.rad * 0.4) material = wing;
+    if (sails && original === M.sail && eq.prop >= 2) material = eq.prop >= 4 || z < 15 ? M.sailred : M.sail;
+    if (eq.jolly && (original === M.sail || original === M.sailred || original === butter)) material = M.sailblk;
     if (eq.jolly && original === M.sailSeam) material = M.sailblkS;
     V.d[i] = material;
   }
@@ -1137,7 +1150,7 @@ export function boatFrame(id: BoatId, ai: number, pose: number, eq: Fit = PLAIN)
   let f = m.frames.get(k);
   if (!f) {
     const g = bm.oars ? oarGeom(pose, eq.prop, pose, lookCoat(eq.look)) : { lines: [], points: [] };
-    f = renderVox(m.vox, ai / NA * Math.PI * 2, { ...g, rad: bm.rad + 3, outlineZ: bm.outlineZ });
+    f = renderVox(m.vox, ai / NA * Math.PI * 2, { ...g, rad: bm.rad + 3, outlineZ: bm.outlineZ, silhouette: true });
     m.frames.set(k, f);
   }
   return f;
