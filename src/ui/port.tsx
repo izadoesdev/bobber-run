@@ -36,7 +36,7 @@ function Row({ it, i }: { it: PortRow; i: number }) {
   return (
     <Cell cls={'item' + (it.ok ? '' : ' off') + (flashing(it.key) ? ' flash' : '')} sel={G.menu.sel === i} onClick={onClick}>
       <RowVisual it={it} />
-      <div class="grow"><div>{it.label}</div>{it.pips ? <div class="meta"><Pips n={it.pips[0]} of={it.pips[1]} />{it.kind === 'upgrade' && <span class="sub">Level {it.pips[0] + 1}</span>}{it.sub && <span class="sub">{it.sub}</span>}</div> : it.sub && <div class="sub">{it.sub}</div>}</div>
+      <div class="grow"><div>{it.label}</div>{it.pips ? <div class="meta"><Pips n={it.pips[0]} of={it.pips[1]} />{it.sub && <span class="sub">{it.sub}</span>}</div> : it.sub && <div class="sub">{it.sub}</div>}</div>
       {!it.ok && it.why && it.action === 'Buy' && <Icon k="lock" size="s" />}
       <span class={'price' + (it.cost != null && G.coins < it.cost ? ' short' : '')}>{it.right}</span>
     </Cell>
