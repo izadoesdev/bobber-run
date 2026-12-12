@@ -4,19 +4,29 @@
 import '../../styles/menus.css';
 import '../../styles/screens.css';
 import '../../styles/hud.css';
-import { Chat } from './chat';
+import '../../styles/chat.css'; // Also styles the title, logbook and leaderboard.
+import { deferred } from './deferred';
+import { NET } from '../net';
 import { Leaderboard } from './leaders';
 import { IslandDialog } from './island';
-import { EncounterDialog } from './encounter';
 import { SailorCard } from './sailorcard';
 import { render } from 'preact';
 import { G } from '../game';
 import { Hud, Toasts } from './hud';
 import { Combat } from './combat';
-import { Port } from './port';
 import { AdminChip, AdminPanel } from './admin';
-import { Chart, Journal, Logbook, Ship } from './screens';
 import { Cheats, Controls, EmotePick, Finale, Online, Pause, SaveWarning, Settings, Sunk, Talk, Title } from './menus';
+
+const Port = deferred(() => import('./port').then(m => m.Port));
+const EncounterDialog = deferred(() => import('./encounter').then(m => m.EncounterDialog));
+const Chart = deferred(() => import('./screens').then(m => m.Chart));
+const Journal = deferred(() => import('./screens').then(m => m.Journal));
+const Logbook = deferred(() => import('./screens').then(m => m.Logbook));
+const Ship = deferred(() => import('./screens').then(m => m.Ship));
+// The online dock is part of the first sailing frame, and '/' must work as soon as auth completes.
+let OnlineChat: typeof import('./chat').Chat | undefined;
+if (NET.on) void import('./chat').then(m => { OnlineChat = m.Chat; });
+const Chat = () => OnlineChat ? <OnlineChat /> : null;
 
 let root: HTMLElement | null = null, dirty = true, lastMode = '', lastAt = 0;
 const LIVE = new Set(['play', 'sunk', 'emote']);   // the sailing view: world-pinned labels move with the camera

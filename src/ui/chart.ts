@@ -6,6 +6,7 @@ import { SPECIES, PAINTS } from '../econ';
 import { poisNear, schoolsNear, claimableNear, heightAt, homesteadSite, LAIR, CELL } from '../world';
 import { livesAt } from '../species';
 import { drawTerrain, terrainSettled } from './chartgl';
+import { zoneStats } from './compass';
 import { seen as isSeen, revealPlace } from '../game/explore';
 import { regionAt, regionBorders, type Region, type RegionBorder } from '../biome';
 import { regionOpen, regionOpenId, opensAfter, regionAbout, lockedAt } from '../game/regions';
@@ -45,7 +46,6 @@ interface ChartOptions {
 }
 /** A chart's terrain as last drawn, a few pixels larger than the chart each side, and the view it shows. */
 export interface TerrainCache { c: HTMLCanvasElement | null; x: number; y: number; wpp: number; w: number; h: number }
-export const terrainCache = (): TerrainCache => ({ c: null, x: 0, y: 0, wpp: 0, w: 0, h: 0 });
 const KEEP_PAD = 3;
 /**
  * The terrain from the cache, slid by the fraction of a pixel the view has moved since, while that's under a pixel
@@ -189,8 +189,6 @@ function drawTarget(ctx: Ctx, w: number, h: number, [x, y]: [number, number], u:
 const ZC = 16, ZCH = 512, ZK = ZCH / ZC, ZPX = 4, ZS = ZK * ZPX;   // cell size, chunk size, cells per chunk side, canvas px per cell, canvas size
 const ZONE_CAP = 600, zoneTiles = new Map<string, HTMLCanvasElement | null>();
 let zoneDrawnAt = 0;
-/** How many chunks have been built since the page loaded (window.BR.ZONES, for the tests: a settled chart builds none). */
-export const zoneStats = { built: 0 };
 const HATCH = [250, 218, 112, 165], TINT = [240, 207, 106, 60], EDGE = [255, 236, 168, 240];
 /** Whether the chart may shade species `sp`'s zone: its chart was bought, or you've caught it 5 times. */
 export const zoneKnown = (sp: number): boolean => !!G.zones[SPECIES[sp].id] || (G.log[SPECIES[sp].id]?.n ?? 0) >= 5;
@@ -669,16 +667,4 @@ export function chartAt(x: number, y: number, r: number, target: { at: Point; te
       : { title: isle.i === 0 && isle.j === 0 ? 'Alderhaven' : 'Unclaimed island', sub: `For sale · ${money(islandPrice(isle.i, isle.j) ?? 0)}${on}`, act: 'View or buy', island: isle.key };
   }
   return { title: region.name, sub: `${regionAbout(region)} ${away({ x, y })}`.trim(), act: 'Set waypoint' };
-}
-
-/** The nearest uncharted landmark, for the sextant. */
-export function nearestUncharted(): { p: Poi; d: number } | null {
-  const b = G.boat;
-  let best: Poi | null = null, bd = 1e9;
-  for (const p of poisNear(b.x, b.y, 2600)) {
-    if (G.found.has(p.id) || lockedAt(p.x, p.y)) continue;
-    const d = Math.hypot(p.x - b.x, p.y - b.y);
-    if (d < bd) { bd = d; best = p; }
-  }
-  return best ? { p: best, d: bd } : null;
 }

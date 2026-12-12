@@ -8,7 +8,7 @@ import { SPECIES } from './econ';
 import { G, physicsStep, update, updateCamera, refreshSolids, newGame, saveGame, savedSpot, hasSave, toast } from './game';
 import { starterSpot } from './game/fishing';
 import { initRender, render, R, prefetch, boatRenderState, tilesAround, graphicsReady } from './gl/renderer';
-import { warmTiles } from './tilepool';
+import { wantTiles, warmTiles } from './tilepool';
 import { tickIslands, REALM } from './islands';
 import { openIsland } from './ui/island';
 import { initUI, drawUI } from './ui/index';
@@ -25,7 +25,7 @@ import { updateLife, LIFE, summonSeaLife } from './life';
 import { WX, setWeather } from './weather';
 import { initInput, pollPad } from './input';
 import { menuInput } from './menus';
-import { initAnalytics, trackFailure } from './analytics';
+import { initAnalytics, afterFirstFrame, trackFailure } from './analytics';
 import { initTelemetry, watchGame } from './telemetry';
 import { forceName } from './ui/menus';
 import { applySharedCatch, tickVisit, SHARED } from './share';
@@ -37,7 +37,7 @@ import { RIG, windAngle } from './game/rules';
 import { PIRATES, spawnPirate, fireBroadside, fireMortar, fireLauncher, dropKeg, cycleShot, boardPrize, cannonTarget, stashOpen, raidCove, fleetOf, KINDS } from './game/pirates';
 import { buriedMap, beachSpot } from './game/treasure';
 import { biomeAt } from './biome';
-import { zoneStats } from './ui/chart';
+import { loadMinimap, zoneStats } from './ui/compass';
 import { baseScale, targetScale, easeScale, shipZoom } from './camera';
 
 // dev builds with ?stats: GPU and CPU time per frame (stats-gl), to find what makes laptops run hot. Never in production.
@@ -47,9 +47,15 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('stats'))
 let netFailed = false;                                // reported once: a network error must not flood analytics
 const screen = document.getElementById('screen') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui') as HTMLDivElement;
+// Start fetching the workers while we size the view and find the first school.
+wantTiles([]);
+// Preload fetches the bytes; decode them during terrain warm-up, before the first HUD layout.
+if (SET.font !== 'plain') void document.fonts.load('525 18px Onest').catch(() => {});
+if (SET.font === 'pixel') void document.fonts.load('16px Jersey').catch(() => {});
+if (SET.minimap) void loadMinimap();
 initAnalytics();
-initRender(screen); initUI(uiRoot); applySettings();
-initNet(G, SPECIES.map(s => s.id), toast);
+initUI(uiRoot); applySettings();
+initNet(G, SPECIES.map(s => s.id), toast); // cloud saves can only replace local progress on the title screen
 initInput();
 initTelemetry();
 
@@ -174,7 +180,10 @@ window.BR = {
 // starts by a biting school (menus.ts), so its sea; otherwise the harbour behind the title, and the saved boat's sea
 // next, for Continue
 const start = hasSave() ? null : starterSpot(SHARED?.at), first = start ? tilesAround(start.x, start.y) : tilesAround(G.cam.x + W / 2, G.cam.y + H / 2), spot = savedSpot();
-void warmTiles([...first, ...(spot ? tilesAround(spot.x, spot.y) : [])], first.length, 4000).then(() => requestAnimationFrame(ts => {
+const terrain = warmTiles([...first, ...(spot ? tilesAround(spot.x, spot.y) : [])], first.length, 4000);
+initRender(screen); // compile shaders while the workers build the first view
+void terrain.then(() => requestAnimationFrame(ts => {
   document.getElementById('launch')?.remove();
   frame(ts);
+  afterFirstFrame();
 }));

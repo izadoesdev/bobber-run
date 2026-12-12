@@ -1,6 +1,11 @@
-@font-face { font-family: Lilita; src: url(/fonts/lilita-one-latin-400-normal.woff2) format('woff2'); font-display: swap; }
-@font-face { font-family: Onest; src: url(/fonts/onest-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: Jersey; src: url(/fonts/jersey-10-latin-400-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Lilita; src: url(/fonts/lilita-one-latin-400-normal.woff2) format('woff2'); font-display: block; }
+/* Keep the full Latin font for player names and chat. The UI copy needs only the subset below:
+   pyftsubset onest-latin-wght-normal.woff2 --flavor=woff2 --layout-features='*' --unicodes=U+20-7E,U+A0,U+A7,U+B0-B2,U+B7,U+D7,U+2000-22FF --output-file=onest-ui-v1.woff2 */
+@font-face { font-family: Onest; src: url(/fonts/onest-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; font-display: block;
+  unicode-range: U+A1-A6,U+A8-AF,U+B3-B6,U+B8-D6,U+D8-36F; }
+@font-face { font-family: Onest; src: url(/fonts/onest-ui-v1.woff2) format('woff2'); font-weight: 100 900; font-display: block;
+  unicode-range: U+20-7E,U+A0,U+A7,U+B0-B2,U+B7,U+D7,U+2000-22FF; }
+@font-face { font-family: Jersey; src: url(/fonts/jersey-10-latin-400-normal.woff2) format('woff2'); font-display: block; }
 
 /* Page and stage: the canvas fills the window; #ui sits exactly over it. */
 html, body { margin: 0; height: 100%; background: #6458c9; overflow: hidden; }

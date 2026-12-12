@@ -7,8 +7,9 @@ import { ONLINE, isMuted, toggleMute } from '../online';
 import { sendEmote } from '../net';
 import { setCourse, dropCourse, courseTarget } from '../game/autopilot';
 import { onBoatClick } from './touch';
-import { openChatWith } from './chat';
 import { track } from '../analytics';
+
+const openChatWith = (text: string) => void import('./chat').then(m => m.openChatWith(text));
 
 const BEHIND = 28, LEAD_S = 1.2, FOLLOW_EVERY_MS = 300;
 let cardUid: string | null = null, following: string | null = null, aim: { x: number; y: number } | null = null, timer = 0;
