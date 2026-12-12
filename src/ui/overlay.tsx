@@ -15,7 +15,7 @@ import { regionAt } from '../biome';
 import { lockedAt, newWaters, regionAbout } from '../game/regions';
 import { IslandSigns } from './island';
 import { Face } from './faces';
-import { Fish, Icon, Key, Wordmark, edgeFade, forTouch, keyed, pin, viewPct } from './parts';
+import { BaitTag, Fish, Icon, Key, Wordmark, edgeFade, forTouch, keyed, pin, viewPct } from './parts';
 
 export function SeaLayer({ step, wp }: { step: Step; wp: Step | null }) {
   return (
@@ -244,7 +244,9 @@ function BoatPrompt() {
   if (!G.prompt || G.fish || G.card || G.mode !== 'play') return null;
   const [x, y] = viewPct(G.boat.x, G.boat.y);
   const battle = hailer() || threat();
+  // by a school, the bait on the hook and the chum aboard with their keys, once there is any (touch has its own bait buttons)
+  const baited = G.nearSchool && !battle && Object.values(G.bait).some(n => n > 0);
   return <div class={'prompt-world' + (battle ? ' battle' : '')} style={pin(x, y)}>
-    {battle && <Icon k="warn" size="s" />}{keyed(G.prompt)}
+    {battle && <Icon k="warn" size="s" />}{keyed(G.prompt)}{baited && <BaitTag />}
   </div>;
 }

@@ -1,10 +1,11 @@
 /* Sailing lanes. The sea layer moves only through pin() transforms. */
 .hud-left { position: absolute; left: calc(var(--left) + var(--inset)); top: calc(var(--top) + var(--inset)); display: flex; flex-direction: column; gap: 8px;
   align-items: flex-start; width: max-content; max-width: min(42%, 540px); }
-/* coins, hold and hull read as one connected sticker, split by hairlines, rather than three loose pills */
-.hud-bar { display: flex; flex-wrap: wrap; background: var(--milk); border: var(--line); border-radius: 26px; box-shadow: var(--lift); }
-.hud-bar .seg { background: none; border: 0; border-radius: 0; box-shadow: none; }
-.hud-bar .seg + .seg { border-left: 2px solid var(--divider); }
+/* coins, hold and hull read as one connected sticker, split by hairlines, rather than three loose pills. Each segment
+   draws the hairline on its left and the bar clips sideways the one at the start of a row, so a narrow bar that wraps
+   starts each row clean (the coin floater still rises above the bar) */
+.hud-bar { display: flex; flex-wrap: wrap; overflow-x: clip; background: var(--milk); border: var(--line); border-radius: 26px; box-shadow: var(--lift); }
+.hud-bar .seg { background: none; border: 0; border-left: 2px solid var(--divider); margin-left: -2px; border-radius: 0; box-shadow: none; }
 .seg { display: flex; position: relative; align-items: center; gap: 8px; font: var(--verb); min-height: 51px; padding: 4px 14px; }
 .seg .coins { min-width: 1.35em; }
 .floater { position: absolute; left: 100%; top: 0; background: var(--golden); padding: 4px; border-radius: 12px; z-index: 2; color: var(--ink); animation: rise 1.4s ease-out forwards; }
