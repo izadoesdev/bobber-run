@@ -28,7 +28,7 @@ import { SPECIAL, pingShown, spinFlogging } from '../game/special';
 import { RIG, offWind } from '../game/rules';
 import { NET } from '../net';
 import { ISLANDS, islandColour } from '../islands';
-import { program, texture, target, msTarget, free, type Program, type Target, type MsTarget } from './glutil';
+import { programs, texture, target, msTarget, free, type Program, type Target, type MsTarget } from './glutil';
 import * as SH from './shaders';
 import * as MS from './meshes';
 import { trackFailure } from '../analytics';
@@ -96,12 +96,12 @@ function offerReload(): void {
 function setupGL(): void {
   hdr = !!gl.getExtension('EXT_color_buffer_float');
   timer = undefined;
-  PG = {
-    ground: program(gl, SH.QUAD_VS, SH.GROUND_FS), mesh: program(gl, SH.MESH_VS, SH.MESH_FS),
-    foam: program(gl, SH.FOAM_VS, SH.FOAM_FS), part: program(gl, SH.PART_VS, SH.PART_FS), beam: program(gl, SH.BEAM_VS, SH.BEAM_FS),
-    bright: program(gl, SH.QUAD_VS, SH.BRIGHT_FS), blur: program(gl, SH.QUAD_VS, SH.BLUR_FS),
-    comp: program(gl, SH.QUAD_VS, SH.COMPOSITE_FS), copy: program(gl, SH.QUAD_VS, SH.COPY_FS), present: program(gl, SH.QUAD_VS, SH.PRESENT_FS),
-  };
+  PG = programs(gl, {
+    ground: [SH.QUAD_VS, SH.GROUND_FS], mesh: [SH.MESH_VS, SH.MESH_FS],
+    foam: [SH.FOAM_VS, SH.FOAM_FS], part: [SH.PART_VS, SH.PART_FS], beam: [SH.BEAM_VS, SH.BEAM_FS],
+    bright: [SH.QUAD_VS, SH.BRIGHT_FS], blur: [SH.QUAD_VS, SH.BLUR_FS],
+    comp: [SH.QUAD_VS, SH.COMPOSITE_FS], copy: [SH.QUAD_VS, SH.COPY_FS], present: [SH.QUAD_VS, SH.PRESENT_FS],
+  });
   // full-screen quad
   quadVao = gl.createVertexArray(); gl.bindVertexArray(quadVao);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
