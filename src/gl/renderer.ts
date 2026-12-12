@@ -1098,9 +1098,9 @@ function buildScene(bs: BoatPose, pois: Poi[], camX: number, camY: number): void
     const eq = eqFor(sh.paint, sh.name);
     inst(MS.boatMesh(sh.id, eq), sh.x, sh.y, sh.a, 1, bz, pitch, roll);
     if (fx && hasOars(sh.id)) {
-      b3x = sh.x; b3y = sh.y; b3c = Math.cos(sh.a); b3s = Math.sin(sh.a); b3z = bz;
+      setHullPose(sh.x, sh.y, sh.a, bz, pitch, roll);
       const moving = Math.hypot(sh.vx, sh.vy) > 3, pose = moving ? strokePose(fx.phase) : SHIPPED, g = oarsFor(pose, eq.prop, pose, lookCoat(eq.look));
-      for (const l of g.lines) MS.dynBox(W3(l.a, W3a), W3(l.b, W3b), l.wide ? 0.95 : 0.6, l.col);
+      drawOars(g);
     }
   }
   for (const p of LIFE.pods) for (const m of p.m) {          // each dolphin leaps in turn, then runs just under
@@ -1159,11 +1159,25 @@ function drawPirates(cx: number, cy: number): void {
   for (const k of PIRATES.kegs) if (near(k, cx, cy, mx, my)) inst(MS.kegMesh(), k.x, k.y, k.ph, 1, -1.2 + Math.sin(G.t * 2.2 + k.ph) * 0.3, Math.sin(G.t * 1.4 + k.ph) * 0.12, 0, true, 1, 0.6 + 0.4 * Math.sin(G.t * 18 + k.ph));
   for (const l of PIRATES.loot) if (near(l, cx, cy, mx, my)) inst(MS.lootMesh(), l.x, l.y, l.ph, 1, -1.4 + Math.sin(G.t * 2 + l.ph) * 0.35, Math.sin(G.t * 1.3 + l.ph) * 0.1, 0, true);
 }
-// boat-local [u, v, z] -> world, for the boat pose set in drawPlayerBoat
-let b3x = 0, b3y = 0, b3c = 1, b3s = 0, b3z = 0;
+// Match the hull in MESH_VS: roll, pitch, then heading. Compute the angles once per
+// boat so the oars and deck fittings stay seated even at full heel in a turn.
+const hull = { x: 0, y: 0, z: 0, c: 1, s: 0, cr: 1, sr: 0, cp: 1, sp: 0 };
+function setHullPose(x: number, y: number, a: number, z: number, pitch: number, roll: number): void {
+  hull.x = x; hull.y = y; hull.z = z;
+  hull.c = Math.cos(a); hull.s = Math.sin(a);
+  hull.cr = Math.cos(roll); hull.sr = Math.sin(roll);
+  hull.cp = Math.cos(pitch); hull.sp = Math.sin(pitch);
+}
 function W3(q: readonly number[], out: number[]): number[] {
-  out[0] = b3x + q[0] * b3c - q[1] * b3s; out[1] = b3y + q[0] * b3s + q[1] * b3c; out[2] = q[2] + b3z;
+  const v = q[1] * hull.cr - q[2] * hull.sr, z = q[1] * hull.sr + q[2] * hull.cr;
+  const u = q[0] * hull.cp - z * hull.sp;
+  out[2] = hull.z + q[0] * hull.sp + z * hull.cp;
+  out[0] = hull.x + u * hull.c - v * hull.s;
+  out[1] = hull.y + u * hull.s + v * hull.c;
   return out;
+}
+function drawOars(g: ReturnType<typeof oarGeom>): void {
+  for (const l of g.lines) MS.dynBox(W3(l.a, W3a), W3(l.b, W3b), l.wide ? 1.65 : 1, l.col);
 }
 // the boat, bobbing with the swell, plus oars/rod/line built in world space
 function drawPlayerBoat(bs: BoatPose): void {
@@ -1176,7 +1190,7 @@ function drawPlayerBoat(bs: BoatPose): void {
   if (G.mode === 'sunk') { bz -= G.sunkT * 3; roll += G.sunkT * 0.2; }
   const pitch = Math.sin(G.t * 1.1) * 0.025 * wob + Math.sin(G.t * 4.7 + 2) * chop * 0.012 + b.trim.x;
   inst(MS.boatMesh(G.boatId, eq), bs.x, bs.y, bs.a, 1, bz, pitch, roll, false, 1 + nightK * .28, 1, -1);
-  b3x = bs.x; b3y = bs.y; b3c = Math.cos(bs.a); b3s = Math.sin(bs.a); b3z = bz;
+  setHullPose(bs.x, bs.y, bs.a, bz, pitch, roll);
   if (boatDef().special === 'heli' && !HELI_STATE.flight) {                                         // the helicopter on her pad
     const q = W3(HELI.pad, W3a);
     inst(MS.heliMesh(), q[0], q[1], bs.a, HELI.scale, q[2], pitch, roll); inst(MS.rotorMesh(), q[0], q[1], bs.a + 0.4, HELI.scale, q[2] + 5 * HELI.scale, pitch, roll);
@@ -1197,26 +1211,26 @@ function drawPlayerBoat(bs: BoatPose): void {
   if (hasOars(G.boatId)) {
     const stow = G.fish || G.mode !== 'play';
     const g = oarsFor(stow ? SHIPPED : strokePose(G.boat.phaseL), eq.prop, stow ? SHIPPED : strokePose(G.boat.phaseR), lookCoat(eq.look));
-    for (const l of g.lines) MS.dynBox(W3(l.a, W3a), W3(l.b, W3b), l.wide ? 0.95 : 0.6, l.col);
+    drawOars(g);
     for (const pt of g.points) {
       const q = W3(pt.p, W3a);
       if (!stow && q[2] < .65) bladeContacts.push(q[0], q[1]);
       W3b[0] = q[0] + 0.4; W3b[1] = q[1]; W3b[2] = q[2]; q[0] -= 0.4;
-      MS.dynBox(q, W3b, 0.8, pt.col);
+      MS.dynBox(q, W3b, 1.15, pt.col);
     }
   }
   const f = G.fish;
   if (f) {
-    const ang = Math.atan2(f.ty - bs.y, f.tx - bs.x);
-    hand[0] = bs.x + Math.cos(ang) * 2; hand[1] = bs.y + Math.sin(ang) * 2; hand[2] = 8 + bz;
-    tip[0] = bs.x + Math.cos(ang) * 12; tip[1] = bs.y + Math.sin(ang) * 12; tip[2] = 16 + bz;
+    const ang = Math.atan2(f.ty - bs.y, f.tx - bs.x) - bs.a, u = Math.cos(ang), v = Math.sin(ang);
+    hand[0] = u * 2; hand[1] = v * 2; hand[2] = 8; W3(hand, hand);
+    tip[0] = u * 12; tip[1] = v * 12; tip[2] = 16; W3(tip, tip);
     let bx = f.tx, by = f.ty, lift = 0;
     if (f.st === 'cast') { const k = Math.min(1, f.t / 0.55); bx = lerp(bs.x, f.tx, k); by = lerp(bs.y, f.ty, k); lift = Math.sin(Math.PI * k) * 22; }
     if (f.st === 'bite' && f.run !== undefined) { const d = Math.min(f.t, 1.5) * 6; bx += Math.cos(f.run) * d; by += Math.sin(f.run) * d; }   // it runs with the bait
     if (f.st === 'reel') { bx = (f.fx ?? f.tx) + Math.sin(G.t * 37) * (f.surge || 0); by = (f.fy ?? f.ty) + Math.cos(G.t * 29) * (f.surge || 0) * 0.6; }
     const nibble = f.st === 'wait' && f.teaseT !== undefined ? 1 - smooth01((G.t - f.teaseT) / 0.3) : 0;
     drawHookedFish(f, bx, by);
-    MS.dynBox(hand, tip, 0.45, ROD_RGB);                       // the rod
+    MS.dynBox(hand, tip, 0.72, ROD_RGB);                       // the rod
     // the line sags between the rod tip and the bobber
     bob[0] = bx; bob[1] = by; bob[2] = lift + (f.st === 'bite' ? -1.4 : 0.2) - nibble * 0.9;
     const sag = f.st === 'wait' ? 4 : f.st === 'cast' ? 0 : 1.2;
@@ -1224,7 +1238,7 @@ function drawPlayerBoat(bs: BoatPose): void {
     for (let i = 1; i <= 6; i++) {
       const t = i / 6;
       lineNext[0] = lerp(tip[0], bob[0], t); lineNext[1] = lerp(tip[1], bob[1], t); lineNext[2] = lerp(tip[2], bob[2] + 1, t) - Math.sin(Math.PI * t) * sag;
-      MS.dynBox(linePrev, lineNext, 0.22, LINE_RGB, 1);
+      MS.dynBox(linePrev, lineNext, 0.32, LINE_RGB, 1);
       linePrev[0] = lineNext[0]; linePrev[1] = lineNext[1]; linePrev[2] = lineNext[2];
     }
     inst(MS.bobberMesh(), bob[0], bob[1], 0, 1, bob[2] - 0.6 + Math.sin(G.t * 3) * 0.15, 0, 0, false, 1, 1, -1);

@@ -68,11 +68,19 @@ const BOAT = new Vox(-17, 17, -10, 10, 15);
   for (const start of [-10, 0]) for (let u = start; u <= start + 2; u++) {
     const h = Math.floor(hw(u, 4) - 1.1);
     B.box(u, u, -h, h, 4, 4, u === start ? M.buff : M.seat);
+    if (u === start + 1) for (const s of [-1, 1]) B.set(u, s * (h - 1), 4, M.ropeD);
   }
+  // A little coil on the aft thwart, with the free end tucked under the gunwale.
+  for (let u = -10; u <= -8; u++) for (let v = -2; v <= 0; v++)
+    if (u !== -9 || v !== -1) B.set(u, v, 5, M.rope);
+  B.box(-10, -10, 1, 3, 5, 5, M.rope);
+  B.set(-10, 3, 6, M.gilt);
   B.box(7, 8, -1, 1, 2, 4, M.seat);
-  B.box(11, 12, 0, 0, 6, 6, M.white);
+  B.box(10, 11, 0, 0, 2, 5, M.seat);
+  B.box(10, 11, -1, 1, 6, 6, M.plank);
+  B.set(11, 0, 7, M.gilt);
   // the rower faces the bow (the way you travel) and pushes the oars from locks just in front of him
-  for (const v of [-6, 6]) { B.set(4, v, 6, M.gun); B.set(4, v, 7, M.gun); }
+  for (const v of [-6, 6]) { B.set(4, v, 6, M.post); B.set(4, v, 7, M.gilt); }
   B.box(0, 2, -2, 2, 5, 8, M.coat); for (const v of [-3, 3]) { B.box(1, 1, v, v, 6, 8, M.coat); B.set(2, v, 6, M.skin); }   // sleeves, hands on the oars
   B.box(0, 2, -2, 2, 8, 8, M.stripe);                                                                                       // a collar
   B.box(0, 2, -1, 1, 9, 10, M.skin); B.box(0, 0, -1, 1, 9, 10, HAIR);
@@ -519,9 +527,10 @@ const SPEEDBOAT = lazyVox(() => {
   for (let v = -6; v <= 6; v++) { const h = H.hw(2, 4) - 1; if (Math.abs(v) <= h) for (let z = 5; z <= 6; z++) V.set(Math.abs(v) >= h - 1 ? 1 : 2, v, z, z === 6 && Math.abs(v) >= h - 1 ? Y.chrome : Y.tint); }   // the screen, its corners framed
   V.box(2, 3, -3, 3, 7, 7, M.redp); V.box(1, 2, -4, -4, 6, 7, M.redp); V.box(1, 2, 4, 4, 6, 7, M.redp);
   V.box(1, 1, -3, 3, 3, 4, Y.carbon); V.set(0, 0, 6, Y.rubber); V.set(0, 0, 5, Y.chrome);                                // dash and wheel
-  for (const v of [-2, 2]) { V.box(-3, -2, v - 1, v, 3, 4, Y.race); V.box(-4, -4, v - 1, v, 5, 6, Y.race); }             // bucket seats
+  for (const v of [-2, 2]) { V.box(-3, -2, v - 1, v, 3, 4, Y.race); V.box(-4, -4, v - 1, v, 4, 6, Y.race); }             // bucket seats
   for (const v of [-4, 2]) V.box(-12, -9, v, v + 2, 3, 5, Y.cream); V.box(-8, -8, -4, 4, 3, 4, Y.cream);   // the sun pad and the bench before it
   for (const v of [-4, 2]) {                                                                                             // twin outboards
+    V.box(-13, -13, v, v + 1, 3, 4, Y.chrome);  // mounting plates on the transom
     V.box(-16, -14, v, v + 1, 2, 6, Y.carbon); V.box(-16, -14, v, v + 1, 7, 7, Y.race); V.set(-14, v, 6, Y.chrome);
     V.box(-16, -16, v, v + 1, -1, 1, M.iron);
   }
@@ -539,6 +548,11 @@ const CATAMARAN = lazyVox(() => {
   sail(V, [[-13, 12], [1, 12], [1, 32]], u => (1 - u) * 0.27);
   sail(V, [[-13, 12], [1, 12], [1, 17], [-10, 17]], u => (1 - u) * 0.27, butter);
   sail(V, [[4, 6], [17, 6], [3, 26]], () => -2);
+  V.box(2, 3, -2, 0, 26, 26, Y.chrome);
+  V.box(17, 17, -6, 6, 4, 4, M.navy);
+  V.set(17, -2, 5, Y.chrome);
+  V.line([3, -2, 26], [17, -2, 6], M.sailSeam);
+  for (const v of [-3, 0, 3]) V.line([5, v, 4], [17, v, 4], M.rope);
   caulk(V);
   sailor(V, -14, 5, M.orange);
   return V.finalize();
