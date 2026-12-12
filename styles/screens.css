@@ -36,7 +36,7 @@
 .screen.port { display: grid; grid-template-columns: clamp(224px, max(14rem, 16vw), 30vw) minmax(0,1fr); grid-template-rows: auto 1fr auto; gap: 20px;
   padding: calc(5vh + var(--top)) calc(4.45vw + var(--right)) calc(6vh + var(--bottom)) calc(4.45vw + var(--left)); }
 .port .head { grid-column: 1/-1; display: grid; grid-template-columns: 1fr auto; margin-bottom: 12px; }
-.port .head .purse { font-size: var(--fs-xl); }
+.screen.port .head .purse { font-size: var(--fs-xl); }   /* the purse is the port's one big number, not another small chip */
 .amenities { grid-column: 1/-1; font-size: var(--fs-s); }
 .port .tabs { flex-direction: column; padding-top: 12px; margin-inline: -8px; min-height: 0; }
 .port .tabs .hints-inline { align-self: center; margin-top: 4px; flex: none; }
@@ -92,7 +92,7 @@
   .port .item, .ledger .row { gap: 6px; font-size: 1rem; }
   .port .item { padding: 8px 6px 8px 10px; }
   .port .item .sub { font-size: var(--fs-s); }
-  .port .head .purse { font-size: 1.25rem; padding: 6px 10px; }
+  .screen.port .head .purse { font-size: 1.25rem; padding: 6px 10px; }
   .amenities { flex-wrap: wrap; }
   .amenities .chip { padding: 4px 8px; }
   .d-body .preview, .tank, .d-icon { height: 85px; }
