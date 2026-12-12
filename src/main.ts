@@ -127,6 +127,13 @@ export function tick(dt: number): void {
   if (G.mode === 'play' && (trimT -= dt) <= 0) { trimT = 2; trimWorld(G.cam.x + W / 2, G.cam.y + H / 2, Math.max(W, H)); }   // forget the sea far behind (not while the chart looks far afield)
   if (noRender) return;
   if (!SET.shake) { G.shakeX = 0; G.shakeY = 0; }
+  // Full-bleed document screens cover every pixel. Keep game time and input
+  // unchanged, but don't submit a world frame or prefetch for a fixed camera.
+  if (G.mode === 'map' || G.mode === 'log' || G.mode === 'journal' || G.mode === 'ship') {
+    frozenKey = '';
+    drawUI();
+    return;
+  }
   // the menus freeze the view behind them: draw it once, then again only if the window or a setting changes
   const live = G.mode === 'play' || G.mode === 'sunk' || G.mode === 'title' || G.mode === 'emote';
   const sceneKey = live ? '' : `${G.mode}|${innerWidth}x${innerHeight}|${settingsKey()}`;
@@ -148,6 +155,10 @@ function frameBudgetMs(): number {
   return moving || stillFor < 2 ? 1000 / 60 : 1000 / 30;
 }
 function frame(ts: number): void {
+  if (document.hidden) {
+    document.addEventListener('visibilitychange', () => requestAnimationFrame(frame), { once: true });
+    return;
+  }
   requestAnimationFrame(frame);
   if (ts - lastFrame < frameBudgetMs() - 2) return;     // 2 ms of slack keeps a 60 Hz screen at its full 60
   const dt = Math.min(0.1, (ts - last) / 1000); last = ts; lastFrame = ts;
