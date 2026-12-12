@@ -47,6 +47,9 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('stats'))
 let netFailed = false;                                // reported once: a network error must not flood analytics
 const screen = document.getElementById('screen') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui') as HTMLDivElement;
+// Preload fetches the bytes; decode them during terrain warm-up, before the first HUD layout.
+if (SET.font !== 'plain') void document.fonts.load('525 18px Onest').catch(() => {});
+if (SET.font === 'pixel') void document.fonts.load('16px Jersey').catch(() => {});
 initAnalytics();
 initRender(screen); initUI(uiRoot); applySettings();
 initNet(G, SPECIES.map(s => s.id), toast);

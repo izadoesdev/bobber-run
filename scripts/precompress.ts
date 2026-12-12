@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { brotliCompressSync, gzipSync, constants } from 'node:zlib';
 
-const DIST = 'dist', TEXT = /\.(js|css|html|svg|json|txt|webmanifest)$/;
+const DIST = process.argv[2] ?? 'dist', TEXT = /\.(js|css|html|svg|json|txt|webmanifest)$/;
 let before = 0, after = 0;
 function walk(dir: string): void {
   for (const name of readdirSync(dir)) {
