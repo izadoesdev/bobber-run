@@ -1,3 +1,4 @@
+/// <reference lib="es2025.float16" />
 // WebGL2 renderer: one fragment shader draws terrain and water from the heightfield; boats, landmarks, trees and sea
 // life are lit voxel meshes; shadows go along the sun into a world-aligned buffer, wakes into a foam buffer the water
 // reads; then HDR post (core bloom, edge blur, fog, rain).
@@ -28,7 +29,7 @@ import { SPECIAL, pingShown, spinFlogging } from '../game/special';
 import { RIG, offWind } from '../game/rules';
 import { NET } from '../net';
 import { ISLANDS, islandColour } from '../islands';
-import { program, texture, target, msTarget, free, type Program, type Target, type MsTarget } from './glutil';
+import { programs, texture, target, msTarget, free, type Program, type Target, type MsTarget } from './glutil';
 import * as SH from './shaders';
 import * as MS from './meshes';
 import { trackFailure } from '../analytics';
@@ -96,12 +97,12 @@ function offerReload(): void {
 function setupGL(): void {
   hdr = !!gl.getExtension('EXT_color_buffer_float');
   timer = undefined;
-  PG = {
-    ground: program(gl, SH.QUAD_VS, SH.GROUND_FS), mesh: program(gl, SH.MESH_VS, SH.MESH_FS),
-    foam: program(gl, SH.FOAM_VS, SH.FOAM_FS), part: program(gl, SH.PART_VS, SH.PART_FS), beam: program(gl, SH.BEAM_VS, SH.BEAM_FS),
-    bright: program(gl, SH.QUAD_VS, SH.BRIGHT_FS), blur: program(gl, SH.QUAD_VS, SH.BLUR_FS),
-    comp: program(gl, SH.QUAD_VS, SH.COMPOSITE_FS), copy: program(gl, SH.QUAD_VS, SH.COPY_FS), present: program(gl, SH.QUAD_VS, SH.PRESENT_FS),
-  };
+  PG = programs(gl, {
+    ground: [SH.QUAD_VS, SH.GROUND_FS], mesh: [SH.MESH_VS, SH.MESH_FS],
+    foam: [SH.FOAM_VS, SH.FOAM_FS], part: [SH.PART_VS, SH.PART_FS], beam: [SH.BEAM_VS, SH.BEAM_FS],
+    bright: [SH.QUAD_VS, SH.BRIGHT_FS], blur: [SH.QUAD_VS, SH.BLUR_FS],
+    comp: [SH.QUAD_VS, SH.COMPOSITE_FS], copy: [SH.QUAD_VS, SH.COPY_FS], present: [SH.QUAD_VS, SH.PRESENT_FS],
+  });
   // full-screen quad
   quadVao = gl.createVertexArray(); gl.bindVertexArray(quadVao);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -121,6 +122,7 @@ function setupGL(): void {
   gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, PART_STRIDE * 4, 32);
   gl.bindVertexArray(null);
   MS.init(gl, gl.createBuffer()); MS.reset();
+  for (const pool of POOLS) pool.clear();
   palTex = paletteTexture();
   field = null; frame = null;
 }
@@ -139,7 +141,8 @@ interface Field {
   /** texture size in texels */
   TW: number; TH: number;
   /** scratch for uploads */
-  hdata: Float32Array; tex: WebGLTexture; foam: Target; shadow: Target;
+  hdata: Float16Array | Float32Array; upload: Uint16Array | Float32Array;
+  tex: WebGLTexture; foam: Target; shadow: Target;
   /** the island themes beside the heights (see themeGrid), and their upload scratch */
   tdata: Uint8Array; th: WebGLTexture;
   /** the texels (world units / fs) the heights texture holds: x0, y0, x1, y1 (exclusive); and fs (0 until the first upload) */
@@ -155,8 +158,11 @@ function ensureField(): Field {
   const ttex = texture(gl, tw, th, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);   // theme row, its weight, the island's shade
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);   // a theme row never blends
+  // Match RGBA16F on browsers with native half floats. WebGL takes their bits through a Uint16 view.
+  const hdata = typeof Float16Array === 'undefined' ? new Float32Array(tw * th * 4) : new Float16Array(tw * th * 4);
   field = {
-    TW: tw, TH: th, hdata: new Float32Array(tw * th * 4), tex, tdata: new Uint8Array(tw * th * 4), th: ttex, V: [0, 0, 0, 0], fs: 0,
+    TW: tw, TH: th, hdata, upload: hdata instanceof Float32Array ? hdata : new Uint16Array(hdata.buffer),
+    tex, tdata: new Uint8Array(tw * th * 4), th: ttex, V: [0, 0, 0, 0], fs: 0,
     foam: target(gl, tw * FR, th * FR, gl.RG8, gl.RG, gl.UNSIGNED_BYTE),
     shadow: target(gl, tw * FR, th * FR, gl.R8, gl.RED, gl.UNSIGNED_BYTE),
   };
@@ -267,13 +273,13 @@ function heightsRect(F: Field, X: number, Y: number, c: number, r: number, w: nu
       if (wx - base > TS) { tx++; tile = getTile(tx, ty); base = tx * TS - 1; bg = biomeGrid(tile); tg = themeGrid(tile); }
       hdata[i] = tile.h[row + wx - base];
       biomeLerp(bg, wx - base - 1, ly, bq, 0);
-      hdata[i + 1] = bq[0] - bq[3]; hdata[i + 2] = bq[1]; hdata[i + 3] = bq[2];
+      hdata[i + 1] = Math.fround(bq[0] - bq[3]); hdata[i + 2] = Math.fround(bq[1]); hdata[i + 3] = Math.fround(bq[2]);
       themeLerp(tg, wx - base - 1, ly, tq);
       tdata[i] = tq[0]; tdata[i + 1] = Math.round(tq[1] * 255); tdata[i + 2] = Math.round(tq[2] * 255); tdata[i + 3] = 0;
     }
   }
   gl.bindTexture(gl.TEXTURE_2D, F.tex);
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, c, r, w, h, gl.RGBA, gl.FLOAT, hdata, 0);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, c, r, w, h, gl.RGBA, F.upload instanceof Uint16Array ? gl.HALF_FLOAT : gl.FLOAT, F.upload, 0);
   gl.bindTexture(gl.TEXTURE_2D, F.th);
   gl.texSubImage2D(gl.TEXTURE_2D, 0, c, r, w, h, gl.RGBA, gl.UNSIGNED_BYTE, tdata, 0);
 }
@@ -537,6 +543,15 @@ function inst(mesh: MS.Mesh, x: number, y: number, yaw = 0, scale = 1, z = 0, pi
   const pool = POOLS[noShadow ? 1 : 0];
   let e = pool.get(mesh);
   if (!e) { e = { mesh, arr: new Float32Array(MS.INST * 32), n: 0, first: 0 }; pool.set(mesh, e); }
+  // Orthographic view: projecting y-z stretches a sphere by sqrt(2). Offscreen casters can still
+  // reach the view, including the shadow filter's two-texel taps. Keep pool ordering for depth ties.
+  const r = mesh.radius * Math.abs(scale), dx = x - CAM[0], dy = y - CAM[1];
+  if (dx < -r - 1 || dx > CAM[2] + r + 1 || dy - z < -r * Math.SQRT2 - 1 || dy - z > CAM[3] + r * Math.SQRT2 + 1) {
+    if (noShadow) return;
+    const top = Math.max(0, z + r), sx = SHXY[0] * top, sy = SHXY[1] * top, margin = r + shadowPad;
+    if (dx - Math.min(0, sx) < -margin || dx - Math.max(0, sx) > CAM[2] + margin ||
+        dy - Math.min(0, sy) < -margin || dy - Math.max(0, sy) > CAM[3] + margin) return;
+  }
   const A = e.arr = room(e.arr, (e.n + 1) * MS.INST), o = e.n * MS.INST, mono = typeof tint === 'number';
   A[o] = x; A[o + 1] = y; A[o + 2] = yaw; A[o + 3] = scale;
   A[o + 4] = z; A[o + 5] = pitch; A[o + 6] = roll; A[o + 7] = glow;
@@ -1587,6 +1602,7 @@ function neighboursIn(tx: number, ty: number): boolean {
 // ---------- frame ----------
 // per-frame rectangles in world units, reused: the camera CAM, the foam/shadow buffers HR and the heights texture HT (x, y, w, h)
 const CAM = [0, 0, 0, 0], HR = [0, 0, 0, 0], HT = [0, 0, 0, 0], SHXY = [0, 0];
+let shadowPad = 0;
 const viewPois: Poi[] = [], lightPois: Poi[] = [];
 // other players' boats, gathered once per frame
 const fleet: Sailor[] = [];
@@ -1598,7 +1614,7 @@ function uploadPools(): void {
   for (const P of POOLS) P.forEach(e => { n += e.n; });
   if (n * MS.INST > packed.length) { let L = packed.length; while (L < n * MS.INST) L *= 2; packed = new Float32Array(L); }
   let at = 0;
-  for (const P of POOLS) P.forEach(e => { e.first = at; packed.set(e.arr.subarray(0, e.n * MS.INST), at * MS.INST); at += e.n; });
+  for (const P of POOLS) P.forEach(e => { if (e.n) { e.first = at; packed.set(e.arr.subarray(0, e.n * MS.INST), at * MS.INST); at += e.n; } });
   dynFirst = at; packed.set(DYN, at * MS.INST); at++;
   MS.uploadInstances(packed, at);
 }
@@ -1704,10 +1720,10 @@ function drawFrame(alpha: number): void {
   gatherSites(pcx, pcy, viewReach(160));
   hotspotsNear(pcx, pcy, viewReach(40), signs);
   easeAtmos(pcx, pcy); nightK = E.dk; signScale();
+  shadowPad = 2 * fs;
+  SHXY[0] = E.sun[0] / Math.max(0.25, E.sun[2]); SHXY[1] = E.sun[1] / Math.max(0.25, E.sun[2]);   // shadow offset per unit height
   buildScene(bs, pois, camX, camY);
   const Lt = lightsFor(bs, poisNear(pcx, pcy, viewReach(200), lightPois), E.dk);
-  SHXY[0] = E.sun[0] / Math.max(0.25, E.sun[2]); SHXY[1] = E.sun[1] / Math.max(0.25, E.sun[2]);   // shadow offset per unit height
-  gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
   // 1. object shadows projected onto the ground plane (only the part of the field in use is cleared)
   const fw = Math.ceil(((CAM[2] + PAD * 2 + SNAP) / fs + 2) * FR), fh = Math.ceil(((CAM[3] + PAD * 2 + SNAP) / fs + 2) * FR);
   gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, fw, fh);
@@ -1721,7 +1737,7 @@ function drawFrame(alpha: number): void {
   into(F.foam); gl.clear(gl.COLOR_BUFFER_BIT);
   gl.disable(gl.SCISSOR_TEST);
   const nf = foamPoints(bs);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  gl.blendFunc(gl.ONE, gl.ONE);
   gl.useProgram(PG.foam.p); U4(PG.foam, 'uHR', HR); U1(PG.foam, 'uPx', FR / fs);
   gl.bindVertexArray(foamVao); gl.bindBuffer(gl.ARRAY_BUFFER, foamBuf);
   if (nf) { gl.bufferData(gl.ARRAY_BUFFER, foamArr, gl.STREAM_DRAW, 0, nf * FOAM_STRIDE); gl.drawArrays(gl.POINTS, 0, nf); }
@@ -1749,17 +1765,19 @@ function drawFrame(alpha: number): void {
     gl.bindVertexArray(beamVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, Lt.nb);
     gl.disable(gl.BLEND);
   }
-  gl.depthMask(true);
   // particles blend over the colour but leave alpha (the solid-voxel mask for the outline) alone; glow adds
-  gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
   partPoints();
-  const pp = PG.part;
-  gl.useProgram(pp.p); U4(pp, 'uCam', CAM); U1(pp, 'uPpu', w / CAM[2]); sunUniforms(pp, E); styleUniforms(pp);
-  gl.bindVertexArray(partVao); gl.bindBuffer(gl.ARRAY_BUFFER, partBuf);
-  if (pN) gl.bufferData(gl.ARRAY_BUFFER, partArr, gl.STREAM_DRAW, 0, pN * PART_STRIDE);
-  gl.drawArrays(gl.POINTS, 0, blendN);
-  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); gl.drawArrays(gl.POINTS, blendN, glowN);
-  gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
+  if (pN) {
+    const pp = PG.part;
+    gl.useProgram(pp.p); U4(pp, 'uCam', CAM); U1(pp, 'uPpu', w / CAM[2]); sunUniforms(pp, E); styleUniforms(pp);
+    gl.bindVertexArray(partVao); gl.bindBuffer(gl.ARRAY_BUFFER, partBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, partArr, gl.STREAM_DRAW, 0, pN * PART_STRIDE);
+    gl.enable(gl.BLEND);
+    if (blendN) { gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.drawArrays(gl.POINTS, 0, blendN); }
+    if (glowN) { gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); gl.drawArrays(gl.POINTS, blendN, glowN); }
+    gl.disable(gl.BLEND);
+  }
+  gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
   if (FB.ms) {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, FB.ms.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, FB.scene.fb);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -1790,18 +1808,24 @@ function drawFrame(alpha: number): void {
   U1(cp, 'uFlash', SET.calm ? 0 : WX.flash); U1(cp, 'uBloomK', bloomK); U1(cp, 'uSlant', .3 + WX.wind * .7);
   airUniforms(cp, E);
   quad();
-  if (out) present(out, h, (camX0 - camX) * upx, (camY0 - camY) * upx, R.S / upx);
+  if (out) present(out, w, h, (camX0 - camX) * upx, (camY0 - camY) * upx, R.S / upx);
   gl.bindVertexArray(null);
 }
 // Scale the pixel-style frame (its used w x h) up to the canvas: k device pixels per render pixel, sliding by the
 // camera's leftover fraction of a render pixel (dx, dy) rounded to whole device pixels. Whole-number scales give
 // hard nearest-neighbour pixels; in between, pixel edges get one device pixel of blend instead of uneven widths.
 const PMAP = [0, 0, 0, 0];
-function present(out: Target, h: number, dx: number, dy: number, k: number): void {
+function present(out: Target, w: number, h: number, dx: number, dy: number, k: number): void {
   into(null, cv.width, cv.height);
+  const x = -Math.round(dx * k), y = cv.height + Math.round(dy * k) - h * k;
+  if (Number.isInteger(k)) {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, out.fb);
+    gl.blitFramebuffer(0, 0, w, h, x, y, x + w * k, y + h * k, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    return;
+  }
   const pg = PG.present;
   gl.useProgram(pg.p); bindTex(pg, 'uT', out.tex, 0);
-  PMAP[0] = -Math.round(dx * k); PMAP[1] = cv.height + Math.round(dy * k) - h * k; PMAP[2] = k;   // device position of the frame's corner (y up), scale
+  PMAP[0] = x; PMAP[1] = y; PMAP[2] = k;   // device position of the frame's corner (y up), scale
   U4(pg, 'uMap', PMAP);
   quad();
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, out.fb);    // reads (the test suites) see the internal frame, as before
