@@ -9,7 +9,7 @@ import { NET, EMOTES, HAD_ACCOUNT_KEY, account, deleteAccount, onlineCount, sign
 import { voyageStarted } from '../telemetry';
 import { PEOPLE, currentQuest } from '../story';
 import type { NetForm, Talk as TalkState } from '../types';
-import { Cell, Hint, Key, byPointer, keyLabel, forTouch } from './parts';
+import { Cell, Heading, Hint, Icon, Key, Wordmark, byPointer, keyLabel, forTouch } from './parts';
 import { Face } from './faces';
 import { track } from '../analytics';
 import { money } from '../config';
@@ -21,10 +21,16 @@ export const PAUSE_ITEMS = ['RESUME', 'JOURNAL', ...(NET.on ? ['LEADERBOARD'] : 
 const press = (key: string) => { G.pressed.add(key); };
 const pick = (set: (i: number) => void, i: number) => { set(i); press('Enter'); };
 
+const menuIcons: Record<string, string> = {
+  CONTINUE: 'spinnaker', RESUME: 'spinnaker', 'NEW VOYAGE': 'sextant', JOURNAL: 'map',
+  SETTINGS: 'repair', CONTROLS: 'hull', ONLINE: 'radio', LEADERBOARD: 'star', 'SAVE & QUIT': 'anchor',
+};
 function Menu({ items, sel, set }: { items: string[]; sel: number; set: (i: number) => void }) {
   return (
     <div class="menu">
-      {items.map((s, i) => <button data-track={`menu-${s}`} class={'item' + (i === sel ? ' sel' : '')} onMouseMove={byPointer(() => set(i))} onClick={() => pick(set, i)}>{s}</button>)}
+      {items.map((s, i) => <button data-track={`menu-${s}`} class={'item' + (i === sel ? ' sel' : '')} onMouseMove={byPointer(() => set(i))} onClick={() => pick(set, i)}>
+        <Icon k={menuIcons[s]} size="s" />{s}
+      </button>)}
     </div>
   );
 }
@@ -53,7 +59,7 @@ export function Title() {
   const saved = savedVoyage();
   return (
     <div class="center title-screen">
-      <div class="logo">Bobber Run</div>
+      <div class="logo"><Wordmark /></div>
       <div class="tagline">{saved ? `Day ${saved.day} · ${saved.boat} · ${saved.species} species logged` : 'Fish, sell, upgrade, and sail further'}</div>
       {G.newConfirm >= 0 ? <NewVoyageConfirm /> : <div class="panel rivets menu-box">
         <Menu items={TITLE_ITEMS()} sel={G.titleSel || 0} set={i => { G.titleSel = i; }} />
@@ -126,7 +132,7 @@ export function Settings() {
   return (
     <div class="center dim-bg">
       <div class="panel rivets dialog">
-        <h1>Settings</h1>
+        <Heading icon="repair">Settings</Heading>
         <div class="scroll">
           {ROWS.map((r, i) => r.head !== undefined
             ? <div class="list-head caps">{r.head}</div>
@@ -138,13 +144,12 @@ export function Settings() {
                   : <span class="value"><Key k="ArrowLeft" />{r.get()}<Key k="ArrowRight" /></span>}
               </Cell>
             ))}
-          <PickCell cls="item center-t" i={ROWS.length} sel={sel} set={i => { G.setSel = i; }}>Back</PickCell>
         </div>
         <p class="help">{cur?.help || ' '}</p>
         <footer class="foot">
           <span class="hints-inline"><Hint k="ArrowUp" k2="ArrowDown" pad="D-pad">Choose</Hint><Hint k="ArrowLeft" k2="ArrowRight">Change</Hint></span>
           <a class="small" href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
-          <Hint k="Escape" pad="B">Back</Hint>
+          <button class={'btn' + (sel === ROWS.length ? ' sel' : '')} onClick={() => press('Escape')}>Back<Key k="Escape" pad="B" /></button>
         </footer>
       </div>
     </div>
@@ -157,7 +162,7 @@ export function Controls() {
   return (
     <div class="center dim-bg">
       <div class="panel rivets dialog">
-        <h1>Controls</h1>
+        <Heading icon="hull">Controls</Heading>
         <div class="scroll">
           {ACTIONS.map((a, i) => (
             <PickCell i={i} sel={sel} set={set}>
@@ -167,14 +172,16 @@ export function Controls() {
                 : <><Key k={a.key} />{SET.binds[a.id] && <span class="muted small">default {keyLabel(a.key)}</span>}</>}</span>
             </PickCell>
           ))}
-          {/* rows past the actions: reset, then back */}
+          {/* Back retains its position in keyboard/pad navigation, but stays visible in the footer. */}
           <PickCell cls="item center-t" i={ACTIONS.length} sel={sel} set={set}>Reset to defaults</PickCell>
-          <PickCell cls="item center-t" i={ACTIONS.length + 1} sel={sel} set={set}>Back</PickCell>
         </div>
         <p class="help">{G.rebinding ? 'Press the new key, or Esc to cancel.' : CONTROLS_HELP}</p>
         <footer class="foot">
           <span class="hints-inline"><Hint k="ArrowUp" k2="ArrowDown">Choose</Hint><Hint k="Enter">Change key</Hint></span>
-          <Hint k="Escape" pad="B">Back</Hint>
+          <button class={'btn' + (sel === ACTIONS.length + 1 ? ' sel' : '')} onClick={() => {
+            if (G.rebinding) G.rebinding = null;
+            else press('Escape');
+          }}>{G.rebinding ? 'Cancel' : 'Back'}<Key k="Escape" pad="B" /></button>
         </footer>
       </div>
     </div>
@@ -346,7 +353,7 @@ export function Finale() {
 export function Sunk() {
   return (
     <div class="sunk"><div class="panel rivets sunk-card">
-      <h1>Your boat sank</h1><p>{G.sunkMsg}.</p><p class="muted">Your hull has been repaired to 75%.</p>
+      <Icon k="anchor" size="l" /><h1>Your boat sank</h1><p>{G.sunkMsg}.</p><p class="muted">Your hull has been repaired to 75%.</p>
     </div></div>
   );
 }
