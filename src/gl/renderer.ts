@@ -1822,24 +1822,18 @@ function drawFrame(alpha: number): void {
   U1(cp, 'uFlash', SET.calm ? 0 : WX.flash); U1(cp, 'uBloomK', bloomK); U1(cp, 'uSlant', .3 + WX.wind * .7);
   airUniforms(cp, E);
   quad();
-  if (out) present(out, w, h, (camX0 - camX) * upx, (camY0 - camY) * upx, R.S / upx);
+  if (out) present(out, h, (camX0 - camX) * upx, (camY0 - camY) * upx, R.S / upx);
   gl.bindVertexArray(null);
 }
 // Scale the pixel-style frame (its used w x h) up to the canvas: k device pixels per render pixel, sliding by the
 // camera's leftover fraction of a render pixel (dx, dy) rounded to whole device pixels. Whole-number scales give
 // hard nearest-neighbour pixels; in between, pixel edges get one device pixel of blend instead of uneven widths.
 const PMAP = [0, 0, 0, 0];
-function present(out: Target, w: number, h: number, dx: number, dy: number, k: number): void {
+function present(out: Target, h: number, dx: number, dy: number, k: number): void {
   into(null, cv.width, cv.height);
-  const x = -Math.round(dx * k), y = cv.height + Math.round(dy * k) - h * k;
-  if (Number.isInteger(k)) {
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, out.fb);
-    gl.blitFramebuffer(0, 0, w, h, x, y, x + w * k, y + h * k, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-    return;
-  }
   const pg = PG.present;
   gl.useProgram(pg.p); bindTex(pg, 'uT', out.tex, 0);
-  PMAP[0] = x; PMAP[1] = y; PMAP[2] = k;   // device position of the frame's corner (y up), scale
+  PMAP[0] = -Math.round(dx * k); PMAP[1] = cv.height + Math.round(dy * k) - h * k; PMAP[2] = k;   // device position of the frame's corner (y up), scale
   U4(pg, 'uMap', PMAP);
   quad();
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, out.fb);    // reads (the test suites) see the internal frame, as before
