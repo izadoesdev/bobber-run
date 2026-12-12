@@ -183,10 +183,12 @@ export const lootMesh = lazy('loot', () => {
 
 // ---------- procedural voxel trees ----------
 const TM = {
-  needle: mat(['#24382a', '#33503a', '#4a6a48']), needle2: mat(['#2c4430', '#3f5f3a', '#577a48']), leaf: mat(['#3f6034', '#5a8040', '#78a050']),
-  leaf2: mat(['#4a7038', '#6a9446', '#8ab45a']), palm: mat(['#3f6a28', '#5e8e34', '#80b048']), trunk: mat(['#3e2c1e', '#5a4028', '#765638']),
-  ptrunk: mat(['#7a5e3a', '#a2804e', '#c4a06a']), snow: mat(['#c8d2d6', '#eef2f4', '#ffffff']), coco: mat(['#3a2818', '#5e4024', '#7a5530']),
-  berry: mat(['#7e2c3a', '#c0405a', '#e8708a']), bloom: mat(['#a08a30', '#e8c84a', '#fff0a0']), moss: mat(['#3a5230', '#527040', '#6e8c50']),
+  needle: mat(['#1d5260', '#19755e', '#2da659']), needle2: mat(['#19755e', '#2da659', '#66ca41']),
+  leaf: mat(['#19755e', '#2da659', '#66ca41']), leaf2: mat(['#2da659', '#66ca41', '#bbe851']),
+  palm: mat(['#19755e', '#4ac462', '#95eb4b']), trunk: mat(['#563453', '#834754', '#e99450']),
+  ptrunk: mat(['#834754', '#e99450', '#ffcb76']), snow: mat(['#a6c5fb', '#ffffff', '#ffffff']), coco: mat(['#49273d', '#854042', '#e99450']),
+  berry: mat(['#bd254b', '#ff604d', '#ff9d78']), bloom: mat(['#e99450', '#ffd957', '#fff0b7']), moss: mat(['#19755e', '#57a748', '#97d966']),
+  rock: mat(['#8178a1', '#b8b3cc', '#efedff']), facet: mat(['#53496d', '#8178a1', '#b8b3cc']), base: mat(['#292345', '#53496d', '#8178a1']),
 };
 function sphere(V: Vox, cx: number, cy: number, cz: number, r: number, m1: number, m2: number, seed: number): void {
   for (let z = Math.floor(cz - r); z <= cz + r; z++) for (let v = Math.floor(cy - r); v <= cy + r; v++) for (let u = Math.floor(cx - r); u <= cx + r; u++) {
@@ -198,16 +200,26 @@ function pine(big: boolean, snowy: boolean): Vox {
   const hgt = big ? 17 : 12, V = new Vox(-5, 5, -5, 5, hgt + 2), base = big ? 3 : 2;
   V.box(0, 0, 0, 0, 0, base, TM.trunk);
   for (let z = base; z <= hgt; z++) {
-    const k = (hgt - z) / (hgt - base), r = 0.6 + k * (big ? 4.4 : 3.4) * (0.75 + 0.25 * ((z - base) % 3 === 0 ? 1.25 : 1));
-    for (let v = -5; v <= 5; v++) for (let u = -5; u <= 5; u++) if (Math.hypot(u, v) <= r) V.set(u, v, z, (u + v + z) % 4 === 0 ? TM.needle2 : TM.needle);
+    const step = big ? 5 : 4, tier = Math.floor((z - base) / step);
+    const r = (big ? 4.7 : 3.9) - tier * 1.12 - ((z - base) % step) * .57;
+    for (let v = -5; v <= 5; v++) for (let u = -5; u <= 5; u++) {
+      if (Math.hypot(u, v) > Math.max(.5, r)) continue;
+      V.set(u, v, z, u + v < -.7 || tier === 2 ? TM.needle2 : TM.needle);
+    }
   }
-  V.set(0, 0, hgt + 1, TM.needle);
-  if (snowy) V.each((u, v, z, m) => { if (m !== TM.trunk && !V.get(u, v, z + 1) && hash01(u, v * 5 + z, 3) < 0.7) V.set(u, v, z, TM.snow); });
+  if (snowy) V.each((u, v, z, m) => { if (m !== TM.trunk && !V.get(u, v, z + 1)) V.set(u, v, z, TM.snow); });
   return V.finalize();
 }
 function round(big: boolean): Vox {
-  const r = big ? 4.6 : 3.6, V = new Vox(-6, 6, -6, 6, 16), cz = big ? 9 : 7;
-  V.box(0, 0, 0, 0, 0, cz - 2, TM.trunk); sphere(V, 0, 0, cz, r, TM.leaf, TM.leaf2, big ? 3 : 1);
+  const r = big ? 3.7 : 3, V = new Vox(-6, 6, -6, 6, 16), cz = big ? 8 : 6;
+  V.box(0, 0, 0, 0, 0, cz, TM.trunk);
+  blob(V, -2, 0, cz, r, r * .82, TM.leaf, TM.leaf2, 3);
+  blob(V, 2, 1, cz - 1, r, r * .85, TM.leaf, TM.leaf2, 4);
+  blob(V, 0, -1, cz + 2, r + .4, r * .9, TM.leaf, TM.leaf2, 6);
+  if (big) for (const [u, v] of [[-4, 0], [1, -3], [3, 2]]) {
+    const z = topAt(V, u, v) + 1;
+    V.set(u, v, z, TM.berry); V.set(u + 1, v, z, TM.bloom);
+  }
   return V.finalize();
 }
 function palm(): Vox {
@@ -218,18 +230,26 @@ function palm(): Vox {
   V.set(tx, ty, 12, TM.palm); V.set(tx + 1, ty, 11, TM.coco); V.set(tx, ty + 1, 11, TM.coco);
   return V.finalize();
 }
-function rock(): Vox { const V = new Vox(-3, 3, -3, 3, 4); sphere(V, 0, 0, 1, 2.4, M.stone, M.ironp, 7); return V.finalize(); }
+function stoneLobe(V: Vox, x: number, y: number, r: number): void {
+  for (let u = -r; u <= r; u++) for (let v = -r; v <= r; v++) {
+    const d = Math.max(Math.abs(u), Math.abs(v), Math.abs(u + v) * .7);
+    if (d > r) continue;
+    const z = Math.round(r * 1.15 - d * .74);
+    V.set(x + u, y + v, 0, TM.base);
+    if (z > 0) V.box(x + u, x + u, y + v, y + v, 1, z, TM.facet);
+    if (u + v < r && z > 1) V.set(x + u, y + v, z, TM.rock);
+  }
+}
+function rock(): Vox { const V = new Vox(-3, 3, -3, 3, 4); stoneLobe(V, 0, 0, 2); return V.finalize(); }
 // a low shrub, flowering or in berry
 function bush(fruit: number): Vox {
   const V = new Vox(-3, 3, -3, 3, 5); sphere(V, 0, 0, 1.6, 2.3, TM.leaf2, TM.leaf, 11);
   V.each((u, v, z) => { if (!V.get(u, v, z + 1) && hash01(u * 5 + 3, v + z * 7, 13) < 0.22) V.set(u, v, z, fruit); });
   return V.finalize();
 }
-// a few weathered stones heaped together, moss on top
 function boulders(): Vox {
   const V = new Vox(-5, 5, -5, 5, 6);
-  sphere(V, -1, 0, 1.5, 2.9, M.stone, M.ironp, 3); sphere(V, 2.2, 1.4, 0.8, 1.9, M.stone, M.ironp, 5); sphere(V, 0.6, -2.4, 0.6, 1.6, M.ironp, M.stone, 9);
-  V.each((u, v, z) => { if (!V.get(u, v, z + 1) && z >= 3 && hash01(u, v * 3, 17) < 0.5) V.set(u, v, z, TM.moss); });
+  stoneLobe(V, -1, 0, 3); stoneLobe(V, 3, 1, 2); stoneLobe(V, 1, -3, 1);
   return V.finalize();
 }
 // biome trees: a birch for the kelp coasts, a burnt snag and an ashy shrub for the ember isles, a fern for both coasts
@@ -274,9 +294,9 @@ function mangrove(): Vox {
 }
 // ---------- island-theme flora: blossom, maple, birch clumps, willows, bamboo, giant fungi, flower patches, reeds, cacti ----------
 const TT = {
-  blossom: mat(['#b4587a', '#e88aa8', '#ffc2d4']), blossom2: mat(['#c87c9a', '#f6b6ca', '#ffe4ee']), darkbark: mat(['#2a1c1e', '#3e2a2a', '#584040']),
-  maple: mat(['#7a2018', '#b83a2a', '#e05e40']), maple2: mat(['#a04a14', '#e07c2a', '#ffac54']), maple3: mat(['#9a7618', '#dcae30', '#fcd860']),
-  birchLeaf: mat(['#7a9440', '#a8c25a', '#d4e682']), willow: mat(['#4e6e2e', '#729440', '#98b85a']), willow2: mat(['#62843a', '#8aac4e', '#b2cc6c']),
+  blossom: mat(['#b4587a', '#ff808b', '#ffc2d4']), blossom2: mat(['#c87c9a', '#ffb89e', '#ffe4ee']), darkbark: mat(['#2a1c1e', '#3e2a2a', '#584040']),
+  maple: mat(['#7a2018', '#eb4743', '#e05e40']), maple2: mat(['#a04a14', '#ff893d', '#ffac54']), maple3: mat(['#9a7618', '#ffbf37', '#fcd860']),
+  birchLeaf: mat(['#7a9440', '#b5e25d', '#d4e682']), willow: mat(['#4e6e2e', '#729440', '#98b85a']), willow2: mat(['#62843a', '#8aac4e', '#b2cc6c']),
   bamboo: mat(['#4a7a2c', '#6aa03a', '#96c85a']), bambooN: mat(['#34561e', '#466e28', '#5a8434']),
   stem: mat(['#a89a88', '#d8ccb8', '#f2eadc']), capTeal: mat(['#1e5e62', '#2e8a8a', '#4ab8b0']), capPurple: mat(['#4a2a66', '#6e4292', '#9668c0']),
   gillTeal: mat(['#147a68', '#1ea890', '#5ad8c0'], true), gillPurple: mat(['#4a1a8a', '#7434c8', '#a870f0'], true),
@@ -284,11 +304,11 @@ const TT = {
   reed: mat(['#6a763a', '#8e9a4a', '#b0ba64']), cattail: mat(['#3e2616', '#5c3c22', '#7a5432']), snag: mat(['#55514c', '#7a766e', '#a09c92']),
   cactus: mat(['#2e5a34', '#3e7a44', '#5a9a5a']), cactusD: mat(['#24482a', '#30623a', '#46804a']), cactusF: mat(['#a8405a', '#e0607a', '#ff98aa']),
 };
-/** An ellipsoid of leaves rx across and rz tall, ragged at the edge; m2 speckled through m1. */
+/** One lobe with a connected patch of sun on its upper quadrant. */
 function blob(V: Vox, cx: number, cy: number, cz: number, rx: number, rz: number, m1: number, m2: number, seed: number, mix = 0.3): void {
   for (let z = Math.floor(cz - rz); z <= cz + rz; z++) for (let v = Math.floor(cy - rx); v <= cy + rx; v++) for (let u = Math.floor(cx - rx); u <= cx + rx; u++) {
-    if (Math.hypot((u - cx) / rx, (v - cy) / rx, (z - cz) / rz) > 1 - hash01(u * 7 + seed, v * 13 + z, 5) * 0.22) continue;
-    V.set(u, v, z, hash01(u + seed, v * 3 + z * 7, 9) < mix ? m2 : m1);
+    if (Math.hypot((u - cx) / rx, (v - cy) / rx, (z - cz) / rz) > 1 - hash01(u + seed, v + z, 5) * .06) continue;
+    V.set(u, v, z, (z - cz) / rz - (u - cx + v - cy) / rx > 1.35 - mix * 2 ? m2 : m1);
   }
 }
 /** A scatter of fallen leaves or petals on the ground around the trunk. */
@@ -432,9 +452,9 @@ export const TREE_BUILD: Record<TreeKind, () => Vox> = { pine: () => pine(false,
 
 // ---------- the sea floor: coral, kelp, urchins and stones, drawn under the water by the seabed pass ----------
 const SB = {
-  pink: mat(['#a8364e', '#e8607a', '#ff9aac']), orange: mat(['#b0501e', '#ee8034', '#ffb46a']), purple: mat(['#5a3a8a', '#8a62c4', '#b898ea']),
+  pink: mat(['#a8364e', '#ff6783', '#ff9aac']), orange: mat(['#b0501e', '#ff8440', '#ffb46a']), purple: mat(['#5a3a8a', '#ab6beb', '#b898ea']),
   yellow: mat(['#a88a1e', '#e8c446', '#fff08a']), teal: mat(['#1e7a6c', '#3cb4a0', '#7ae8d4']),
-  kelp: mat(['#3a3a14', '#5e5a20', '#868232']), urchin: mat(['#24142e', '#3e2650', '#5e3e74']), basalt: mat(['#1e1e22', '#323238', '#4a4a52']),
+  kelp: mat(['#3a3a14', '#267c63', '#868232']), urchin: mat(['#24142e', '#3e2650', '#5e3e74']), basalt: mat(['#1e1e22', '#323238', '#4a4a52']),
   shell: mat(['#a89a80', '#e2d6bc', '#fff6e2']), vent: mat(['#a8401a', '#ff8a3a', '#ffd08a'], true),
 };
 function coralBranch(m: number, seed: number): Vox {
@@ -534,12 +554,12 @@ const BED_BUILD: Record<BedKind, () => Vox> = {
 };
 export const bedMesh = family<BedKind>(k => 'bed:' + k, k => BED_BUILD[k], 0, true);
 // ---------- ice floes: flat rafts of sea ice and the odd small berg, drifting on the far northern sea ----------
-const ICE = { top: mat(['#b4cbd6', '#dbe8ee', '#f2f7fa']), side: mat(['#3f7896', '#6aa2bc', '#9ccbdc']) };   // bluish tops, a cold cyan rim
+const ICE = { top: mat(['#b4cbd6', '#f6fcff', '#f2f7fa']), side: mat(['#3f7896', '#a6c5fb', '#d5eeff']) };   // bluish tops, a cold cyan rim
 function floe(r: number, seed: number): Vox {
   const R = Math.ceil(r) + 1, V = new Vox(-R, R, -R, R, 2);
   for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) {
     const a = Math.atan2(v, u), edge = r * (0.75 + 0.35 * hash01(Math.round(a * 3) + seed, seed, 57));
-    if (Math.hypot(u, v) <= edge) { V.set(u, v, 0, ICE.side); V.set(u, v, 1, hash01(u + seed, v, 58) < 0.12 ? ICE.side : ICE.top); }
+    if (Math.hypot(u, v) <= edge) { V.set(u, v, 0, ICE.side); V.set(u, v, 1, u + v > r * .7 ? ICE.side : ICE.top); }
   }
   return V.finalize();
 }
@@ -560,14 +580,14 @@ export const treeMesh = family<TreeKind>(k => 'tree:' + k, k => TREE_BUILD[k], 0
 // ---------- island-theme props: rocks and ruins, flotsam, ice, crystals and fishers' huts ----------
 // Built with z = 0 at the ground (or the waterline); PROP_Z gives the instance height each wants. Props only turn about the vertical.
 const PM = {
-  basalt: mat(['#22242a', '#34363e', '#4c505a']), basaltT: mat(['#4a4e58', '#6c707c', '#8e929c']),
-  mesa: mat(['#7a3420', '#a84a2c', '#cc6a40']), mesa2: mat(['#9a5a2a', '#c87c42', '#e8a464']), mesa3: mat(['#a8805a', '#d4a878', '#f0c898']),
+  basalt: mat(['#22242a', '#453555', '#4c505a']), basaltT: mat(['#4a4e58', '#8178a1', '#8e929c']),
+  mesa: mat(['#7a3420', '#c05f4e', '#cc6a40']), mesa2: mat(['#9a5a2a', '#f3884e', '#e8a464']), mesa3: mat(['#a8805a', '#ffb275', '#f0c898']),
   chalk: mat(['#aeaa9e', '#dcd8cc', '#f8f6ee']), flint: mat(['#2e3236', '#464c52', '#62686e']), bone: mat(['#b8b4a6', '#e8e4d8', '#fffcf2']),
-  pad: mat(['#2a5428', '#3e7436', '#5a9446']), lily: mat(['#c06a8a', '#f0a0bc', '#ffd4e2']), weed: mat(['#4a4418', '#6e6624', '#948a36']),
+  pad: mat(['#2a5428', '#2da659', '#5a9446']), lily: mat(['#c06a8a', '#ff89ab', '#ffd4e2']), weed: mat(['#4a4418', '#39875e', '#948a36']),
   bladder: mat(['#8a6a1e', '#c09a32', '#e8c45a']), sulphur: mat(['#9a8a1e', '#d6c43a', '#f4e47a']),
   crystal: mat(['#126a88', '#1a90b0', '#5ac8e0'], true), crystal2: mat(['#3e1688', '#6a2ac0', '#a068e8'], true),
   tar: mat(['#1e1a18', '#2e2824', '#443a32']), tin: mat(['#5a6268', '#7c868c', '#a0aab0']), tinD: mat(['#465056', '#646e74', '#848e94']),
-  ice2: mat(['#2e5e80', '#4a86a8', '#78b0cc']), wood: mat(['#8a6236', '#b4874a', '#d3a868']), sailOld: mat(['#8a8676', '#b0aa98', '#d0cab6']),
+  ice2: mat(['#2e5e80', '#7d9fdc', '#78b0cc']), wood: mat(['#8a6236', '#b4874a', '#d3a868']), sailOld: mat(['#8a8676', '#b0aa98', '#d0cab6']),
   glyph: mat(['#0e4a4a', '#16625e', '#2a8a84'], true), lantern: mat(['#801a10', '#b02a18', '#e05030'], true), flame: mat(['#a04010', '#e07020', '#f8b050'], true),
   adobe: mat(['#a8885a', '#d0b07a', '#ecd09a']), adobeR: mat(['#9a5a3a', '#c07a52', '#dc9a70']), dark: mat(['#0e1418', '#141c22', '#1e282e']),
   nest: mat(['#4a3a22', '#6a5430', '#8a7044']), water: mat(['#1e4a66', '#2a6a8a', '#3a8aaa']), spring: mat(['#14706e', '#1e9090', '#40c0b8'], true), wetsand: mat(['#6e5e42', '#8a7856', '#a6946c']), sandbar: mat(['#8a7652', '#ae9868', '#cab486']),
@@ -948,6 +968,8 @@ function orchard(V: Vox, u0: number, v0: number, leaf: number, leaf2: number, tr
   for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
     const u = u0 + i * 5, v = v0 + j * 5;
     V.box(u, u, v, v, 0, 2, trunk); blob(V, u, v, 4, 2.1, 1.7, leaf, leaf2, 180 + i * 3 + j);
+    blob(V, u - 1, v, 5, 1.55, 1.35, leaf, leaf2, 197 + i);
+    V.set(u + 1, v, 6, TM.berry); V.set(u - 1, v + 1, 5, TM.bloom);
     V.set(u + 2, v + 1, 0, leaf2);                                                 // a few fallen leaves or petals
   }
 }

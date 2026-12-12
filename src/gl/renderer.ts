@@ -433,6 +433,8 @@ function tileTrees(t: HeightTile): number[] {
     }
     if (!kind) return;
     if (kind === 'pine' || kind === 'round' || kind === 'snowpine') { if (hash01(gx, gy, 44) < 0.3) kind += 'B'; }   // big variant
+    // Give overlapping crowns room to read. Thin decorative trees only, never sites or solid sea props.
+    if (!kind.startsWith('rock') && kind !== 'boulders' && hash01(gx, gy, 72) > .40 + .30 * grove(px, py)) return;
     const k = KI[kind];                                                     // (tests/themes.test.ts checks every theme's kinds exist)
     if (k !== undefined) L.push(px + 0.5, py + 0.5, k, 0.85 + hash01(gx, gy, 46) * 0.35, hash01(gx, gy, 47) * 6.283, tint);
   });
@@ -492,7 +494,7 @@ function tileBed(t: HeightTile): Float32Array {
   const L: number[] = [], x0 = t.tx * TS, y0 = t.ty * TS, g = biomeGrid(t);
   tileSpots(t, 5, 61, (px, py, gx, gy, h) => {
     const depth = -h;
-    if (depth < 0.025 || depth > 0.3) return;
+    if (depth < 0.025 || depth > .18) return;
     // a pond walled in by land on every side gets nothing (no coral in an inland pool)
     if (hAt(px + 20, py) > 0 && hAt(px - 20, py) > 0 && hAt(px, py + 20) > 0 && hAt(px, py - 20) > 0) return;
     biomeLerp(g, px - x0, py - y0, bmS, 0);
@@ -507,7 +509,8 @@ function tileBed(t: HeightTile): Float32Array {
     else if (top < 0.25 && coldness(py) > 0.45) { list = BED_ICE; odds = 0.18; clear = 0.4; }
     else if (top < 0.25) { list = BED_HOME; odds = 0.07; clear = 0.4; }
     else return;                                                    // a border: bare sand between the two
-    if (r > odds * (1 - smooth01((depth - 0.2) / 0.1) * 0.7)) return;     // thinning out toward the deep edge
+    const clarity = 1 - Math.max(mg, kp, vc) * .75;
+    if (r > odds * clarity * (1 - smooth01((depth - .12) / .06))) return;
     let kind = pickOdds(list, rk);
     if ((kind === 'kelpTall' || kind === 'vent') && depth < 0.08) kind = list === BED_KELP ? 'kelp' : 'basalt';
     L.push(px + 0.5, py + 0.5, BI[kind], 0.75 + hash01(gx, gy, 66) * 0.45, hash01(gx, gy, 67) * 6.283, -1.4 - depth * 16, clear);
@@ -1008,7 +1011,7 @@ function buildScene(bs: BoatPose, pois: Poi[], camX: number, camY: number): void
     if (seaPropGathered(p)) continue;
     const ice = ICE_MESH[p.kind], afloat = !!ice || FLOATS.has(p.kind), ph = p.yaw;
     const bob = afloat ? Math.sin(G.t * (ice ? 0.9 : 1.2) + ph * 3) * (ice ? 0.2 : 0.18) : 0, tilt = afloat ? Math.sin(G.t * 0.8 + ph) * (ice ? 0.035 : 0.04) : 0;
-    if (ice) inst(MS.iceMesh(ice), p.x, p.y, ph, p.scale, -0.5 + bob, tilt, tilt * 0.8, true, 0.8);   // dimmed a touch: bright ice set off the bloom
+    if (ice) inst(MS.iceMesh(ice), p.x, p.y, ph, p.scale, -0.5 + bob, tilt, tilt * 0.8, true);
     else inst(MS.propMesh(p.kind as MS.PropKind), p.x, p.y, ph, p.scale, MS.PROP_Z[p.kind as MS.PropKind] + bob, tilt, tilt * 0.7, afloat);
     if (p.kind === 'steamVent') vents.push(p.x, p.y);
   }

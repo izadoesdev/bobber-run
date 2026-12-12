@@ -117,47 +117,45 @@ void main(){
     float dx = H(p + vec2(1, 0)) - H(p - vec2(1, 0)), dy = H(p + vec2(0, 1)) - H(p - vec2(0, 1));
     vec3 n = normalize(vec3(-dx*HS*0.5, -dy*HS*0.5, 1.0));
     float det = noise(p*.081), det2 = noise(p*.22), hh = h + (det - .5)*.024;
-    vec3 wet   = mix(mix(vec3(.66,.58,.42), vec3(.80,.73,.55), wm), vec3(.52,.50,.46), cd);
-    vec3 sand  = mix(mix(vec3(.88,.79,.57), vec3(.97,.92,.77), wm), vec3(.71,.68,.62), cd);
-    vec3 grass = mix(mix(vec3(.45,.61,.29), vec3(.50,.71,.29), wm), vec3(.47,.52,.40), cd);
-    vec3 forest= mix(mix(vec3(.24,.38,.21), vec3(.16,.40,.21), wm), vec3(.21,.28,.23), cd);
-    vec3 rock = vec3(.52,.55,.58), snow = vec3(.93,.95,.97), peak;
-    float tex2 = st(det2, 3.0);                                   // grass/forest speckle on the pixel grid
-    vec2 q = floor(p) + 0.5;
-    // biomes: white coral sand and lush green; grey shingle and moss on kelp coasts; black sand and basalt on the ember isles
-    wet = mix(mix(mix(wet, vec3(.80,.76,.60), bm.x), vec3(.40,.41,.40), bm.y), vec3(.13,.12,.13), bm.z);
-    sand = mix(sand, vec3(.98,.95,.84), bm.x);
-    sand = mix(sand, mix(vec3(.52,.53,.51), vec3(.68,.68,.64), step(0.5, hash(q))), bm.y);
-    sand = mix(sand, mix(vec3(.19,.18,.19), vec3(.30,.28,.28), step(0.6, hash(q + 2.0))), bm.z);
-    // the ember isles: ash and scorched scrub, with a few hardy olive patches
-    vec3 ash = mix(vec3(.34,.31,.27), vec3(.44,.43,.28), st(smoothstep(0.55, 0.7, noise(p*0.05 + 3.0)), 2.0));
-    grass = mix(mix(mix(grass, vec3(.38,.70,.30), bm.x), vec3(.32,.46,.30), bm.y), ash, bm.z);
-    forest = mix(mix(mix(forest, vec3(.12,.42,.22), bm.x), vec3(.13,.26,.19), bm.y), vec3(.22,.21,.17), bm.z);
-    rock = mix(mix(rock, vec3(.42,.45,.47), bm.y), vec3(.24,.23,.25), bm.z);
-    // mangroves: dark mud flats and a dense, low, dark green canopy
-    wet = mix(wet, vec3(.25,.22,.15), mg);
-    sand = mix(sand, mix(vec3(.33,.28,.19), vec3(.42,.36,.24), step(0.55, hash(q + 4.0))), mg);
-    grass = mix(grass, vec3(.22,.40,.17), mg); forest = mix(forest, vec3(.08,.25,.11), mg);
-    // shores and meadows change character along the coast: stony beaches, dry or mossy patches, flowers
-    float region = noise(p*0.016 + 40.0);
-    float pebbles = st(smoothstep(0.66, 0.76, region), 2.0);
-    vec3 pebC = mix(vec3(.58,.54,.48), vec3(.76,.72,.64), step(0.45, hash(q))), pebWet = vec3(.42,.42,.40);
-    vec3 patchC = mix(vec3(.66,.64,.36), vec3(.36,.52,.30), cd); float patchK = smoothstep(0.55, 0.75, noise(p*0.03 + 9.0))*0.6;
-    vec3 flowerC = mix(mix(vec3(.96,.92,.80), vec3(.98,.82,.30), step(0.5, hash(q + 5.0))), vec3(.92,.52,.66), step(0.8, hash(q + 9.0)));
-    vec3 cliffA = vec3(.50,.47,.43), cliffB = vec3(.62,.58,.52);
-    float beach = 0.07 + 0.07*region, rockAt = mix(mix(0.72, 0.6, cd), 0.42, bm.z), flowerD = 0.015*(1.0 - bm.z)*(1.0 - mg);
-    float snowK = cd, snowLo = 0.42, outcrop = 0.0, glow = 0.0, strata = 0.0, cliffDim = mix(1.0, 0.5, bm.z);
+    // The temperate palette is also the fallback between island holds.
+    vec3 wet = mix(vec3(247,183,127)/255.,vec3(.98,.83,.64),wm);
+    vec3 sand = mix(vec3(255,226,155)/255.,vec3(1,.95,.78),wm);
+    vec3 grass = mix(vec3(157,221,79)/255.,vec3(.47,.88,.23),wm);
+    vec3 forest = mix(vec3(102,202,65)/255.,vec3(.18,.71,.4),wm);
+    vec3 rock = vec3(184,179,204)/255., snow = vec3(1), peak;
+    vec3 cliffA = vec3(223,136,105)/255., cliffB = vec3(255,178,117)/255.;
+    vec2 q = floor(p);
+    float region = noise(p*.016+40.);
+    float pebbles = st(smoothstep(.76,.82,region),2.);
+    vec3 pebC = mix(sand,rock,.35), pebWet = mix(wet,rock,.26);
+    vec3 patchC = vec3(187,232,81)/255.;
+    float patchK = st(smoothstep(.49,.59,noise(p*.042+9.)),2.);
+    vec3 flowerC = mix(vec3(1,.96,.7),vec3(1,.45,.41),step(.68,hash(floor(q*.2))));
+    // Reef, kelp, ember and mangrove coasts keep distinct rock and beach families.
+    sand = mix(sand,vec3(1,.96,.81),bm.x);
+    grass = mix(grass,vec3(.42,.90,.25),bm.x);
+    vec3 dark = vec3(.31,.27,.41);
+    wet = mix(mix(mix(wet,vec3(.55,.48,.56),bm.y),dark*.63,bm.z),vec3(.41,.27,.31),mg);
+    sand = mix(mix(mix(sand,rock,bm.y),dark,bm.z),vec3(.56,.39,.30),mg);
+    grass = mix(mix(mix(grass,vec3(.43,.67,.39),bm.y),vec3(.51,.39,.37),bm.z),vec3(.31,.65,.27),mg);
+    forest = mix(mix(forest,vec3(.16,.52,.39),max(mg,bm.y)),dark,bm.z);
+    rock = mix(rock,dark*1.22,bm.z);
+    cliffA = mix(mix(cliffA,vec3(.47,.4,.56),bm.y),dark*.85,bm.z);
+    cliffB = mix(mix(cliffB,rock,bm.y),vec3(.60,.39,.45),bm.z);
+    patchC = mix(patchC,grass*.91,max(mg,max(bm.z,bm.y)));
+    float beach = 0.062 + 0.046*region, rockAt = mix(mix(0.72, 0.6, cd), 0.42, bm.z), flowerD = 0.015*(1.0 - bm.z)*(1.0 - mg);
+    float snowK = cd, snowLo = 0.42, outcrop = 0.0, glow = 0.0, strata = 0.0;
     if (tw > 0.004){                                              // the island's theme over the region's colours
       vec4 pA = PAL(ti, 13), pB = PAL(ti, 14), pC = PAL(ti, 15);
-      vec3 jit = 1.0 + (vec3(hash(vec2(th.b*97.0, 1.0)), hash(vec2(th.b*97.0, 2.0)), hash(vec2(th.b*97.0, 3.0))) - 0.5)*0.1;   // this island's own shade
+      vec3 jit = 1.0 + (vec3(hash(vec2(th.b*97.0, 1.0)), hash(vec2(th.b*97.0, 2.0)), hash(vec2(th.b*97.0, 3.0))) - 0.5)*0.045;   // this island's own shade
       vec3 s1 = PAL(ti, 1).rgb, s2 = PAL(ti, 2).rgb;
       wet = mix(wet, PAL(ti, 0).rgb, tw);
-      sand = mix(sand, mix(s1, s2, step(1.0 - pA.w, hash(q + 2.0)))*jit, tw);
+      sand = mix(sand, mix(s1, s2, step(1.0 - pA.w*.42, det2))*jit, tw);
       grass = mix(grass, PAL(ti, 3).rgb*jit, tw); forest = mix(forest, PAL(ti, 5).rgb*jit, tw); rock = mix(rock, PAL(ti, 6).rgb, tw);
-      cliffA = mix(cliffA, PAL(ti, 7).rgb, tw); cliffB = mix(cliffB, PAL(ti, 8).rgb, tw); cliffDim = mix(cliffDim, 1.0, tw);
+      cliffA = mix(cliffA, PAL(ti, 7).rgb, tw); cliffB = mix(cliffB, PAL(ti, 8).rgb, tw);
       // a stretch of the coast beached in the other sand
       pebbles = mix(pebbles, st(smoothstep(0.86 - 0.5*pC.y, 0.9 - 0.5*pC.y, region), 2.0), tw);
-      pebC = mix(pebC, mix(s2, s1*0.92, step(0.6, hash(q)))*jit, tw); pebWet = mix(pebWet, PAL(ti, 0).rgb*0.9, tw);
+      pebC = mix(pebC, mix(s2, s1*0.92, step(.6,det2))*jit, tw); pebWet = mix(pebWet, PAL(ti, 0).rgb*0.9, tw);
       patchC = mix(patchC, PAL(ti, 4).rgb*jit, tw);
       patchK = mix(patchK, st(smoothstep(0.66 - 0.32*pA.y, 0.74 - 0.32*pA.y, noise(p*0.03 + 9.0)), 2.0)*0.9, tw);
       flowerC = mix(flowerC, mix(PAL(ti, 9).rgb, flowerC, step(0.8, hash(q + 13.0))), tw);
@@ -171,29 +169,48 @@ void main(){
     sand = mix(sand, pebC, pebbles);
     wet = mix(wet, pebWet, pebbles);
     grass = mix(grass, patchC, patchK);
-    // A strip of honey-coloured sand on temperate shores, between the surf and the grass.
-    float beachLight = (1.0 - max(max(cd, mg), bm.z))*(1.0 - pebbles);
-    col = mix(wet, sand, st(smoothstep(0.018, 0.04, hh), 2.0))*mix(vec3(1), vec3(1.13,0.95,0.74), beachLight);
-    float meadow = st(smoothstep(beach, beach + 0.04, hh), 2.0);
-    col = mix(col, grass*(0.9 + tex2*0.23)*vec3(.97,1.08,.97), meadow);
+    float frost = smoothstep(.38,.90,snowK);
+    wet = mix(wet,vec3(.65,.77,.98),frost);
+    sand = mix(sand,vec3(.84,.93,1),frost);
+    grass = mix(grass,snow,frost);
+    forest = mix(forest,vec3(.84,.93,1),frost);
+    cliffA = mix(cliffA,vec3(.65,.77,.98),frost);
+    cliffB = mix(cliffB,vec3(.85,.94,1),frost);
+    float shelf = hh-beach;
+    col = mix(wet,sand,step(.014,h)*.72+step(.035,hh)*.28);
+    float meadow = step(.024,shelf);
+    col = mix(col,grass,meadow);
+    // Paint a cut beneath turf and a thin seam where the face meets the sand.
+    vec3 seam = mix(cliffA,shadow,.32);
+    vec3 stepC = shelf < -.007 ? seam : shelf < .012 ? cliffA : cliffB;
+    if (shelf > -.016 && shelf < .024 && h > .035) col = stepC;
+    vec2 tile = floor(q/9.);
+    vec2 at = q - tile*9. - floor(vec2(hash(tile),hash(tile+4.))*5.) - 2.;
+    vec2 a = abs(at);
+    float roll = hash(tile+11.);
+    bool tuft = (a.x == 0. && a.y <= 1.) || (a.x == 1. && at.y == 1.) || (a.x == 2. && at.y == 0.);
+    bool star = a.x+a.y <= 1. || (a.x == 1. && at.y == 1.);
+    if (meadow > .0 && tuft && roll > .45) col *= vec3(.79,.92,.84);
+    if (shelf < -.018 && h > .021 && roll < .12 && frost < .4 && star) col = vec3(1,.47,.34);
+    if (shelf < -.018 && h > .021 && roll > .57 && a.x <= 1. && a.y == .0) col = mix(col,snow,.46);
     // rocky outcrops breaking through the turf
     col = mix(col, rock*(0.82 + det*0.36), outcrop*meadow*st(smoothstep(0.9 - outcrop*0.22, 0.94 - outcrop*0.22, noise(p*0.045 + 21.0) + det2*0.06), 2.0));
-    float flower = step(1.0 - flowerD, hash(q + 17.0))*step(beach + 0.05, hh)*step(hh, 0.34);   // meadow flowers
-    col = mix(col, flowerC, flower);
-    col = mix(col, forest*(0.8 + tex2*0.35), st(smoothstep(0.33, 0.40, hh), 2.0));
+    float flower = float(star && roll < flowerD*5.)*step(.046,shelf)*step(hh,.34);
+    col = mix(col,flowerC,flower);
+    col = mix(col,forest,st(smoothstep(.34,.40,hh),2.));
     vec3 rockC = mix(rock, mix(rock, cliffB, step(0.5, fract(hh*14.0 + det*0.5))), strata);   // strata on banded rock (mesa, chalk)
     col = mix(col, rockC*(0.85 + det*0.3), st(smoothstep(rockAt, rockAt + 0.06, hh), 2.0));
     col = mix(col, peak, st(smoothstep(mix(0.88, 0.74, snowK), mix(0.92, 0.78, snowK), hh), 2.0));
     col = mix(col, snow, st(snowK*smoothstep(snowLo, snowLo + 0.16, hh)*smoothstep(0.75, 0.95, n.z)*0.85, 2.0));
-    float cliff = st(smoothstep(0.8, 0.66, n.z)*smoothstep(0.05, 0.1, hh), 2.0);    // steep faces show bare, banded rock
-    col = mix(col, mix(cliffA, cliffB, st(fract(hh*28.0 + det*0.6), 2.0))*(0.9 + 0.2*hash(q))*cliffDim, cliff);
-    float avg = (H(p + vec2(5, 0)) + H(p - vec2(5, 0)) + H(p + vec2(0, 5)) + H(p - vec2(0, 5)))*0.25;
-    float ao = 0.62 + 0.38*st(clamp(1.0 - (avg - h)*6.0, 0.62, 1.0)*2.63 - 1.63, 3.0);
-    float diff = st(max(dot(n, uSun), 0.0), 4.0), tsh = st(terrainShadow(p, h)/0.8, 3.0)*0.8;   // stepped like the voxel faces
-    vec3 light = uAmb*ao*(0.8 + 0.2*n.z) + uSunC*diff*sunVis*(1.0 - tsh);
+    float cliff = (1.-smoothstep(.70,.87,n.z))*step(.05,hh);
+    float cut = fract(hh*(uChunky ? 6. : 9.) + det*.28);
+    col = mix(col,cut < .18 ? seam : cut < .65 ? cliffA : cliffB, st(cliff,2.));
+    float diff = st(clamp(dot(n,uSun)/uSun.z,0.,1.),uChunky ? 2. : 3.);
+    float tsh = st(terrainShadow(p,h),2.);
+    vec3 light = uAmb + uSunC*(.68+.32*diff)*sunVis;
+    shade = max(shade,.22*tsh);
     light += stL(pointLights(vec3(p, 0.0), n, false, 0.0), 3.0)*.55;
     col = mix(col*light,shadow*daylight,shade);
-    col += vec3(.06,.04,.09)*tsh*(1.0 - uNight);   // skylight along the foot of a cliff
     col += flowerC*flower*glow*(0.25 + 1.1*uNight);              // glowing caps on the fungal isles
     // a volcano's crater: a dip at the top of a tall ember-isle peak, its floor glowing lava that pulses slowly
     float lava = 0.0;
@@ -201,9 +218,7 @@ void main(){
       float wide = (H(p + vec2(10, 0)) + H(p - vec2(10, 0)) + H(p + vec2(0, 10)) + H(p - vec2(0, 10)))*0.25;
       lava = st(smoothstep(0.4, 0.7, bm.z)*smoothstep(0.05, 0.12, wide - h), 2.0);
     }
-    col = mix(col, mix(vec3(1.0, .42, .12), vec3(1.0, .72, .25), step(0.6, hash(floor(p*0.5 + uT*0.6))))*(0.85 + 0.15*sin(uT*1.7)), lava);
-    float wetk = smoothstep(0.035, 0.0, h);                     // wet sand glistens
-    col += uSunC*wetk*st(pow(max(dot(reflect(-uSun, n), normalize(vec3(0, .55, .85))), 0.0), 30.0), 2.0)*0.3*sunVis;
+    col = mix(col, mix(vec3(1.0, .42, .12), vec3(1.0, .72, .25), step(0.6, hash(floor(p*0.5 + uT*0.6))))*(uCalm ? .95 : .85 + .15*sin(uT*1.7)), lava);
   } else {
     float depth = -h;
     // Bend the terraces, not the shore. The depth and all collisions stay in the heightfield.
