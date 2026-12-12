@@ -37,6 +37,8 @@ html.touch .chat { bottom: calc(var(--tray) - 10px); width: min(22em, 62vw); }
 html.touch :is(.dock-btn, .dock-text, .chat-x, .chat-line .who) { min-height: 44px; min-width: 44px; }
 @media (orientation: portrait) {
   html.touch .chat { bottom: var(--tray); width: calc(100% - 130px); }
+  html.touch #stage:has(.extras > .tb) .chat:not(.open,.fishing) { bottom: calc(var(--tray) + 80px); }
+  html.touch #stage:has(.extras > .tb:nth-child(4)) .chat:not(.open,.fishing) { bottom: calc(var(--tray) + 148px); }
   html.touch .chat.open { bottom: calc(var(--tray) + 100px); width: calc(100% - 24px); }
   html.touch .chat.fishing:not(.open) { bottom: auto; top: 22%; }
   html.touch .dock { flex-wrap: wrap; }
@@ -71,6 +73,7 @@ html.touch :is(.dock-btn, .dock-text, .chat-x, .chat-line .who) { min-height: 44
 .board li .rank { width: 2em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 .board li:nth-child(-n+3) .rank { color: var(--gold); font-weight: 700; }
 .board li.me { background: var(--mint); border-radius: var(--r, 0.3em); }
+.board li.me .rank { color: var(--ink); }
 .leaders .mine { margin-top: 0.8em; }
 
 /* the dock stays small: the dot, who's online and Sign in; Chat shows on hover (and always on touch screens) */

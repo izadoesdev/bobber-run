@@ -14,8 +14,8 @@ export function BaitTag() {
   const bait = G.baitSel, chum = G.bait.chum || 0;
   return (
     <span class="bait-tag">
-      <span title="Bait (B to switch)"><Icon k={bait === 'none' ? 'rod' : bait} size="s" />{bait === 'none' ? 'No bait' : `×${G.bait[bait] || 0}`}<Key k="b" pad="RB" /></span>
-      {chum > 0 && <span title="Chum (C)"><Icon k="chum" size="s" />{chum}<Key k="c" /></span>}
+      <span title="Switch bait"><Icon k={bait === 'none' ? 'rod' : bait} size="s" />{bait === 'none' ? 'No bait' : `×${G.bait[bait] || 0}`}<Key k="b" pad="RB" /></span>
+      {chum > 0 && <span title="Use chum"><Icon k="chum" size="s" />{chum}<Key k="c" /></span>}
     </span>
   );
 }
@@ -37,9 +37,12 @@ function watchUi(): void {
  * see .pin in ui.css) rather than left/top, so following the sea every frame needs no layout or repaint. With left/top
  * the UI's whole layer was repainted and re-rastered 60 times a second, about a fifth of the game's CPU.
  */
-export function pin(x: number, y: number): { translate: string } {
+export function pin(x: number, y: number, inset = 0): { translate: string } {
   if (!watchingUi) watchUi();
-  return { translate: `${(x * uiSize.w / 100).toFixed(1)}px ${(y * uiSize.h / 100).toFixed(1)}px` };
+  const px = x * uiSize.w / 100, py = y * uiSize.h / 100;
+  const left = inset ? clamp(px, inset, uiSize.w - inset) : px;
+  const top = inset ? clamp(py, inset, uiSize.h - inset) : py;
+  return { translate: `${left.toFixed(1)}px ${top.toFixed(1)}px` };
 }
 /**
  * How much of a label at view % (x, y) shows: all of it inside the box [x0, x1] x [y0, y1], fading out over `band` %

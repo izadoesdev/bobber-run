@@ -49,8 +49,10 @@ function overHud(x: number, y: number): boolean {
   }
   return false;
 }
+// A held drag updates the course every frame, but the stage only moves when it resizes.
+let seaBounds: DOMRect | null = null;
 function seaPoint(x: number, y: number): [number, number] {
-  const r = canvas!.getBoundingClientRect();
+  const r = seaBounds ??= canvas!.getBoundingClientRect();
   return [G.cam.x + (x - r.left) / r.width * W, G.cam.y + (y - r.top) / r.height * H];
 }
 // two fingers on the sea pinch the zoom, scaled like the wheel (a 1.25x spread is one zoom step)
@@ -110,6 +112,7 @@ let layer: HTMLDivElement | null = null;
 export function initTouch(): void {
   canvas = document.getElementById('screen') as HTMLCanvasElement | null;
   if (!canvas?.parentElement) return;
+  new ResizeObserver(() => { seaBounds = null; }).observe(canvas);
   document.documentElement.classList.toggle('touch', touch);
   addEventListener('pointerdown', e => setTouch(e.pointerType !== 'mouse'), { capture: true });
   canvas.addEventListener('pointerdown', onSeaDown);

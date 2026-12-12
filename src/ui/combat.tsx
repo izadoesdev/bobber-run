@@ -125,7 +125,7 @@ function Pips() {
     const t = Math.min(dx ? ((dx > 0 ? 95 : 5) - bx) * W / dx : Infinity, dy ? ((dy > 0 ? 90 : 12) - by) * H / dy : Infinity);
     const px = bx + dx / W * t, py = by + dy / H * t, far = Math.round(Math.hypot(p.x - b.x, p.y - b.y) / 10);
     out.push(
-      <div key={p.id} class="threat-pip" style={pin(px, py)} title={`${p.mood === 'shadow' ? 'A sail' : cap(p.name)}, ${far} m`}>
+      <div key={p.id} class="threat-pip" style={pin(px, py, 42)} title={`${p.mood === 'shadow' ? 'A sail' : cap(p.name)}, ${far} m`}>
         <svg viewBox="-10 -10 20 20" style={{ rotate: `${Math.round(a * 180 / Math.PI)}deg` }}><path d="M9 0 L-5 -6 L-2 0 L-5 6 Z" fill={flagCol(p)} stroke="#fffefc" stroke-width="1.6" stroke-linejoin="round" /></svg>
         <span>{far} m</span>
       </div>,

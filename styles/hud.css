@@ -148,7 +148,7 @@
 .fishtip > span { display: block; }
 .fishtip.hot > span { background: var(--golden); }
 .captions-stack { bottom: calc(var(--tray) + 18px); }
-.touch .captions-stack:not(:has(~ .fishdial)) { bottom: calc(var(--tray) + 96px); }
+.touch .captions-stack:where(:not(:has(~ .fishdial))) { bottom: calc(var(--tray) + 96px); }
 .captions-stack:has(~ .fishdial) { bottom: calc(var(--dial-y) + var(--dial-h) + 110px); }
 .caption { padding: 4px 10px; margin-bottom: 6px; }
 .card { position: absolute; bottom: calc(max(50px, 3rem) + var(--bottom)); left: 50%; transform: translateX(-50%); width: min(560px, 94vw); max-height: 45vh; overflow: auto; display: flex; gap: 16px; align-items: safe center; padding: 20px; pointer-events: auto; }
@@ -159,6 +159,7 @@
 .card .title { overflow-wrap: anywhere; }
 .card .stars { font-size: .7em; }
 .card ~ .captions-stack { bottom: calc(45vh + 46px); }
+.touch .card ~ .captions-stack { bottom: calc(var(--tray) + 40vh + 104px); }
 #ui:has(.fishdial) { --dial-y: calc(var(--bottom) + max(60px, 3.75rem)); }
 
 .cat-dot { width: 24px; height: 22px; display: inline-block; flex: none; background: var(--ink);
@@ -176,6 +177,7 @@
 .tb .icon, .tglyph { width: 26px; height: 26px; }
 .tbadge { font: 800 .8125rem/1.1 var(--font-body); position: absolute; top: -7px; right: 0; min-width: 24px; height: 24px; padding: 2px; background: var(--lime); color: var(--ink); border: 2px solid var(--ink); border-radius: 20px; }
 .tact, .tcorner { right: calc(var(--right) + 16px); bottom: max(23px,var(--bottom)); }
+.tact { align-items: flex-end; }
 .tcorner.top { top: calc(var(--top) + 12px); bottom: auto; }
 .extras { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 9px; max-width: min(330px, 100vw - 135px); }
 .extras .tb { flex: 0 0 auto; min-width: 56px; max-width: 100px; min-height: 56px; border-radius: 18px; font-size: clamp(12px, .8125rem, 16px); }
@@ -205,7 +207,9 @@
   .toasts { top: calc(var(--top) + 144px); max-width: 90%; }
   .toasts.low { top: calc(var(--top) + 10px); }
   .speech { bottom: calc(var(--tray) + 100px); max-height: 26vh; overflow-y: auto; }
-  .touch .plaque { max-width: var(--dial-w); padding: 4px 8px; }
+  .touch .plaque { max-width: var(--dial-w); padding: 4px 8px; gap: 4px; }
+  .touch .plaque .grow { display: none; }
+  .touch .plaque .right { margin-left: auto; }
   .touch .plaque .title { font-size: 1rem; }
   .card { padding: 12px; gap: 10px; max-height: 40vh; bottom: calc(var(--tray) + 100px); }
   .card .specimen { width: 26%; height: 100px; }
@@ -214,6 +218,7 @@
 }
 @media (max-width: 850px) and (orientation: portrait) {
   .tact { bottom: var(--tray); }
+  .crew-call { top: 10px; }
   .touch #touch { --tray: calc(93px + max(23px,var(--bottom))); }
   .touch #ui:has(.fishdial) { --dial-x: 36%; --dial-y: calc(var(--tray) + 46px); }
   .touch .fishtip { left: 50%; }
@@ -235,7 +240,7 @@
   .tact, .tbar { bottom: max(12px,var(--bottom)); }
   .extras { max-width: 29vw; }
   .extras .tb { min-width: 50px; }
-  .touch .captions-stack:not(:has(~ .fishdial)) { bottom: 8px; font-size: var(--fs-s); }
+  .touch .captions-stack:where(:not(:has(~ .fishdial))) { bottom: max(8px,var(--bottom)); font-size: var(--fs-s); }
   .touch .card ~ .captions-stack { top: 10px; bottom: auto; }
   .toasts { top: calc(var(--top) + 10px); max-width: 43vw; left: 59%; }
   .speech { bottom: 12px; left: 51%; width: 34vw; max-height: 43vh; padding: 8px; }
