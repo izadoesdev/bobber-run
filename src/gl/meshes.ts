@@ -16,7 +16,11 @@ const VERT = 10;
 /** Instance layout (12 floats, 48 bytes), shared by every mesh: x, y, yaw, scale | z, pitch, roll, glow | r, g, b, clear. */
 export const INST = 12;
 /** Voxel models are indexed (4 vertices per face, shared by its two triangles); the per-frame dynamic mesh is not. */
-export interface Mesh { vao: WebGLVertexArrayObject; vbo: WebGLBuffer; ibo: WebGLBuffer | null; count: number; itype: GLenum }
+export interface Mesh {
+  vao: WebGLVertexArrayObject; vbo: WebGLBuffer; ibo: WebGLBuffer | null; count: number; itype: GLenum;
+  /** Origin-centred bounding sphere (before instance scale), and instance offset currently in the VAO. */
+  radius: number; first: number;
+}
 interface Geometry { verts: Float32Array; idx: Uint16Array | Uint32Array }
 
 let gl: WebGL2RenderingContext, instBuf: WebGLBuffer;
@@ -68,7 +72,10 @@ function upload(data: Float32Array, idx: Uint16Array | Uint32Array | null, dynam
     gl.vertexAttribDivisor(3 + k, 1);
   }
   gl.bindVertexArray(null);
-  return { vao, vbo, ibo, count: idx ? idx.length : data.length / VERT, itype: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+  let r2 = 0;
+  if (!dynamic) for (let i = 0; i < data.length; i += VERT) r2 = Math.max(r2, data[i] ** 2 + data[i + 1] ** 2 + data[i + 2] ** 2);
+  return { vao, vbo, ibo, count: idx ? idx.length : data.length / VERT, itype: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
+    radius: Math.sqrt(r2), first: 0 };
 }
 // replace a dynamic mesh's vertices with the first n floats of data
 function refill(mesh: Mesh, data: Float32Array, n: number): void {
@@ -86,11 +93,13 @@ export function uploadInstances(inst: Float32Array, n: number): void {
 export function drawInstances(mesh: Mesh, first: number, n: number): void {
   if (!n || !mesh.count) return;
   gl.bindVertexArray(mesh.vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
-  for (let k = 0; k < 3; k++) gl.vertexAttribPointer(3 + k, 4, gl.FLOAT, false, INST * 4, (first * INST + k * 4) * 4);
+  if (mesh.first !== first) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+    for (let k = 0; k < 3; k++) gl.vertexAttribPointer(3 + k, 4, gl.FLOAT, false, INST * 4, (first * INST + k * 4) * 4);
+    mesh.first = first;
+  }
   if (mesh.ibo) gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, mesh.itype, 0, n);
   else gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.count, n);
-  gl.bindVertexArray(null);
 }
 const cache = new Map<string, Mesh>();
 let gen = 0;                                      // bumped when a lost GL context comes back and every mesh must rebuild

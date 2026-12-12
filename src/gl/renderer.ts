@@ -121,6 +121,7 @@ function setupGL(): void {
   gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, PART_STRIDE * 4, 32);
   gl.bindVertexArray(null);
   MS.init(gl, gl.createBuffer()); MS.reset();
+  for (const pool of POOLS) pool.clear();
   palTex = paletteTexture();
   field = null; frame = null;
 }
@@ -537,6 +538,15 @@ function inst(mesh: MS.Mesh, x: number, y: number, yaw = 0, scale = 1, z = 0, pi
   const pool = POOLS[noShadow ? 1 : 0];
   let e = pool.get(mesh);
   if (!e) { e = { mesh, arr: new Float32Array(MS.INST * 32), n: 0, first: 0 }; pool.set(mesh, e); }
+  // Orthographic view: projecting y-z stretches a sphere by sqrt(2). Offscreen casters can still
+  // reach the view, including the shadow filter's two-texel taps. Keep pool ordering for depth ties.
+  const r = mesh.radius * Math.abs(scale), dx = x - CAM[0], dy = y - CAM[1];
+  if (dx < -r - 1 || dx > CAM[2] + r + 1 || dy - z < -r * Math.SQRT2 - 1 || dy - z > CAM[3] + r * Math.SQRT2 + 1) {
+    if (noShadow) return;
+    const top = Math.max(0, z + r), sx = SHXY[0] * top, sy = SHXY[1] * top, margin = r + shadowPad;
+    if (dx - Math.min(0, sx) < -margin || dx - Math.max(0, sx) > CAM[2] + margin ||
+        dy - Math.min(0, sy) < -margin || dy - Math.max(0, sy) > CAM[3] + margin) return;
+  }
   const A = e.arr = room(e.arr, (e.n + 1) * MS.INST), o = e.n * MS.INST, mono = typeof tint === 'number';
   A[o] = x; A[o + 1] = y; A[o + 2] = yaw; A[o + 3] = scale;
   A[o + 4] = z; A[o + 5] = pitch; A[o + 6] = roll; A[o + 7] = glow;
@@ -1588,6 +1598,7 @@ function neighboursIn(tx: number, ty: number): boolean {
 // ---------- frame ----------
 // per-frame rectangles in world units, reused: the camera CAM, the foam/shadow buffers HR and the heights texture HT (x, y, w, h)
 const CAM = [0, 0, 0, 0], HR = [0, 0, 0, 0], HT = [0, 0, 0, 0], SHXY = [0, 0];
+let shadowPad = 0;
 const viewPois: Poi[] = [], lightPois: Poi[] = [];
 // other players' boats, gathered once per frame
 const fleet: Sailor[] = [];
@@ -1599,7 +1610,7 @@ function uploadPools(): void {
   for (const P of POOLS) P.forEach(e => { n += e.n; });
   if (n * MS.INST > packed.length) { let L = packed.length; while (L < n * MS.INST) L *= 2; packed = new Float32Array(L); }
   let at = 0;
-  for (const P of POOLS) P.forEach(e => { e.first = at; packed.set(e.arr.subarray(0, e.n * MS.INST), at * MS.INST); at += e.n; });
+  for (const P of POOLS) P.forEach(e => { if (e.n) { e.first = at; packed.set(e.arr.subarray(0, e.n * MS.INST), at * MS.INST); at += e.n; } });
   dynFirst = at; packed.set(DYN, at * MS.INST); at++;
   MS.uploadInstances(packed, at);
 }
@@ -1705,10 +1716,10 @@ function drawFrame(alpha: number): void {
   gatherSites(pcx, pcy, viewReach(160));
   hotspotsNear(pcx, pcy, viewReach(40), signs);
   easeAtmos(pcx, pcy); nightK = E.dk; signScale();
+  shadowPad = 2 * fs;
+  SHXY[0] = E.sun[0] / Math.max(0.25, E.sun[2]); SHXY[1] = E.sun[1] / Math.max(0.25, E.sun[2]);   // shadow offset per unit height
   buildScene(bs, pois, camX, camY);
   const Lt = lightsFor(bs, poisNear(pcx, pcy, viewReach(200), lightPois), E.dk);
-  SHXY[0] = E.sun[0] / Math.max(0.25, E.sun[2]); SHXY[1] = E.sun[1] / Math.max(0.25, E.sun[2]);   // shadow offset per unit height
-  gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
   // 1. object shadows projected onto the ground plane (only the part of the field in use is cleared)
   const fw = Math.ceil(((CAM[2] + PAD * 2 + SNAP) / fs + 2) * FR), fh = Math.ceil(((CAM[3] + PAD * 2 + SNAP) / fs + 2) * FR);
   gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, fw, fh);
@@ -1722,7 +1733,7 @@ function drawFrame(alpha: number): void {
   into(F.foam); gl.clear(gl.COLOR_BUFFER_BIT);
   gl.disable(gl.SCISSOR_TEST);
   const nf = foamPoints(bs);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  gl.blendFunc(gl.ONE, gl.ONE);
   gl.useProgram(PG.foam.p); U4(PG.foam, 'uHR', HR); U1(PG.foam, 'uPx', FR / fs);
   gl.bindVertexArray(foamVao); gl.bindBuffer(gl.ARRAY_BUFFER, foamBuf);
   if (nf) { gl.bufferData(gl.ARRAY_BUFFER, foamArr, gl.STREAM_DRAW, 0, nf * FOAM_STRIDE); gl.drawArrays(gl.POINTS, 0, nf); }
@@ -1750,17 +1761,19 @@ function drawFrame(alpha: number): void {
     gl.bindVertexArray(beamVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, Lt.nb);
     gl.disable(gl.BLEND);
   }
-  gl.depthMask(true);
   // particles blend over the colour but leave alpha (the solid-voxel mask for the outline) alone; glow adds
-  gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
   partPoints();
-  const pp = PG.part;
-  gl.useProgram(pp.p); U4(pp, 'uCam', CAM); U1(pp, 'uPpu', w / CAM[2]); sunUniforms(pp, E); styleUniforms(pp);
-  gl.bindVertexArray(partVao); gl.bindBuffer(gl.ARRAY_BUFFER, partBuf);
-  if (pN) gl.bufferData(gl.ARRAY_BUFFER, partArr, gl.STREAM_DRAW, 0, pN * PART_STRIDE);
-  gl.drawArrays(gl.POINTS, 0, blendN);
-  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); gl.drawArrays(gl.POINTS, blendN, glowN);
-  gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
+  if (pN) {
+    const pp = PG.part;
+    gl.useProgram(pp.p); U4(pp, 'uCam', CAM); U1(pp, 'uPpu', w / CAM[2]); sunUniforms(pp, E); styleUniforms(pp);
+    gl.bindVertexArray(partVao); gl.bindBuffer(gl.ARRAY_BUFFER, partBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, partArr, gl.STREAM_DRAW, 0, pN * PART_STRIDE);
+    gl.enable(gl.BLEND);
+    if (blendN) { gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.drawArrays(gl.POINTS, 0, blendN); }
+    if (glowN) { gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); gl.drawArrays(gl.POINTS, blendN, glowN); }
+    gl.disable(gl.BLEND);
+  }
+  gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
   if (FB.ms) {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, FB.ms.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, FB.scene.fb);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
