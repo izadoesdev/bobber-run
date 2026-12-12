@@ -69,6 +69,25 @@ function pier(V: Vox, u0: number, u1: number, w: number, z: number): void {
   for (let u = u0 + 2; u <= u1; u += 7) for (const v of [-w - 1, w + 1]) V.box(u, u, v, v, 0, z + 1, M.post);
   for (const v of [-w - 1, w + 1]) V.box(u1, u1, v, v, 0, z + 1, M.post);
   for (const u of [u0 + 9, u0 + 18]) if (u < u1) bollard(V, u, -w, z + 1);
+  // All three trading piers share the same signal: a dipping line of pennants and striped pile caps.
+  const v = -w - 1;
+  for (const u of [u1 - 21, u1 - 3]) {
+    V.box(u, u, v, v, 0, z + 11, M.post);
+    V.set(u, v, z + 11, L.lit);
+  }
+  for (let i = 0; i <= 18; i++) {
+    const u = u1 - 21 + i, h = z + 10 - Math.round(Math.sin(i * Math.PI / 18) * 2);
+    V.set(u, v, h, M.iron);
+    if (i % 4 === 2) {
+      const cloth = [M.redp, M.white, M.flag, L.awnB, M.redp][(i - 2) / 4];
+      V.box(u - 1, u + 1, v, v, h - 2, h - 1, cloth);
+      V.set(u, v, h - 3, cloth);
+    }
+  }
+  for (const side of [v, -v]) {
+    V.box(u1, u1, side, side, z, z + 3, M.white);
+    V.set(u1, side, z + 2, M.redp);
+  }
 }
 /** A small rowing skiff moored alongside, bow +u. */
 export function skiff(V: Vox, u0: number, v: number, paint: number): void {

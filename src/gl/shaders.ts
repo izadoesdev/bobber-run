@@ -80,9 +80,7 @@ float glintPix(vec2 pc){                       // pc: world pixel index; twinkle
   return all(equal(gp, pc)) ? step(1.0 - 0.115*min(1.0, uPx*uPx), r)*tw : 0.0; }   // zoomed out, fewer glints per pixel
 float glints(vec2 p, float pw){
   if (uPx <= 0.0) return sparkle(p, pw);
-  vec2 pc = worldPix(); float g = glintPix(pc);
-  float arm = max(max(glintPix(pc + vec2(1, 0)), glintPix(pc - vec2(1, 0))), max(glintPix(pc + vec2(0, 1)), glintPix(pc - vec2(0, 1))));
-  return (g + step(0.995, arm)*0.25)*0.8; }
+  return glintPix(worldPix())*0.72; }
 // The sea floor where the water is clear, one detail per world pixel: rippled sand, rocks, seagrass or kelp that
 // sways with the swell, and clumps of coral in warm water. Alpha: how much more it shows through the water than sand
 // (coral and weed reach up toward the light).
@@ -203,9 +201,11 @@ void main(){
     sand = mix(sand, pebC, pebbles);
     wet = mix(wet, pebWet, pebbles);
     grass = mix(grass, patchC, patchK);
-    col = mix(wet, sand, st(smoothstep(0.02, 0.045, hh), 2.0));
+    // A strip of honey-coloured sand on temperate shores, between the surf and the grass.
+    float beachLight = (1.0 - max(max(cd, mg), bm.z))*(1.0 - pebbles);
+    col = mix(wet, sand, st(smoothstep(0.018, 0.04, hh), 2.0))*mix(vec3(1), vec3(1.13,0.95,0.74), beachLight);
     float meadow = st(smoothstep(beach, beach + 0.04, hh), 2.0);
-    col = mix(col, grass*(0.85 + tex2*0.3), meadow);
+    col = mix(col, grass*(0.9 + tex2*0.23)*vec3(.97,1.08,.97), meadow);
     // rocky outcrops breaking through the turf
     col = mix(col, rock*(0.82 + det*0.36), outcrop*meadow*st(smoothstep(0.9 - outcrop*0.22, 0.94 - outcrop*0.22, noise(p*0.045 + 21.0) + det2*0.06), 2.0));
     float flower = step(1.0 - flowerD, hash(q + 17.0))*step(beach + 0.05, hh)*step(hh, 0.34);   // meadow flowers
@@ -223,6 +223,7 @@ void main(){
     vec3 light = uAmb*ao*(0.8 + 0.2*n.z) + uSunC*diff*sunVis*(1.0 - tsh);
     light += stL(pointLights(vec3(p, 0.0), n), 5.0);
     col *= light;
+    col += vec3(.06,.04,.09)*tsh*(1.0 - uNight);   // skylight along the foot of a cliff
     col += flowerC*flower*glow*(0.25 + 1.1*uNight);              // glowing caps on the fungal isles
     // a volcano's crater: a dip at the top of a tall ember-isle peak, its floor glowing lava that pulses slowly
     float lava = 0.0;
@@ -255,9 +256,9 @@ void main(){
       float d = length(f + 0.5 - (floor(vec2(hash(id + 5.3), hash(id + 9.1))*5.0) + 1.5));
       splash = step(hash(id + 1.3), 0.14*uRain)*step(abs(d - ph*2.2), 0.45)*(1.0 - ph*1.8)*step(ph, 0.5);   // a plink that opens to a tiny cross and is gone
     }
-    vec3 shallowC = mix(mix(vec3(.34,.66,.70), vec3(.24,.80,.78), wm), vec3(.40,.56,.62), cd);
-    vec3 midC     = mix(mix(vec3(.17,.43,.55), vec3(.07,.53,.62), wm), vec3(.22,.36,.46), cd);
-    vec3 deepC    = mix(mix(vec3(.07,.22,.35), vec3(.03,.27,.42), wm), vec3(.10,.18,.27), cd);
+    vec3 shallowC = mix(mix(vec3(.20,.80,.66), vec3(.17,.91,.71), wm), vec3(.40,.64,.72), cd);
+    vec3 midC     = mix(mix(vec3(.075,.48,.53), vec3(.06,.58,.59), wm), vec3(.19,.38,.53), cd);
+    vec3 deepC    = mix(mix(vec3(.055,.215,.41), vec3(.03,.28,.46), wm), vec3(.10,.18,.31), cd);
     // biomes: turquoise lagoons over reefs, dark green-teal over kelp, inky blue around the ember isles
     shallowC = mix(mix(mix(shallowC, vec3(.30,.86,.82), bm.x), vec3(.22,.44,.40), bm.y), vec3(.24,.46,.56), bm.z);
     midC = mix(mix(mix(midC, vec3(.09,.60,.68), bm.x), vec3(.11,.34,.37), bm.y), vec3(.09,.28,.40), bm.z);
@@ -274,16 +275,20 @@ void main(){
     }
     // depth reads as a few flat bands of colour, like a hand-painted chart; trenches and holes go darker still
     float vd = seaDepth(p, depth);
-    vec3 wc = mix(midC, shallowC, st(smoothstep(0.2, 0.0, vd), 3.0));
-    wc = mix(deepC, wc, st(smoothstep(0.55, 0.12, vd), 3.0));
+    vec3 wc = mix(midC, shallowC, st(1.0 - smoothstep(0.04, 0.27, vd), 4.0));
+    wc = mix(deepC, wc, st(1.0 - smoothstep(0.17, 0.52, vd), 4.0));
     wc *= mix(1.0, 0.6, st(smoothstep(0.6, 1.15, vd), 3.0));
     float clr = max(wm, bm.x);
     float clarity = st(exp(-vd*mix(mix(7.5, 5.5, wm), 4.6, bm.x)), 4.0)*mix(0.72, 0.9, clr)*mix(1.0, 0.72, bm.y)*mix(1.0, 0.45, mg)*clarK;   // tropical water and reefs are clearer, mangrove water murky
     if (clarity > 0.0){
       vec4 bed = seabed(p, depth, wm, cd, bm, mg);
-      wc = mix(wc, bed.rgb*(0.72 + 0.6*st(caustic(p + n.xy*4.0), 2.0)*(1.0 - uNight)*(1.0 - cloud*0.5))*vec3(0.78, 0.96, 0.96), min(0.92, clarity + bed.a));
+      wc = mix(wc, bed.rgb*(0.68 + 0.66*st(caustic(p + n.xy*4.0), 2.0)*(1.0 - uNight)*(1.0 - cloud*0.5))*vec3(0.68, 1.0, 0.95), min(0.84, clarity*0.85 + bed.a));
     }
-    wc *= 0.9 + 0.2*st(fbm(p*0.018 + vec2(uT*0.01, 0.0)), 3.0);        // broad blotches of lighter and darker water
+    // Broken brush strokes of reflected sky. World-anchored; leave the foreground readable at wide zoom.
+    float swell = noise(p*vec2(.037,.092) + uWD*uWT*.09);
+    float fleck = noise(p*vec2(.115,.47) + vec2(swell*1.7,uWT*.38));
+    float crest = st(smoothstep(.71,.94, fleck*.74 + swell*.26), 3.0)*smoothstep(.01,.10,depth);
+    wc *= .90 + .18*st(swell, 3.0);
     vec3 V = normalize(vec3(0.0, 0.55, 0.85));
     vec3 Rv = reflect(-V, n);
     float fres = 0.06 + 0.94*pow(1.0 - max(dot(n, V), 0.0), 5.0);
@@ -298,17 +303,23 @@ void main(){
     float sd = max(dot(reflect(-uSun, nS), V), 0.0);
     col += uSunC*st(pow(sd, 36.0), 2.0)*0.7*sunVis*(1.0 - tsh);
     float golden = smoothstep(0.62, 0.36, uSun.z)*(1.0 - uNight);             // low sun: warm sheen across the water
+    float lane = 1.0 - smoothstep(.0,.38,abs(vUV.x - .5 - uSun.x*.36 + (swell-.5)*.22));
+    vec3 gleam = mix(uSky, vec3(.28,.75,1.0), uNight);
+    col += gleam*crest*(.08 + .085*uWind + .12*lane)*sunVis*min(1.0,1.25/pw);
+    col += vec3(.97,.36,.16)*golden*lane*sunVis*(.12 + .52*crest);
+    col += vec3(.018,.055,.095)*uNight*(.4 + .6*lane);
     col += uSunC*golden*st(pow(sd, 30.0), 3.0)*1.3*sunVis;
     col += uSunC*glints(p, pw)*(0.35 + 0.65*smoothstep(0.55, 0.95, sd))*2.2*(1.0 - glintSh*0.6)*(1.0 - cloud*0.55)*(1.0 - tsh)*smoothstep(0.04, 0.2, depth)*(1.0 - cloud*0.6);
     col += Lp*st(pow(max(dot(reflect(-normalize(vec3(0.0, -0.3, 1.0)), nS), V), 0.0), 12.0), 4.0)*0.35;   // warm glints in the lamp pool
     float edge = smoothstep(0.03, 0.0, depth);
-    float roll = sin(depth*150.0 - uT*2.3 + fbm(p*0.05)*8.0);
-    float breakers = smoothstep(0.55, 0.95, roll)*smoothstep(0.11, 0.015, depth);
-    float caps = smoothstep(0.74, 0.84, fbm(p*0.09 + uWD*uT*0.6))*smoothstep(0.35, 0.9, uWind)*smoothstep(0.05, 0.2, depth);
-    float foam = clamp(edge + breakers*0.75 + caps*0.9 + fo.r*1.2, 0.0, 1.0);
+    float roll = sin(depth*123.0 + uWT*1.8 + swell*3.4);
+    float breakers = smoothstep(.70,.96,roll)*(1.0 - smoothstep(.03,.135,depth))*(.38 + fleck);
+    float caps = crest*smoothstep(.45,.95,uWind);
+    float foam = clamp(edge + breakers*.93 + caps*.62 + fo.r*1.45, 0.0, 1.0);
     foam *= 0.55 + 0.45*noise(p*0.9 + uT*0.3);
     foam = uPx > 0.0 ? st(smoothstep(0.12, 0.7, foam), 2.0) : foam;   // crisp pixel foam: solid, half (dithered) or none
-    vec3 foamC = vec3(0.95, 0.98, 0.98)*(uAmb*1.1 + uSunC*sunVis*0.85 + Lp);
+    vec3 foamC = vec3(0.90, 1.05, 1.06)*(uAmb*1.15 + uSunC*sunVis*0.95 + Lp);
+    col += vec3(.03,.18,.15)*min(fo.r,1.0)*(1.0 - foam); // jade water under the wash
     col = mix(col, foamC, foam);
     col = mix(col, foamC, splash*0.45);                               // rain rings
     // shelves of sea ice along the far northern shores, with a crack here and there
@@ -502,23 +513,23 @@ void main(){
     vec2 tx = 1.0/vec2(textureSize(uScene, 0));
     float nb = max(max(texture(uScene, tuv + vec2(tx.x, 0)).a, texture(uScene, tuv - vec2(tx.x, 0)).a), max(texture(uScene, tuv + vec2(0, tx.y)).a, texture(uScene, tuv - vec2(0, tx.y)).a));
     float edge = step(0.5, nb)*step(s0.a, 0.35)*smoothstep(0.5, 1.0, nb);
-    c = mix(c, c*vec3(0.36, 0.42, 0.48), edge*uInk);
+    c = mix(c, vec3(.012,.036,.071) + c*vec3(.20,.25,.31), edge*uInk);
   }
   if (uBloomK > 0.0) c += texture(uBloom, tuv).rgb*uBloomK;
   if (uFogC.a > 0.01){                                                  // fog banks drifting over fjords and bogs, never over the boat
     vec2 wp = uCam.xy + vec2(uv.x, 1.0 - uv.y)*uCam.zw;
     float f = fbm(wp*0.0045 + vec2(uT*0.011, uT*0.004)) + (fbm(wp*0.022 - uT*0.04) - 0.5)*0.45;   // banks with wispy edges
-    float bank = smoothstep(0.3, 0.9, f);
+    float bank = st(smoothstep(0.3, 0.9, f), 6.0);
     float open = smoothstep(0.08, 0.4, length((uv - 0.5)*vec2(1.6, 1.0)));
-    c = mix(c, uFogC.rgb, uFogC.a*bank*bank*open*0.4);
+    c = mix(c, uFogC.rgb, uFogC.a*bank*bank*open*.42*(1.0 - s0.a*.62));
   }
   if (uHazeC.a > 0.01) c = mix(c, uHazeC.rgb, uHazeC.a*(0.04 + 0.08*uv.y));   // warm haze, thicker toward the horizon
   if (uRain > 0.01){
     // wet light: cooler and a little flatter, rather than a grey wash
     float lr = dot(c, vec3(0.299, 0.587, 0.114));
-    c = mix(c, vec3(lr), 0.2*uRain)*mix(vec3(1.0), vec3(0.9, 0.95, 1.02), uRain);
+    c = mix(c, vec3(lr), 0.12*uRain)*mix(vec3(1.0), vec3(0.88, 0.98, 1.13), uRain);
     vec2 wp = uCam.xy + vec2(uv.x, 1.0 - uv.y)*uCam.zw;              // the world point under this pixel
-    c = mix(c, vec3(0.84, 0.9, 0.96), rainDrops(wp, uDrops));
+    c = mix(c, vec3(0.77, 0.94, 1.0), rainDrops(wp, uDrops)*(1.0 - s0.a*.5));
   }
   c *= uExp*uTint;
   float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, uSat);
