@@ -302,12 +302,14 @@ function drawRegionNames(ctx: Ctx, w: number, h: number, wx0: number, wy0: numbe
     // keep the name, and the padlock note under a closed region, whole on the chart
     const half = Math.max(ctx.measureText(name).width / 2 + 4 * u, why ? tw / 2 + 8 * u : 0);
     if (half * 2 <= w) x = clamp(x, half, w - half);
-    // A centred chart often puts the region name directly over the boat and her harbour label.
-    const bx = (G.boat.x - wx0) / wpp, by = (G.boat.y - wy0) / wpp;
+    // A centred chart often puts the region name directly over the boat and her harbour label: move it to whichever
+    // side of the boat still fits on the chart, and never past the top or bottom edge
+    const bx = (G.boat.x - wx0) / wpp, by = (G.boat.y - wy0) / wpp, top = 15 * u, bottom = h - (why ? 30 : 15) * u;
     if (Math.abs(x - bx) < half + 48 * u && Math.abs(y - by) < 44 * u) {
-      y = by > h * 0.55 ? by - 56 * u : by + 56 * u;
+      const above = by - 56 * u, below = by + 56 * u;
+      y = by > h * 0.55 ? (above >= top ? above : below) : (below <= bottom ? below : above);
     }
-    y = clamp(y, 15 * u, h - (why ? 30 : 15) * u);           // nor off the top or bottom edge
+    y = clamp(y, top, bottom);
     ctx.lineJoin = 'round'; ctx.lineWidth = 4 * u; ctx.strokeStyle = '#fff7dc'; ctx.strokeText(name, x, y);
     ctx.fillStyle = open ? '#154456' : COL.ink; ctx.fillText(name, x, y);
     if (open) continue;
