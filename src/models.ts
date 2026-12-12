@@ -136,7 +136,7 @@ export interface HullSpec {
   /** hull side, waterline band and gunwale materials */
   paint: number; stripe?: number; gun?: number;
   deckFrom?: number; deckZ?: number; floorMat?: number; sternPow?: number; transom?: number;
-  /** modern hulls: entry 0 is a round working bow, 1 a sharp V; rake is how far the stem leans out at the top */
+  /** entry -1 is a blunt wedge, 0 a round working bow, 1 a sharp V; rake is how far the stem leans out at the top */
   entry?: number; rake?: number;
   /** a boot stripe just above the waterline, and the flush deck's material (planks if unset) */
   boot?: number; deckMat?: number;
@@ -224,12 +224,12 @@ const SKIFF = lazyVox(() => {
   return V.finalize();
 });
 
-// a classic motor launch: a dark hull with varnished teak decks and gunwales, a little cabin with a raked windscreen,
+// a classic motor launch: a mint hull with varnished teak decks, a little cabin with a raked windscreen,
 // and a red-and-white striped awning on brass posts over the cockpit aft, with cushioned seats under it
 const LAUNCH = lazyVox(() => {
   const V = new Vox(-21, 21, -12, 12, 19);
-  buildHull(V, { HL: 17.5, HB: 7, HZ: 6, paint: Y.green, stripe: Y.green, gun: Y.teak, boot: M.white, deckFrom: 8, deckZ: 3, floorMat: Y.teak, deckMat: Y.teak, transom: 0.9, sternPow: 6 });
-  cabin(V, { u0: 1, u1: 8, hv: 4, z0: 7, z1: 9, rake: 2, win: [8, 9], roof: Y.teak, rim: M.white });
+  buildHull(V, { HL: 17.5, HB: 7, HZ: 6, paint: Y.green, stripe: Y.green, gun: M.white, boot: M.white, deckFrom: 8, deckZ: 3, floorMat: Y.teak, deckMat: Y.teak, transom: 0.9, sternPow: 6 });
+  cabin(V, { u0: 1, u1: 8, hv: 4, z0: 7, z1: 9, rake: 2, win: [8, 9], roof: M.white, rim: M.white });
   V.set(5, 1, 10, M.gilt); V.set(6, 1, 10, M.gilt);                                        // the brass horn
   for (const side of [-1, 1]) {
     lifeRing(V, 3, side * 5, 7);
@@ -237,10 +237,11 @@ const LAUNCH = lazyVox(() => {
     for (const u of [-13, -5]) V.box(u, u, side * 5, side * 5, 5, 9, M.gilt);              // awning posts
   }
   V.box(-13, -13, -4, 4, 4, 4, M.seat);                                                     // the stern bench
-  for (let u = -14; u <= -4; u++) for (let v = -6; v <= 6; v++) {                           // the striped awning, with a scalloped valance
-    const stripe = Math.floor((v + 7) / 2) % 2 ? M.redp : M.white;
-    V.set(u, v, 10, stripe);
-    if ((Math.abs(v) === 6 || u === -14 || u === -4) && (u + v) % 2 === 0) V.set(u, v, 9, stripe);
+  for (let u = -14; u <= -5; u++) for (let v = -5; v <= 5; v++) {                           // the striped awning, with a scalloped valance
+    const stripe = Math.abs(v) <= 1 || Math.abs(v) >= 4 ? M.redp : M.white;
+    const z = Math.abs(v) <= 3 ? 11 : 10;
+    V.set(u, v, z, stripe);
+    if (Math.abs(v) === 5 || u === -14 || u === -5) V.set(u, v, z - 1, stripe);
   }
   V.box(-1, -1, -1, 1, 4, 6, M.gun); V.set(-1, 0, 7, M.gilt);                               // the wheel at the helm
   V.box(-18, -16, -1, 1, 3, 7, M.iron); V.box(-18, -16, -1, 1, 8, 8, M.white);              // the outboard (twin engines replace it: decorate)
@@ -250,26 +251,24 @@ const LAUNCH = lazyVox(() => {
 });
 
 const TRAWLER = lazyVox(() => {
-  const V = new Vox(-27, 27, -13, 13, 30), { hw } = buildHull(V, { HL: 23, HB: 9, HZ: 8, paint: M.trawl, stripe: M.white, gun: M.gun, deckZ: 5, floorMat: M.plank, transom: 0.9, sternPow: 6 });
-  V.box(-14, -5, -5, 5, 6, 13, M.white); lifeRing(V, -11, 6, 9);
-  V.box(-5, -5, -4, 4, 11, 12, M.window); for (const v of [-5, 5]) V.box(-13, -7, v, v, 11, 11, M.window);
-  V.box(-15, -4, -6, 6, 14, 14, M.roof);
+  const V = new Vox(-27, 27, -13, 13, 30); buildHull(V, { HL: 23, HB: 9, HZ: 8, paint: M.trawl, stripe: M.white, gun: M.gun, deckZ: 5, floorMat: M.plank, transom: 0.9, sternPow: 6 });
+  V.box(-14, -5, -5, 5, 6, 13, M.launch); lifeRing(V, -11, 6, 9);
+  V.box(-5, -5, -4, 4, 11, 12, M.window); for (const v of [-5, 5]) V.box(-13, -7, v, v, 11, 12, M.window);
+  V.box(-15, -4, -6, 6, 14, 14, M.white); V.box(-13, -6, -4, 4, 15, 15, M.launch);
   V.box(-11, -11, 3, 3, 15, 19, M.iron); V.set(-11, 3, 20, M.iron);
   for (const side of [-1, 1]) {
-    V.box(6, 6, side * 6, side * 6, 6, 22, M.orange);
+    V.box(5, 6, side * 6, side * 6, 6, 22, M.orange);
     V.line([3, side * 6, 6], [6, side * 6, 16], M.orange);
     V.box(-7, -6, side * 9, side * 9, 4, 7, M.iron);
   }
-  V.box(6, 6, -6, 6, 22, 23, M.orange);
+  V.box(5, 6, -6, 6, 22, 23, M.orange);
   V.line([6, 0, 22], [17, 0, 18], M.iron);
   V.line([17, 0, 18], [17, 0, 9], M.ropeD);
   drum(V, 9, 8, 2, -4, 4, M.net);
   for (const side of [-1, 1]) drum(V, 9, 8, 2.5, side * 5, side * 5, M.iron);
-  for (let u = 13; u <= 19; u++) for (let v = -4; v <= 4; v++) {
-    if (Math.abs(v) > hw(u, 6) - 2 || hash01(u, v, 5) >= 0.75) continue;
-    V.set(u, v, 6, M.net);
-    if (hash01(u, v, 6) < 0.5) V.set(u, v, 7, M.net);
-  }
+  // Keep the foredeck clear around the drum.
+  V.box(14, 17, -2, 2, 6, 6, M.net);
+  V.box(15, 16, -2, 2, 7, 7, M.rope);
   V.box(-19, -17, -3, -1, 6, 7, M.crate);
   V.box(-19, -17, 1, 3, 6, 7, M.crate);
   for (const [u, z] of [[-10, 9], [-9, 9], [-8, 9], [-10, 10], [-8, 10], [-10, 11], [-9, 11], [-8, 11]]) V.set(u, 6, z, (u + z) % 2 ? M.redp : M.white);
@@ -308,19 +307,20 @@ const SCHOONER = lazyVox(() => {
   V.box(-3, 4, -3, 3, 7, 7, M.band); V.box(-2, 3, -2, 2, 8, 8, M.plank2); for (const u of [-2, 3]) V.box(u, u, -2, 2, 8, 8, M.band);   // cargo hatch
   for (const v of [-6, 5]) { V.box(7, 8, v, v + 1, 7, 8, M.crate); V.box(7, 8, v, v + 1, 9, 9, M.band); }  // water casks
   // sails first, spars and rigging drawn over them
-  const vFore = (u: number) => (FORE - 1 - u) * 0.1, vMain = (u: number) => (MAIN - 1 - u) * 0.1;
-  sail(V, [[FORE - 1, 14], [FORE - 1, 33], [-2, 38], [-4, 14]], vFore);
-  sail(V, [[FORE - 1, 34], [FORE - 1, 40], [-1, 39]], vFore);
-  sail(V, [[MAIN - 1, 15], [MAIN - 1, 37], [-29, 43], [-33, 15]], vMain);
-  sail(V, [[MAIN - 1, 38], [MAIN - 1, 45], [-28, 44]], vMain);
-  sail(V, [[42, 14], [16, 37], [29, 13]], () => -1);                                                       // jib
-  sail(V, [[29, 12], [15, 31], [20, 11]], () => -1);                                                       // fore staysail
+  const vFore = (u: number) => (FORE - 1 - u) * 0.2, vMain = (u: number) => (MAIN - 1 - u) * 0.18;
+  sail(V, [[12, 14], [12, 35], [0, 31], [-3, 14]], vFore, butter);
+  sail(V, [[-8, 15], [-8, 45], [-27, 40], [-33, 15]], vMain);
+  sail(V, [[42, 14], [16, 35], [21, 12]], () => -1);
+  V.each((u, v, z, m) => {
+    if (m === M.sail && u < 0 && Math.abs(z - u * 0.24 - 33) <= 2) V.set(u, v, z, M.sailred);
+  });
   for (const [u, top] of [[FORE, 41], [MAIN, 46]]) {
-    V.box(u, u, 0, 0, 7, top - 9, M.oar); V.box(u, u, 0, 0, top - 8, top, M.post); V.box(u, u, -3, 3, top - 9, top - 9, M.post); V.set(u, 0, top + 1, M.gilt);
-    for (const s of [-1, 1]) { V.line([u, 0, top - 10], [u + 1, s * 8, 10], M.post); V.line([u, 0, top - 10], [u - 2, s * 8, 10], M.post); }
+    V.box(u, u, 0, 0, 7, top, M.oar);
+    V.box(u - 7, u - 1, 0, 1, top - 2, top, M.redp);
+    for (const s of [-1, 1]) V.line([u, 0, top - 10], [u + 1, s * 8, 10], M.post);
   }
-  V.line([FORE, 0, 13], [-5, Math.round(vFore(-5)), 13], M.oar); V.line([FORE, 0, 33], [-3, Math.round(vFore(-3)), 39], M.oar);
-  V.line([MAIN, 0, 14], [-35, Math.round(vMain(-35)), 14], M.oar); V.line([MAIN, 0, 37], [-30, Math.round(vMain(-30)), 44], M.oar);
+  V.line([FORE, 0, 13], [-4, Math.round(vFore(-4)), 13], M.oar);
+  V.line([MAIN, 0, 14], [-34, Math.round(vMain(-34)), 14], M.oar);
   V.line([30, 0, 11], [44, 0, 14], M.oar); V.line([44, 0, 13], [32, 0, 3], M.iron);                        // bowsprit, bobstay
   V.line([44, 0, 14], [FORE, 0, 39], M.post); V.line([30, 0, 12], [FORE, 0, 32], M.post); V.line([FORE, 0, 40], [MAIN, 0, 44], M.post);
   sailor(V, 10, 7); sailor(V, -31, 9, M.stripe);
@@ -333,15 +333,15 @@ const DRIFTER = lazyVox(() => {
   V.box(-9, 3, -3, 3, 8, 9, M.buff); V.box(-9, -7, -2, 2, 10, 10, M.window);                               // engine casing + skylight
   for (let z = 10; z <= 30; z++) {                                                                          // funnel, raked aft
     const cu = -2 - Math.floor((z - 10) / 6);
-    for (let du = -2; du <= 2; du++) for (let dv = -2; dv <= 2; dv++) {
-      const r = Math.hypot(du, dv); if (r > 2.3 || (z >= 29 && r < 1.2)) continue;
+    for (let du = -3; du <= 3; du++) for (let dv = -3; dv <= 3; dv++) {
+      const r = Math.hypot(du, dv); if (r > 3.3 || (z >= 29 && r < 2.1)) continue;
       V.set(cu + du, dv, z, z === 22 || z === 26 ? M.white : z >= 23 && z <= 25 ? M.redp : M.iron);
     }
-    if (z <= 28) V.set(cu + 3, 0, z, M.copper);                                                             // steam pipe up the front
+    if (z <= 28) V.set(cu + 4, 0, z, M.copper);                                                             // steam pipe up the front
   }
   V.set(-1, 0, 29, M.gilt);                                                                                 // whistle
   for (const v of [-3, 3]) { V.box(5, 5, v, v, 8, 11, M.white); V.box(5, 6, v, v, 12, 13, M.white); V.set(6, v, 12, M.redp); }   // ventilators
-  V.box(-17, -11, -4, 4, 8, 15, M.seat); V.box(-18, -10, -5, 5, 16, 16, M.white);                           // wheelhouse
+  V.box(-17, -11, -4, 4, 8, 15, M.seat); V.box(-19, -9, -6, 6, 15, 16, M.roof);                           // wheelhouse
   for (let v = -3; v <= 3; v++) if (v) V.box(-11, -11, v, v, 12, 13, M.window);
   for (const v of [-4, 4]) V.box(-15, -13, v, v, 12, 13, M.window);
   V.box(-16, -15, 4, 4, 8, 11, M.door); V.set(-12, -5, 14, M.navr); V.set(-12, 5, 14, M.navg);
@@ -365,7 +365,7 @@ const DRIFTER = lazyVox(() => {
   sail(V, [[-31, 13], [-31, 27], [-37, 30], [-39, 13]], () => 0, M.sailred);
   V.box(-30, -30, 0, 0, 8, 32, M.oar); V.box(-30, -30, -2, 2, 27, 27, M.post);
   V.line([-30, 0, 12], [-40, 0, 12], M.oar); V.line([-30, 0, 27], [-38, 0, 31], M.oar);
-  V.line([22, 0, 33], [36, 0, 13], M.post); V.line([22, 0, 34], [-30, 0, 32], M.iron);
+  V.line([22, 0, 33], [36, 0, 13], M.post); V.box(15, 21, 0, 1, 31, 34, M.flag);
   sailor(V, 14, 8);
   return V.finalize();
 });
@@ -376,10 +376,12 @@ const FLAGSHIP = lazyVox(() => {
   for (let u = 28; u <= 46; u++) for (let v = -14; v <= 14; v++) if (V.get(u, v, 9) === M.fdeck) { V.box(u, u, v, v, 10, 11, M.white); V.set(u, v, 12, M.fdeck); }   // fo'c'sle
   // superstructure in three tiers, portholes and a wraparound bridge
   const house = (u0: number, u1: number, w: number, z0: number, z1: number) => { for (let u = u0; u <= u1; u++) { const h = Math.min(w, Math.floor(hw(u, 12) - 1.5)); V.box(u, u, -h, h, z0, z1, M.white); } };
-  house(4, 27, 11, 10, 15); house(8, 26, 9, 16, 20);
+  house(4, 27, 11, 10, 15); house(11, 26, 9, 16, 20);
   V.box(18, 26, -12, 12, 21, 25, M.white); V.box(17, 27, -13, 13, 26, 26, M.white);
+  V.box(17, 27, -13, 13, 25, 25, M.flag);
+  V.box(-30, -15, -8, 8, 10, 11, M.fhull);   // aft hauling platform
   for (let u = 5; u <= 26; u += 3) { const h = Math.min(11, Math.floor(hw(u, 12) - 1.5)); V.set(u, -h, 13, M.window); V.set(u, h, 13, M.window); }
-  for (let u = 9; u <= 25; u++) if (u % 3) { V.set(u, -9, 18, M.window); V.set(u, 9, 18, M.window); }
+  for (let u = 11; u <= 25; u++) if (u % 5) { V.set(u, -9, 18, M.window); V.set(u, 9, 18, M.window); }
   for (let v = -8; v <= 8; v += 2) { V.set(26, v, 18, M.window); V.set(27, v, 13, M.window); }
   for (let v = -12; v <= 12; v++) if (v % 4) { V.box(26, 26, v, v, 23, 24, M.window); V.box(18, 18, v, v, 23, 24, M.window); }
   for (let u = 19; u <= 25; u++) if (u % 3) for (const s of [-12, 12]) V.box(u, u, s, s, 23, 24, M.window);
@@ -394,7 +396,11 @@ const FLAGSHIP = lazyVox(() => {
   V.box(-2, -2, -1, -1, 28, 29, M.iron); V.box(0, 0, 1, 1, 28, 29, M.iron);
   // lifeboats in davits either side
   for (const s of [-1, 1]) {
-    for (let u = 9; u <= 17; u++) { const end = u === 9 || u === 17; V.box(u, u, s * (end ? 11 : 10), s * (end ? 11 : 12), 16, 17, M.orange); if (!end) V.set(u, s * 11, 18, M.white); }
+    for (let u = 9; u <= 17; u++) {
+      const width = u === 9 || u === 17 ? 0 : 1;
+      V.box(u, u, s * 11 - width, s * 11 + width, 16, 17, M.orange);
+      if (width) V.set(u, s * 11, 18, M.white);
+    }
     for (const u of [10, 16]) V.box(u, u, s * 13, s * 13, 15, 19, M.iron);
   }
   // stern ramp, gantry and trawl doors
@@ -404,7 +410,7 @@ const FLAGSHIP = lazyVox(() => {
   }
   for (const s of [-1, 1]) { V.box(-39, -38, s * 8, s * 8, 10, 28, M.orange); V.line([-37, s * 8, 10], [-37, s * 8, 18], M.orange); V.box(-37, -34, s * 13, s * 13, 11, 15, M.ironp); V.box(-37, -34, s * 13, s * 13, 15, 15, M.orange); }
   V.box(-39, -38, -8, 8, 28, 29, M.orange); V.box(-39, -39, -1, 1, 25, 27, M.iron); V.line([-39, 0, 25], [-39, 0, 17], M.iron);
-  drum(V, -27, 12.5, 3, -6, 6, M.net); for (const v of [-7, 7]) { drum(V, -27, 12.5, 3.6, v, v, M.orange); V.box(-28, -26, v, v, 10, 11, M.orange); }
+  drum(V, -27, 14, 3, -6, 6, M.net); for (const v of [-7, 7]) { drum(V, -27, 14, 3.6, v, v, M.orange); V.box(-28, -26, v, v, 10, 11, M.orange); }
   // containers, fish boxes and the deck crane
   for (const [z, m, rib] of [[10, M.orange, M.copper], [13, M.stripe, M.navy]]) { V.box(-21, -14, 7, 10, z, z + 2, m); for (let u = -21; u <= -14; u += 2) { V.set(u, 7, z + 1, rib); V.set(u, 10, z + 1, rib); } }
   for (let u = -21; u <= -17; u += 2) for (let v = -11; v <= -9; v += 2) { const n = 1 + Math.floor(hash01(u, v, 22) * 3); for (let k = 0; k < n; k++) V.box(u, u + 1, v, v + 1, 10 + k, 10 + k, (u + v + k) & 2 ? M.stripe : M.window); }
@@ -425,7 +431,7 @@ const Y = {
   chrome: mat(['#65628e', '#b6cbfa', '#fffefc']), tint: mat(['#201c39', '#302957', '#4076b7']), pool: mat(['#2185ec', '#23cfe9', '#a0f5d3']),
   rubber: mat(['#17162d', '#2d264a', '#53496d']), ice: mat(['#b74438', '#ff823c', '#ffb275']), deck: mat(['#53496d', '#65628e', '#b8b3cc']),
   carbon: mat(['#17162d', '#343253', '#52547c']), race: mat(['#82264c', '#e8424f', '#ff927d']), sub: mat(['#d87c2c', '#ffd957', '#fff598']), green: mat(['#156365', '#30c69d', '#93f2cc']),
-  seam: mat(['#9293bd', '#b6cbfa', '#d5eeff']), rib: mat(['#65628e', '#b8b3cc', '#d5eeff']),
+  rib: mat(['#65628e', '#b8b3cc', '#d5eeff']),
 };
 interface Cabin {
   u0: number; u1: number; hv: number; z0: number; z1: number;
@@ -502,13 +508,14 @@ const SPEEDBOAT = lazyVox(() => {
   const skin = (u: number, v: number, m: number): void => { for (let z = 8; z >= 3; z--) if (V.get(u, v, z)) { V.set(u, v, z, m); return; } };   // paint the deck's surface
   for (let u = 3; u <= 15; u++) {
     const h = Math.floor(H.hw(u, 4) - 0.4);
-    for (const s of [-1, 1]) if (2 < h) skin(u, s * 2, Y.race);                                                    // racing stripes to the bow
+    for (const s of [-1, 1]) if (3 < h) skin(u, s * 2, Y.race);                                                    // racing stripes to the bow
     if (u <= 5) for (let v = -h + 1; v < h; v++) if (Math.abs(v) < 2) skin(u, v, Y.carbon);                     // the anti-glare panel
   }
   for (let v = -6; v <= 6; v++) { const h = H.hw(2, 4) - 1; if (Math.abs(v) <= h) for (let z = 5; z <= 6; z++) V.set(Math.abs(v) >= h - 1 ? 1 : 2, v, z, z === 6 && Math.abs(v) >= h - 1 ? Y.chrome : Y.tint); }   // the screen, its corners framed
+  V.box(2, 3, -3, 3, 7, 7, M.redp); V.box(1, 2, -4, -4, 6, 7, M.redp); V.box(1, 2, 4, 4, 6, 7, M.redp);
   V.box(1, 1, -3, 3, 3, 4, Y.carbon); V.set(0, 0, 6, Y.rubber); V.set(0, 0, 5, Y.chrome);                                // dash and wheel
   for (const v of [-2, 2]) { V.box(-3, -2, v - 1, v, 3, 4, Y.race); V.box(-4, -4, v - 1, v, 5, 6, Y.race); }             // bucket seats
-  V.box(-12, -9, -4, 4, 3, 5, Y.cream); V.box(-12, -12, -4, 4, 6, 6, M.white); V.box(-8, -8, -4, 4, 3, 4, Y.cream);   // the sun pad and the bench before it
+  for (const v of [-4, 2]) V.box(-12, -9, v, v + 2, 3, 5, Y.cream); V.box(-8, -8, -4, 4, 3, 4, Y.cream);   // the sun pad and the bench before it
   for (const v of [-4, 2]) {                                                                                             // twin outboards
     V.box(-16, -14, v, v + 1, 2, 6, Y.carbon); V.box(-16, -14, v, v + 1, 7, 7, Y.race); V.set(-14, v, 6, Y.chrome);
     V.box(-16, -16, v, v + 1, -1, 1, M.iron);
@@ -519,11 +526,14 @@ const SPEEDBOAT = lazyVox(() => {
 // a cruising catamaran: two slim hulls, a trampoline forward, a saloon with wraparound windows, a fully battened main
 const CATAMARAN = lazyVox(() => {
   const V = new Vox(-21, 23, -10, 10, 36); twinHulls(V, { HL: 20, HB: 2.6, HZ: 4, paint: M.white, stripe: M.navy, gun: M.white, entry: 0.7, rake: 0.3 }, 6);
-  for (let u = -13; u <= 11; u++) for (let v = -5; v <= 5; v++) V.set(u, v, 4, u > 2 ? (u === 11 || Math.abs(v) === 5 ? M.white : (u + v) % 2 ? Y.carbon : M.iron) : Y.teak);   // trampoline and aft deck
+  V.box(-12, 3, -5, 5, 4, 4, Y.teak);
+  V.box(5, 5, -6, 6, 4, 4, M.navy);
+  for (const s of [-1, 1]) V.box(-14, -11, s * 6 - 1, s * 6 + 1, 5, 5, M.launch);
   cabin(V, { u0: -10, u1: 2, hv: 5, z0: 5, z1: 7, rake: 1, win: [6, 7] });
   V.box(2, 2, 0, 0, 8, 33, Y.chrome); V.line([2, 0, 10], [-15, 0, 10], Y.chrome); V.box(-14, 1, 0, 1, 11, 11, M.navy);   // mast, boom and sail bag
-  sail(V, [[-13, 12], [1, 12], [1, 32]], () => 0, M.sail, Y.seam);
-  sail(V, [[4, 6], [19, 5], [3, 29]], () => 0, M.sail, Y.seam);
+  sail(V, [[-13, 12], [1, 12], [1, 32]], u => (1 - u) * 0.27);
+  sail(V, [[-13, 12], [1, 12], [1, 17], [-10, 17]], u => (1 - u) * 0.27, butter);
+  sail(V, [[4, 6], [17, 6], [3, 26]], () => -2);
   caulk(V);
   sailor(V, -14, 5, M.orange);
   return V.finalize();
@@ -532,12 +542,15 @@ const CATAMARAN = lazyVox(() => {
 // wings, a navy funnel with an orange band, a radar dome and mast, an orange A-frame over the stern, and a yellow
 // submersible in its cradle waiting to be swung out
 const RESEARCH = lazyVox(() => {
-  const V = new Vox(-30, 31, -11, 11, 34); buildHull(V, { HL: 28, HB: 9, HZ: 7, paint: M.navy, stripe: M.navy, gun: M.white, boot: M.white, deckZ: 5, floorMat: Y.deck, transom: 0.8, entry: 0.4 });
+  const V = new Vox(-30, 31, -11, 11, 34); buildHull(V, { HL: 28, HB: 9, HZ: 7, paint: M.fhull, stripe: M.navy, gun: M.white, boot: M.white, deckZ: 5, floorMat: Y.deck, transom: 0.8, entry: 0.4 });
   cabin(V, { u0: -2, u1: 15, hv: 6, z0: 6, z1: 12, win: [10, 11] }); lifeRing(V, 1, 6, 8);
   cabin(V, { u0: 6, u1: 15, hv: 7, z0: 14, z1: 16, rake: 2, win: [15, 16] });          // the bridge, with wings
   for (let u = -1; u <= 2; u++) for (let v = -2; v <= 2; v++) for (let z = 14; z <= 19; z++) if (Math.hypot(u - 0.5, v) <= 2.2) V.set(u, v, z, z === 17 ? M.orange : M.navy);   // the funnel
-  for (const [dz, r] of [[0, 2.6], [1, 2.9], [2, 2.6], [3, 1.6]]) for (let du = -3; du <= 3; du++) for (let dv = -3; dv <= 3; dv++) if (Math.hypot(du, dv) <= r) V.set(9 + du, dv, 22 + dz, Y.cream);   // radar dome on the mast
-  V.box(9, 9, 0, 0, 17, 21, M.iron); V.box(12, 12, 0, 0, 17, 27, M.iron); V.box(12, 12, -3, 3, 25, 25, M.iron);
+  V.box(8, 10, -1, 1, 18, 21, M.navy);
+  for (let dz = -4; dz <= 5; dz++) for (let du = -5; du <= 5; du++) for (let dv = -5; dv <= 5; dv++) {
+    if (Math.hypot(du, dv, dz) <= 5.3) V.set(9 + du, dv, 25 + dz, dz < -2 ? Y.chrome : M.white);
+  }
+  V.box(15, 15, 0, 0, 17, 27, M.iron); V.box(15, 15, -3, 3, 25, 25, M.iron);
   for (const v of [-6, 6]) V.line([-24, v, 8], [-28, v * 0.7, 18], M.orange); V.box(-28, -28, -4, 4, 18, 18, M.orange);   // the A-frame
   for (let u = -21; u <= -11; u++) for (let v = -3; v <= 3; v++) for (let z = 7; z <= 11; z++) {   // the submersible: a yellow hull, a glass bow dome
     const k = Math.hypot((u + 16) / 5.5, v / 2.6, (z - 9) / 2.4);
@@ -559,21 +572,28 @@ const YACHT = lazyVox(() => {
   for (const s of [-1, 1]) wheel(V, -18, s * 3, 6);
   cabin(V, { u0: -8, u1: 12, hv: 4, z0: 5, z1: 6, rake: 2, win: [6], lip: 0 });
   V.box(5, 5, 0, 0, 5, 47, Y.chrome); V.line([5, 0, 10], [-22, 0, 10], Y.chrome); V.box(-21, 4, 0, 1, 11, 12, M.navy);   // mast, boom and sail bag
-  sail(V, [[-20, 13], [4, 13], [4, 46]], () => 0, M.sail, Y.seam);
-  sail(V, [[7, 8], [30, 7], [6, 42]], () => 0, M.sail, Y.seam);
-  rails(V, H, -22, 28);
+  sail(V, [[-23, 13], [4, 13], [4, 46], [-5, 42]], u => (4 - u) * 0.2);
+  sail(V, [[6, 8], [29, 7], [6, 24]], () => -2, M.sailSeam);
+  V.each((u, v, z, m) => {
+    if (m === M.sail && z - u * 0.52 > 33) V.set(u, v, z, z - u * 0.52 > 38 ? M.sailred : M.sailSeam);
+  });
+  rails(V, H, -21, 8);
   caulk(V);
   sailor(V, -21, 3, M.white);
   return V.finalize();
 });
-// a polar ship: red hull with a black ice belt, a tall white house with two rows of windows, a wide bridge, red funnel and crane
+// a polar ship: orange hull with an ice-white raised bow, a tall white house with two rows of windows, a wide bridge, red funnel and crane
 const ICEBREAKER = lazyVox(() => {
-  const V = new Vox(-36, 38, -14, 14, 40); buildHull(V, { HL: 34, HB: 11.5, HZ: 9, paint: Y.ice, stripe: M.white, gun: Y.ice, deckZ: 6, floorMat: Y.deck, seams: false, transom: 0.7, sternPow: 6 });
-  V.each((u, v, z, m) => { if (u > 18 && z <= 5 && (m === enamel(Y.ice) || m === M.bottom)) V.set(u, v, z, M.coal); });   // the ice belt on the bow
+  const V = new Vox(-36, 38, -14, 14, 40); buildHull(V, { HL: 34, HB: 11.5, HZ: 9, paint: Y.ice, stripe: M.white, gun: Y.ice, deckZ: 6, floorMat: Y.deck, seams: false, transom: 0.7, sternPow: 6, entry: -1, rake: 0.08 });
+  for (let u = 21; u <= 34; u++) {
+    const h = Math.round(8 * Math.sqrt((34 - u) / 13));
+    V.box(u, u, -h, h, 9, 12, M.white);
+    if (u < 32) V.box(u, u, -h + 2, h - 2, 13, 13, Y.chrome);
+  }
   cabin(V, { u0: 2, u1: 20, hv: 7, z0: 7, z1: 21, win: [12, 16, 20] }); lifeRing(V, 5, 7, 9);
   cabin(V, { u0: 14, u1: 21, hv: 10, z0: 23, z1: 25, win: [24, 25] });                  // the bridge, wider than the house
   V.box(17, 17, 0, 0, 27, 33, M.iron); V.box(17, 17, -4, 4, 31, 31, M.iron);              // the mast and its radar yard
-  V.box(-5, -1, -2, 2, 10, 24, Y.ice); V.box(-5, -1, -2, 2, 22, 22, M.white); V.box(-5, -1, -2, 2, 25, 26, M.coal);   // funnel
+  V.box(-5, -1, -2, 2, 7, 24, Y.ice); V.box(-5, -1, -2, 2, 22, 22, M.white); V.box(-5, -1, -2, 2, 25, 26, M.coal);   // funnel
   for (let u = -31; u <= -16; u++) for (let v = -9; v <= 9; v++) {                       // the helideck aft: a white ring and an H
     const r = Math.hypot(u + 23.5, v);
     V.set(u, v, 9, r > 5 && r <= 6.2 ? M.white : Y.deck);
@@ -593,14 +613,14 @@ const ICEBREAKER = lazyVox(() => {
 const MOTORYACHT = lazyVox(() => {
   const V = new Vox(-41, 42, -13, 13, 34), H = buildHull(V, { HL: 38, HB: 11, HZ: 6, paint: M.white, stripe: M.navy, gun: M.white, boot: Y.carbon, deckFrom: -50, deckZ: 4, floorMat: Y.teak, deckMat: Y.teak, transom: 0.85, sternPow: 6, entry: 0.8, rake: 0.35 });
   hullWindows(V, 4, [[-14, -8], [-5, 3], [6, 12]]);
-  cabin(V, { u0: -26, u1: 20, hv: 8, z0: 7, z1: 10, rake: 2, win: [8, 9], roof: Y.teak, rim: M.white });
-  cabin(V, { u0: -18, u1: 12, hv: 7, z0: 12, z1: 14, rake: 1, win: [13, 14], roof: Y.teak, rim: M.white });   // its roof is the flybridge
+  cabin(V, { u0: -26, u1: 20, hv: 8, z0: 7, z1: 10, rake: 2, win: [8, 9], roof: M.white, rim: M.white });
+  cabin(V, { u0: -13, u1: 14, hv: 7, z0: 12, z1: 14, rake: 1, win: [13, 14], roof: Y.teak, rim: M.white });   // its roof is the flybridge
   for (const v of [-6, -3, 1, 4]) lounger(V, -26, v, 12);                                  // the boat deck
   V.box(6, 8, -3, 3, 16, 17, M.white); V.box(9, 9, -3, 3, 17, 17, Y.tint);                // the flybridge helm
   for (const s of [-1, 1]) V.box(-6, 2, s * 6, s * 6, 16, 17, Y.cream);
   for (const [u, v] of [[-8, -6], [-8, 6], [2, -6], [2, 6]]) V.box(u, u, v, v, 16, 20, Y.chrome);
   V.box(-9, 3, -7, 7, 21, 21, M.white); V.box(-6, 0, -3, 3, 21, 21, Y.tint); V.box(-2, -1, -1, 1, 22, 24, Y.chrome); V.box(-2, -2, -4, 4, 25, 25, M.white);   // hardtop and radar arch
-  V.box(-16, -11, -3, 3, 16, 16, Y.rib); V.box(-15, -12, -2, 2, 16, 16, M.white); V.box(-17, -17, 0, 0, 16, 18, Y.carbon);   // the tender
+  V.box(-20, -15, -3, 3, 12, 13, M.launch); V.box(-19, -16, -2, 2, 14, 14, M.white);   // the tender
   V.box(24, 29, -4, 4, 8, 8, Y.cream); V.box(29, 29, -4, 4, 9, 9, M.white);               // sunpad forward
   V.box(-31, -30, -6, 6, 7, 8, Y.cream); V.box(-29, -26, -2, 2, 7, 7, Y.teak);            // lounge and table aft
   rails(V, H, -30, 36);
@@ -612,23 +632,23 @@ const MOTORYACHT = lazyVox(() => {
 // aft, a helipad forward, a sky lounge with a hot tub and radomes on the mast
 const SUPERYACHT = lazyVox(() => {
   const V = new Vox(-55, 57, -16, 16, 46), H = buildHull(V, { HL: 52, HB: 13, HZ: 7, paint: Y.carbon, stripe: M.gilt, gun: M.white, deckFrom: -60, deckZ: 5, floorMat: Y.teak, deckMat: Y.teak, transom: 0.85, sternPow: 6, entry: 0.85, rake: 0.4 });
-  cabin(V, { u0: -36, u1: 30, hv: 10, z0: 8, z1: 11, rake: 2, win: [9, 10], roof: Y.teak, rim: M.white });
+  cabin(V, { u0: -26, u1: 30, hv: 10, z0: 8, z1: 11, rake: 2, win: [9, 10], roof: Y.teak, rim: M.white });
   for (let u = -37; u <= 31; u++) for (const v of [-11, 11]) if (V.get(u, v, 12)) V.set(u, v, 12, M.gilt);   // gold trim along the main deck
-  cabin(V, { u0: -28, u1: 24, hv: 9, z0: 13, z1: 15, rake: 1, win: [14, 15], roof: Y.teak, rim: M.white });
-  cabin(V, { u0: -18, u1: 16, hv: 8, z0: 17, z1: 19, rake: 1, win: [18, 19], roof: Y.teak, rim: M.white });
+  cabin(V, { u0: -21, u1: 24, hv: 9, z0: 13, z1: 15, rake: 1, win: [14, 15], roof: Y.teak, rim: M.white });
+  cabin(V, { u0: -15, u1: 16, hv: 8, z0: 17, z1: 19, rake: 1, win: [18, 19], roof: Y.teak, rim: M.white });
   cabin(V, { u0: -6, u1: 10, hv: 6, z0: 21, z1: 22, rake: 1, win: [21, 22] });           // the sky lounge
   V.box(-3, 6, -2, 2, 23, 23, Y.tint);                                                    // its skylight
-  for (const v of [-8, -5, 3, 6]) lounger(V, -35, v, 13);
-  for (const v of [-6, -3, 1, 4]) lounger(V, -27, v, 17);
+  for (const v of [-8, -5, 3, 6]) lounger(V, -31, v, 8);
+  for (const v of [-6, -3, 1, 4]) lounger(V, -26, v, 13);
   for (let du = -3; du <= 3; du++) for (let dv = -3; dv <= 3; dv++) { const d = Math.hypot(du, dv); if (d <= 3.2) V.set(-12 + du, dv, 20, d > 2.2 ? Y.cream : Y.pool); }   // hot tub
   V.box(0, 0, 0, 0, 24, 31, Y.chrome); V.box(0, 0, -4, 4, 29, 29, Y.chrome);
   for (const v of [-3, 3]) for (let dz = 0; dz <= 2; dz++) for (let dv = -2; dv <= 2; dv++) for (let du = -2; du <= 2; du++) if (Math.hypot(du, dv, dz) <= 2.2) V.set(du, v + dv, 30 + dz, M.white);   // radomes
-  for (let u = -43; u <= -37; u++) for (let v = -6; v <= 6; v++) { const z = H.top(u); if (V.get(u, v, z)) V.set(u, v, z, Math.abs(v) === 6 || u === -43 || u === -37 ? Y.cream : Y.pool); }   // the pool
+  for (let u = -41; u <= -33; u++) for (let v = -6; v <= 6; v++) { const z = H.top(u); if (V.get(u, v, z)) V.set(u, v, z, Math.abs(v) === 6 || u === -41 || u === -33 ? Y.cream : Y.pool); }   // the pool
   for (let u = 34; u <= 47; u++) for (let v = -8; v <= 8; v++) {                         // the helipad
     const d = Math.hypot(u - 40.5, v);
-    if (d <= 7.5) V.set(u, v, 10, d > 6.5 ? M.gilt : M.steel);
+    if (d <= 7.5) V.set(u, v, 10, d > 6 ? M.flag : M.navy);
   }
-  for (let v = -3; v <= 3; v++) { V.set(38, v, 11, M.white); V.set(43, v, 11, M.white); } for (let u = 38; u <= 43; u++) V.set(u, 0, 11, M.white);   // H
+  for (let v = -3; v <= 3; v++) { V.box(38, 39, v, v, 10, 10, M.white); V.box(42, 43, v, v, 10, 10, M.white); } for (let u = 38; u <= 43; u++) V.set(u, 0, 10, M.white);   // H
   for (const v of [-11, 11]) V.box(-20, -12, v, v, 9, 10, Y.rib);                         // tenders in their davits
   rails(V, H, -46, 32);
   caulk(V);
@@ -640,9 +660,9 @@ const SUPERYACHT = lazyVox(() => {
 export function heliVox(): Vox {
   const V = new Vox(-10, 5, -3, 3, 6);
   for (const v of [-2, 2]) { V.box(-3, 3, v, v, 0, 0, M.iron); V.set(-1, v, 1, M.iron); V.set(2, v, 1, M.iron); }   // skids and struts
-  V.box(-2, 2, -1, 1, 1, 3, Y.carbon); V.box(3, 3, -1, 1, 1, 2, M.window); V.box(1, 2, -1, 1, 3, 3, M.window);   // cabin, nose glass
-  for (const v of [-1, 1]) V.box(-2, 1, v, v, 2, 2, M.gilt);
-  V.box(-9, -3, 0, 0, 3, 3, Y.carbon); V.box(-10, -9, 0, 0, 4, 5, M.gilt);                 // tail boom and fin
+  V.box(-2, 2, -2, 2, 2, 3, M.white); V.box(-2, 2, -1, 1, 1, 3, Y.carbon); V.box(3, 3, -1, 1, 1, 2, M.window); V.box(1, 2, -1, 1, 3, 3, M.window);   // cabin, nose glass
+  for (const v of [-2, 2]) { V.box(-2, 1, v, v, 2, 2, M.flag); V.box(0, 2, v, v, 3, 3, M.window); }
+  V.box(-9, -3, 0, 0, 3, 3, Y.carbon); V.box(-10, -9, 0, 0, 4, 5, M.flag);                 // tail boom and fin
   V.set(-10, 1, 4, M.white); V.set(0, 0, 4, M.iron);                                      // tail rotor and mast
   return V;
 }
@@ -661,14 +681,14 @@ export const SPINNAKER: Partial<Record<BoatId, { u: number; z: number; top: numb
 export function spinnakerVox(H: number, F: number): Vox {
   const W = H * 0.62, D = W * 0.42, hw0 = Math.ceil(W / 2) + 1;
   const V = new Vox(-1, Math.ceil(F + D) + 2, -hw0, hw0, H + 1);
-  const band = (t: number): number => t < 0.3 ? M.sailred : t < 0.4 ? M.white : t < 0.58 ? M.navy : t < 0.68 ? M.white : M.sailred;
+  const band = (t: number): number => t < 0.28 ? butter : t < 0.48 ? M.white : t < 0.8 ? M.sailred : M.white;
   for (let z = 0; z <= H; z++) {
     const t = z / H, hw = W / 2 * Math.pow(Math.sin(Math.PI * (0.15 + 0.85 * t)), 0.8), base = F * (1 - t), belly = D * Math.sin(Math.PI * (0.08 + 0.84 * t));
     let prev = -1;
     for (let v = -Math.floor(hw); v <= Math.floor(hw); v++) {
       const u = Math.round(base + belly * Math.sqrt(Math.max(0, 1 - (v / (hw + 0.5)) ** 2)));
       const lo = prev < 0 ? u : Math.min(u, prev), hi = prev < 0 ? u : Math.max(u, prev);
-      for (let q = lo; q <= hi; q++) V.set(q, v, z, band(t));
+      for (let q = lo; q <= hi; q++) V.set(q, v, z, band(t + v * 0.32 / W));
       prev = u;
     }
   }
@@ -678,37 +698,38 @@ export function spinnakerVox(H: number, F: number): Vox {
 export function rotorVox(): Vox {
   const V = new Vox(-7, 7, -7, 7, 1);
   V.box(-7, 7, 0, 0, 0, 0, M.iron); V.box(0, 0, -7, 7, 0, 0, M.iron);
+  for (const tip of [-7, 7]) { V.set(tip, 0, 0, M.flag); V.set(0, tip, 0, M.flag); }
   return V;
 }
 // a cruise liner: a long white hull with a navy boot and a row of portholes, five tiers of decks stepping back fore
-// and aft with balcony glass right round, orange lifeboats in their davits, a bridge with wings across her front, a
-// big raked red funnel with a white band and a black top, a sun deck with a pool and a water slide, an aft terrace pool, and radomes
+// and aft with balcony glass right round, orange lifeboats in their davits, a bridge with wings across her front, two
+// raked coral funnels with white bands, a sun deck with a pool and a water slide, an aft terrace pool, and radomes
 const LINER = lazyVox(() => {
   const V = new Vox(-74, 76, -18, 18, 50), H = buildHull(V, { HL: 70, HB: 15, HZ: 9, paint: M.white, stripe: M.navy, gun: M.white, boot: M.navy, deckFrom: -80, deckZ: 7, floorMat: Y.teak, deckMat: Y.teak, transom: 0.9, sternPow: 6, entry: 0.8, rake: 0.3 });
-  for (let u = -62; u <= 60; u += 3) for (const s of [-1, 1]) {                           // portholes
+  for (let u = -59; u <= 60; u += 4) for (const s of [-1, 1]) {                           // portholes
     const v = s * Math.floor(H.hw(u, 5) + 0.3);
-    if (V.get(u, v, 5) === enamel(M.white)) V.set(u, v, 5, Y.tint);
+    if (V.get(u, v, 5) === enamel(M.white) && (u + 59) % 16 < 12) V.box(u, u + 1, v, v, 4, 5, Y.tint);
   }
-  cabin(V, { u0: -62, u1: 54, hv: 13, z0: 10, z1: 13, rake: 0, win: [11, 12] });
-  cabin(V, { u0: -56, u1: 48, hv: 12, z0: 15, z1: 18, rake: 2, win: [16, 17] });
-  cabin(V, { u0: -48, u1: 40, hv: 11, z0: 20, z1: 22, rake: 2, win: [21, 22] });
-  cabin(V, { u0: -30, u1: 36, hv: 9, z0: 24, z1: 25, rake: 1, win: [25], roof: Y.teak, rim: M.white });
+  cabin(V, { u0: -57, u1: 47, hv: 12, z0: 10, z1: 13, rake: 0, win: [11, 12] });
+  cabin(V, { u0: -52, u1: 41, hv: 11, z0: 15, z1: 18, rake: 2, win: [16, 17] });
+  cabin(V, { u0: -46, u1: 38, hv: 10, z0: 20, z1: 22, rake: 2, win: [21, 22] });
+  cabin(V, { u0: -31, u1: 36, hv: 9, z0: 24, z1: 25, rake: 1, win: [25], roof: Y.teak, rim: M.white });
   V.box(30, 36, -14, 14, 24, 25, M.white); V.box(31, 36, -14, 14, 25, 25, Y.tint); V.box(30, 37, -14, 14, 26, 26, M.white);   // the bridge and its wings
   for (let u = -40; u <= 34; u += 9) for (const s of [-1, 1]) {                           // lifeboats in their davits
     V.box(u, u + 5, s * 14, s * 14, 15, 16, M.orange); V.box(u + 1, u + 4, s * 14, s * 14, 17, 17, M.white);
   }
-  for (let z = 27; z <= 39; z++) for (let du = -5; du <= 5; du++) for (let dv = -4; dv <= 4; dv++) {   // the funnel, raked aft
+  for (const base of [-24, -9]) for (let z = 27; z <= 39; z++) for (let du = -5; du <= 5; du++) for (let dv = -4; dv <= 4; dv++) {   // the funnel, raked aft
     if ((du / 5) ** 2 + (dv / 4) ** 2 > 1) continue;
-    V.set(-24 + du - Math.floor((z - 27) / 3), dv, z, z >= 37 ? M.coal : z === 33 || z === 34 ? M.white : M.redp);
+    V.set(base + du - Math.floor((z - 27) / 3), dv, z, z >= 35 ? M.redp : z >= 32 ? M.white : M.navy);
   }
-  for (let u = -8; u <= 6; u++) for (let v = -5; v <= 5; v++) V.set(u, v, 26, Math.abs(v) === 5 || u === -8 || u === 6 ? Y.cream : Y.pool);   // the sun-deck pool
+  for (let u = -3; u <= 6; u++) for (let v = -5; v <= 5; v++) V.set(u, v, 26, Math.abs(v) === 5 || u === -3 || u === 6 ? Y.cream : Y.pool);   // the sun-deck pool
   for (let k = 0; k <= 24; k++) {                                                          // the water slide, spiralling down into it
     const a = k / 24 * Math.PI * 2.2, z = 33 - Math.round(k / 4);
     V.set(12 + Math.round(Math.cos(a) * 4), Math.round(Math.sin(a) * 6), z, k % 4 < 2 ? M.redp : M.gilt);
   }
   V.box(12, 12, 0, 0, 27, 32, Y.chrome);
   for (let u = -44; u <= -34; u++) for (let v = -6; v <= 6; v++) V.set(u, v, 23, Math.abs(v) === 6 || u === -44 || u === -34 ? Y.cream : Y.pool);   // the aft terrace pool
-  for (const v of [-9, -6, 5, 8]) lounger(V, -54, v, 20);
+  for (const v of [-9, -6, 5, 8]) lounger(V, -51, v, 20);
   for (const v of [-7, -4, 3, 6]) lounger(V, 20, v, 27);
   V.box(32, 32, 0, 0, 27, 36, Y.chrome); V.box(32, 32, -5, 5, 34, 34, Y.chrome);
   for (const v of [-3, 3]) for (let dz = 0; dz <= 2; dz++) for (let dv = -2; dv <= 2; dv++) for (let du = -2; du <= 2; du++) if (Math.hypot(du, dv, dz) <= 2.2) V.set(28 + du, v + dv, 27 + dz, M.white);   // radomes
@@ -720,21 +741,21 @@ const LINER = lazyVox(() => {
 // the boat.dev sloop: its logo in voxels, traced from the SVG (x 0..498 bow to stern, y 0..462 top down): a tall sail
 // on the forestay, a smaller one aft with a diagonal gap between them, in the brand blue, over a white hull with a
 // teak deck, a cockpit and a swim step under the overhanging stern
-const BD = { blue: mat(['#1a2c78', '#263fa9', '#4a64cc']), seam: mat(['#16266a', '#203693', '#3e56b4']) };
+const BD = { blue: mat(['#1e2672', '#284ecd', '#457bfa']) };
 const BOATDEV = lazyVox(() => {
   const V = new Vox(-17, 17, -7, 7, 37), H = buildHull(V, { HL: 15, HB: 5.5, HZ: 4, paint: M.white, stripe: BD.blue, gun: M.white, boot: Y.carbon, deckFrom: -40, deckZ: 2, floorMat: Y.teak, deckMat: Y.teak, transom: 0.85, sternPow: 6, entry: 0.8, rake: 0.35 });
   const U = (x: number) => Math.round(14 - x / 498 * 27), Z = (y: number) => Math.round(6 + (361 - y) * 0.08), P = (x: number, y: number): [number, number] => [U(x), Z(y)];
   for (let u = -9; u <= -4; u++) for (let v = -2; v <= 2; v++) V.set(u, v, H.top(u), 0);     // the cockpit well
-  sail(V, [P(234, 4), P(44, 338), P(244, 338), P(321, 240)], () => 0, BD.blue, BD.seam);
+  sail(V, [P(234, 4), P(44, 338), P(244, 338), P(321, 240)], () => 0, BD.blue);
   const A = 30;                                                                              // the aft sail set back a little so the gap reads
-  sail(V, [P(453 + A, 132), P(284 + A, 338), P(494 + A, 338)], () => 0, BD.blue, BD.seam);
+  sail(V, [P(453 + A, 132), P(284 + A, 338), P(494 + A, 338)], () => 0, BD.blue);
   V.box(U(234), U(234), 0, 0, 3, Z(4), Y.chrome); V.line([U(234), 0, Z(4)], [14, 0, 5], Y.chrome);   // mast and forestay
   V.box(U(453 + A), U(453 + A), 0, 0, 3, Z(132), Y.chrome); V.line([U(284 + A), 0, 7], [U(494 + A), 0, 7], Y.chrome);   // mizzen and its boom
   V.box(-16, -13, -3, 3, 2, 2, Y.teak);                                                       // the swim step
   wheel(V, -8, 0, 5);
   rails(V, H, -2, 12);
   caulk(V);
-  sailor(V, -7, 2, BD.blue);
+  sailor(V, -7, 2, M.fhull);
   return V.finalize();
 });
 // your warships (pirateships.ts): a cutter on the pirates' sloop hull in navy colours, and steel hulls of their own
@@ -764,7 +785,7 @@ export const BOAT_MODELS: Record<BoatId, BoatModel> = {
   flagship: { get vox() { return FLAGSHIP(); }, rad: 50, outlineZ: 13, hull: M.fhull },
   speedboat: { get vox() { return SPEEDBOAT(); }, rad: 18, outlineZ: 5, hull: M.white },
   catamaran: { get vox() { return CATAMARAN(); }, rad: 24, outlineZ: 5, hull: M.white },
-  research: { get vox() { return RESEARCH(); }, rad: 33, outlineZ: 8, hull: M.navy },
+  research: { get vox() { return RESEARCH(); }, rad: 33, outlineZ: 8, hull: M.fhull },
   yacht: { get vox() { return YACHT(); }, rad: 40, outlineZ: 5, hull: Y.carbon },
   icebreaker: { get vox() { return ICEBREAKER(); }, rad: 40, outlineZ: 10, hull: Y.ice },
   motoryacht: { get vox() { return MOTORYACHT(); }, rad: 43, outlineZ: 7, hull: M.white },
@@ -820,7 +841,7 @@ const MOUNT: Record<BoatId, Mount> = {
     crates: [[-2, -9, 10], [-2, 6, 10], [-12, 5, 10]], pile: [[-22, -2, 10], [-21, 1, 10], [-19, -4, 10], [-18, 3, 10], [-16, -1, 10], [-15, 2, 10]] },
 };
 /** Every material that is sailcloth, for weather to hole (pirateships.ts adds its own). */
-export const SAIL_MATS = new Set<number>([M.sail, M.sailSeam, M.sailred, butter, M.sailblk, M.sailblkS]);
+export const SAIL_MATS = new Set<number>([M.sail, M.sailSeam, M.sailred, butter, BD.blue, M.sailblk, M.sailblkS]);
 // what a hull looks like burnt, and a shot hole in it
 const CHAR = mat(['#141210', '#221e1a', '#332c26']), HOLE = mat(['#08080a', '#0e0e12', '#16161c']);
 /**
