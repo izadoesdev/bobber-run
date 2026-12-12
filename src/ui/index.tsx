@@ -49,7 +49,7 @@ export function drawUI(): void {
   render(<App />, root);
   if (G.mode === 'play' && !fetched) {
     fetched = true;
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(fetchScreens); else setTimeout(fetchScreens, 1000);
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(fetchScreens, { timeout: 2000 }); else setTimeout(fetchScreens, 1000);
   }
   if (G.mode === 'play' && nextFish < SPECIES.length && !warming && typeof requestIdleCallback === 'function') {
     warming = true;
@@ -58,7 +58,8 @@ export function drawUI(): void {
 }
 
 // The screens a voyage opens first (the port, the books, a sea encounter) load once sailing has started and the page
-// is idle: off the first frame's path, yet in place before the player docks or opens the journal.
+// is idle (within two seconds on a device that never is): off the first frame's path, yet in place before the player
+// docks or opens the journal.
 let fetched = false;
 function fetchScreens(): void {
   for (const screen of [Port, Journal, Chart, Logbook, Ship, EncounterDialog]) screen.preload().catch(() => {});
