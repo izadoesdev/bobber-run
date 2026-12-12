@@ -17,6 +17,7 @@ import { GunDeck } from './combat';
 import { ShareButton, ShareChip } from './share';
 import { clearWaypoint, sailToWaypoint, waypointMetres } from '../waypoint';
 import { courseTarget } from '../game/autopilot';
+import { hailer, threat } from '../game/pirates';
 import { openChart } from '../game/chart';
 import { SPOOL } from '../game/fishing';
 import { Bar, BaitTag, Canvas, Fish, Hint, Icon, Key, WX_ICON, cap1, clockText, keyed, type DrawFn } from './parts';
@@ -63,7 +64,7 @@ function Status() {
       <span class="seg"><Icon k="coin" size="s" /><span class="coins num">{money(G.coinsShown)}</span>
         {G.floaters.map((f, i) => <span key={i} class={'floater ' + f.kind}>{f.s}</span>)}</span>
       <span class={'seg' + (full ? ' bad' : '')} title="Fish in your hold"><Icon k="hold" size="s" /><span class="num hold">{G.hold.length}/{cp}</span>{G.hold.some(f => f.gold) && <span class="gold">★</span>}</span>
-      <span class="seg" title="Hull"><Icon k="hull" size="s" /><span class="mini-bar"><Bar k={k} tone={k > 0.5 ? '' : k > 0.25 ? 'warn' : 'bad'} /></span></span>
+      <span class="seg" title={`Hull · ${Math.ceil(k * 100)}%`}><Icon k="hull" size="s" /><span class="mini-bar" role="img" aria-label={`Hull ${Math.ceil(k * 100)}%`}><Bar k={k} tone={k > 0.5 ? '' : k > 0.25 ? 'warn' : 'bad'} /></span></span>
     </div>
   );
 }
@@ -85,11 +86,13 @@ function CompassFace({ target, un, onClick }: { target: Point | null; un: Point 
   return (
     <div class="compass" role="img" aria-label="Compass: open the sea chart (M)" onClick={onClick} data-track="compass-open">
       <svg viewBox="-50 -50 100 100">
-        <circle r="47" fill="#1b2a33" fill-opacity="0.78" />
+        <circle r="49" fill="var(--deck)" />
+        <circle r="38" fill="none" stroke="var(--edge)" />
+        <path d="M0-30 5-6 22-22 6-5 30 0 6 5 22 22 5 6 0 30-5 6-22 22-6 5-30 0-6-5-22-22-5-6Z" fill="var(--edge)" />
         {Array.from({ length: 16 }, (_, i) => { const a = i * Math.PI / 8, r0 = i % 4 ? 42 : 37; return <line key={i} x1={Math.cos(a) * r0} y1={Math.sin(a) * r0} x2={Math.cos(a) * 46} y2={Math.sin(a) * 46} stroke="#f0d27a" stroke-opacity={i % 4 ? 0.35 : 0.8} stroke-width={i % 4 ? 1 : 2} />; })}
         {([['E', 30, 0], ['S', 0, 30], ['W', -30, 0]] as const).map(([l, x, y]) => <text key={l} x={x} y={y} class="cpt">{l}</text>)}
       </svg>
-      {turn(deg(b.a), <path d="M18 0 L-10 -7 L-5 0 L-10 7 Z" fill="#ff9a6b" stroke="#1b2a33" stroke-width="2" stroke-linejoin="round" />)}
+      {turn(deg(b.a), <><path d="M21 0 -12 -9 -7 0 -12 9Z" fill="#ff895e" stroke="var(--well)" stroke-width="2" /><path d="M18 0 -10 -7 -6 0Z" fill="#ffe6ac" /></>)}
       {un && turn(at(un), <rect x="37" y="-3.5" width="7" height="7" fill="#b8c0c6" stroke="#1b2a33" stroke-width="1.5" />)}
       {G.waypoint && far(G.waypoint) && turn(at(G.waypoint), <path d="M41 -5.5 L46.5 0 L41 5.5 L35.5 0 Z" fill="#e6efec" stroke="#1b2a33" stroke-width="1.5" />)}
       {target && far(target) && turn(at(target), <path d="M48 0 L36 -8 L39 0 L36 8 Z" fill="#f0cf6a" stroke="#1b2a33" stroke-width="1.8" stroke-linejoin="round" />)}
@@ -214,6 +217,7 @@ function FishPanel() {
         <svg viewBox="-96 -96 192 104" class="dial">
           <path class="bezel" d={band(0, 1, 80, 95)} />
           <path class="face" d={`M-79 0 A79 79 0 0 1 79 0 Z`} />
+          {reel && <path class="hatch" d={band(red, 1, R0 - 9, R0 - 3)} />}
           {face}
           {Array.from({ length: 11 }, (_, k) => <path key={k} class={'tick' + (k % 5 ? '' : ' big')} d={`M${pt(R0 - (k % 5 ? 5 : 8), k / 10)} L${pt(R0 - 1, k / 10)}`} />)}
           <g class="needle" style={{ transform: `rotate(${(needle * 180 - 90).toFixed(1)}deg)` }}>
@@ -256,7 +260,7 @@ function CatchCard({ c }: { c: CatchCardState }) {
   const worth = money(fishValue(f)), vr = f.variant ? VARIANTS[f.variant as VariantId]?.name : null;   // what the market pays: today's featured x2 and the variant included
   return (
     <div class={'card paper' + (firstEver ? ' first' : '')}>
-      <Fish sp={f.sp} size="xl" />
+      <div class="specimen"><Fish sp={f.sp} size="xl" /></div>
       <div class="grow">
         <div class={'title' + (sp.legend ? ' gold' : '')}>{vr && <span class="gold">{vr} </span>}{sp.name}{c.stars && <span class="stars" title={`${c.stars} of 3 stars`}> {'★'.repeat(c.stars)}<span class="off">{'★'.repeat(3 - c.stars)}</span></span>}</div>
         <div class="row">{fmtKg(f.kg)}{!firstEver && <span class="gold">{worth}</span>}</div>
@@ -320,7 +324,7 @@ function Tip() {
   const t = tip();
   if (!t) return null;
   return (
-    <div class="chip" role="status" style={{ fontSize: '0.85em', maxWidth: '22em', whiteSpace: 'normal', borderColor: 'rgba(143,184,216,0.7)', opacity: t.fade ? 0 : 1, transition: 'opacity 0.6s' }}>
+    <div class={'chip sail-tip small' + (t.fade ? ' fade' : '')} role="status">
       <Icon k="map" size="s" /><span>{keyed(t.text)}</span>
     </div>
   );
@@ -340,7 +344,7 @@ function Fishing() {
 export function Hud() {
   if (!SET.hud) return <div><Fishing /></div>;
   const quest = currentQuest(), step = guide(), pr = quest && questProgress(quest);
-  const sailing = !G.fish && !G.card;
+  const sailing = !G.fish && !G.card && G.mode === 'play' && !threat() && !hailer();
   // a waypoint the player set takes over the on-screen arrow from the guide
   const wp: Step | null = G.waypoint ? { text: 'Waypoint', at: G.waypoint, icon: 'map', near: 25 } : null;
   return (
@@ -356,8 +360,7 @@ export function Hud() {
               return <span class={n >= c.n ? 'good' : ''}><Fish sp={c.sp} size="s" />{n}/{c.n}</span>; })}
           </div>
         )}
-        <Tip />
-        <ShareChip />
+        {sailing && <><Tip /><ShareChip /></>}
         <EasyReelOffer />
       </div>
       <Minimap step={step} />

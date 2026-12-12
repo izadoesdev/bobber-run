@@ -27,32 +27,43 @@ function link(c: CatchCard): string {
 }
 const load = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
-/** The share picture, 1200x630 (the size link previews use): parchment, the fish large, its details, the byline. */
+/** A postcard at link-preview size. Use the same paper, ink and enamel as the in-game specimen card. */
 async function picture(c: CatchCard): Promise<Blob> {
   const W = 1200, H = 630, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d')!, sp = SPECIES[c.fish.sp], v = variantName(c.fish.variant);
-  await Promise.all(['32px Jersey', '700 64px Pixelify', '600 44px Pixelify', '400 28px Pixelify'].map(f => document.fonts.load(f).catch(() => [])));   // faces load lazily: fetch the ones drawn
-  g.fillStyle = '#2a1f17'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#efe3c4'; g.fillRect(24, 24, W - 48, H - 48);
-  g.strokeStyle = '#a87a3a'; g.lineWidth = 6; g.strokeRect(40, 40, W - 80, H - 80);
-  const fish = await load(fishIcon(c.fish.sp)), s = Math.min(420 / fish.width, 300 / fish.height);
+  const theme = getComputedStyle(document.getElementById('ui')!);
+  const colour = (id: string) => theme.getPropertyValue('--' + id).trim();
+  const [fish, mark] = await Promise.all([load(fishIcon(c.fish.sp)), load('/bobber.svg'),
+    ...['64px Jersey', '600 64px Fraunces', '700 40px "Nunito Sans"'].map(f => document.fonts.load(f).catch(() => []))] as const);
+  const ink = colour('paper-ink'), deck = colour('deck'), gold = colour('gold');
+  g.fillStyle = deck; g.fillRect(0, 0, W, H);
+  g.fillStyle = colour('paper'); g.fillRect(26, 110, W - 52, 494);
+  g.fillStyle = '#c2e5d9'; g.fillRect(26, 110, 470, 494);
+  g.fillStyle = '#28767626';
+  for (let y = 142; y < 604; y += 40) g.fillRect(26, y, 470, 2);
   g.imageSmoothingEnabled = false;
-  g.drawImage(fish, 80, H / 2 - fish.height * s / 2 - 10, fish.width * s, fish.height * s);
-  const x = 560;
-  g.fillStyle = '#7a5530'; g.font = '32px Jersey, monospace'; g.fillText('BOBBER RUN', x, 120);
-  g.fillStyle = sp.legend ? '#a8761e' : '#2a1f17'; g.font = '700 64px Pixelify, monospace'; g.fillText((v ? v + ' ' : '') + sp.name, x, 210, W - x - 70);
-  g.fillStyle = '#3a2c20'; g.font = '600 44px Pixelify, monospace'; g.fillText(fmtKg(c.fish.kg), x, 280);
-  if (c.stars) { g.fillStyle = '#c49a32'; g.font = '700 54px Pixelify, monospace'; g.fillText('★'.repeat(c.stars) + '☆'.repeat(3 - c.stars), x, 350); }
+  const s = Math.min(394 / fish.width, 340 / fish.height);
+  g.drawImage(fish, 261 - fish.width * s / 2, 357 - fish.height * s / 2, fish.width * s, fish.height * s);
+  g.drawImage(mark, 30, 15, 100, 80);
+  g.fillStyle = gold; g.font = '64px Jersey, monospace'; g.fillText('Bobber Run', 144, 76);
+  g.fillStyle = colour('text'); g.font = '700 28px "Nunito Sans", sans-serif'; g.textAlign = 'right';
+  g.fillText(location.host || 'bobber.databuddy.cc', W - 50, 65, 660);
+  g.textAlign = 'left';
+  const x = 544, width = W - x - 62;
+  g.fillStyle = ink; g.font = '600 64px Fraunces, serif'; g.fillText((v ? v + ' ' : '') + sp.name, x, 234, width);
+  g.font = '700 44px "Nunito Sans", sans-serif'; g.fillText(fmtKg(c.fish.kg), x, 308, width / 2);
+  if (c.stars) { g.fillStyle = colour('paper-gold'); g.font = '48px sans-serif'; g.fillText('★'.repeat(c.stars) + '☆'.repeat(3 - c.stars), x + width / 2, 308); }
   const tags = [sp.legend && 'Legendary', c.first && 'New species', c.record && 'Personal best', c.fish.trophy && 'Trophy', c.fish.gold && 'Golden'].filter(Boolean) as string[];
-  let tx = x;
-  g.font = '600 26px Pixelify, monospace';
+  let tx = x, ty = 362;
+  g.font = '700 24px "Nunito Sans", sans-serif';
   for (const t of tags) {
     const w = g.measureText(t).width + 28;
-    g.fillStyle = '#2a1f17'; g.fillRect(tx, 380, w, 44); g.fillStyle = '#f0cf6a'; g.fillText(t, tx + 14, 411);
+    if (tx + w > x + width) { tx = x; ty += 54; }
+    g.fillStyle = deck; g.fillRect(tx, ty, w, 44); g.fillStyle = gold; g.fillText(t, tx + 14, ty + 31);
     tx += w + 12;
   }
-  g.fillStyle = '#3a2c20'; g.font = '600 30px Pixelify, monospace'; g.fillText(`Caught by ${byName()}`, x, 490, W - x - 70);
-  g.fillStyle = '#7a5530'; g.font = '28px Pixelify, monospace'; g.fillText(location.host || 'bobber.databuddy.cc', x, 545);
+  g.fillStyle = colour('paper-muted'); g.fillRect(x, 496, width, 2);
+  g.font = '700 30px "Nunito Sans", sans-serif'; g.fillText(`Caught by ${byName()}`, x, 552, width);
   return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('no image')), 'image/png'));
 }
 

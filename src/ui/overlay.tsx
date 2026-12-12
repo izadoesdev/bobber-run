@@ -15,7 +15,7 @@ import { regionAt } from '../biome';
 import { lockedAt, newWaters, regionAbout } from '../game/regions';
 import { IslandSigns } from './island';
 import { Face } from './faces';
-import { BaitTag, Fish, Icon, Key, edgeFade, forTouch, keyed, pin, viewPct } from './parts';
+import { BaitTag, Fish, Key, Wordmark, edgeFade, forTouch, keyed, pin, viewPct } from './parts';
 
 export function SeaLayer({ step, wp }: { step: Step; wp: Step | null }) {
   return (
@@ -46,7 +46,7 @@ function Speech() {
 function Welcome() {
   const age = G.t - voyage.startedAt;
   if (age > 4 || age < 0) return null;
-  return <div class={'region-title welcome' + (age > 3 ? ' out' : '')}>Bobber Run</div>;
+  return <div class={'region-title welcome' + (age > 3 ? ' out' : '')}><Wordmark /></div>;
 }
 
 // the objective on screen: a small bobbing pennant over it when it's in clear view, otherwise an arrow circling
@@ -187,7 +187,7 @@ function worldLabels(): JSX.Element[] {
   }
   // harbours name themselves as you come near, and a shipyard says so: from the water one pier looks much like another
   for (const p of poisNear(G.boat.x, G.boat.y, 300)) {   // over the pier's end, clear of the top HUD
-    if (p.type !== 'port' || lockedAt(p.x, p.y)) continue;
+    if (p.type !== 'port' || lockedAt(p.x, p.y) || (p.id === G.nearPort?.id && G.prompt?.includes('[E] Dock'))) continue;
     const [x, y] = viewPct(p.dock.x, p.dock.y - 16), a = edgeFade(x, y, 6, 94, 22, 92) * Math.min(1, (260 - Math.hypot(p.dock.x - G.boat.x, p.dock.y - G.boat.y)) / 40);
     if (a > 0) labels.push(<div class={'label-world chip port-sign' + (p.shipyard ? ' yard' : '')} key={'h' + p.id} style={{ ...pin(x, y), opacity: a }}>{p.name}{p.shipyard && <span class="tag">Shipyard</span>}</div>);
   }
@@ -228,7 +228,7 @@ function worldLabels(): JSX.Element[] {
   return labels;
 }
 
-// The first minute has no words: once a school is in reach, the cast key under the boat; resting about 6 s
+// Just one verb: once a school is in reach, the cast key under the boat; resting about 6 s
 // anywhere else, the steering key. The arrow round the boat already points at the school.
 let movedAt = -1;
 function FirstHint() {
@@ -239,8 +239,8 @@ function FirstHint() {
   if (!cast && G.t - movedAt < 6) return null;
   const [x, y] = viewPct(b.x, b.y + 16);
   return (
-    <div class="prompt-world first-hint" aria-hidden="true" style={pin(x, y)}>
-      {cast ? <><Key k=" " pad="A" /><Icon k="rod" size="s" /></> : <><Key k="ArrowUp" pad="LS" /><Icon k="hull" size="s" /></>}
+    <div class="prompt-world first-hint" style={pin(x, y)}>
+      {cast ? <><Key k=" " pad="A" />Cast</> : <><Key k="ArrowUp" pad="LS" />Row</>}
     </div>
   );
 }
@@ -250,5 +250,8 @@ function BoatPrompt() {
   if (!G.stats.caught && !G.nearEncounter && !G.nearPort && !G.nearWreck && !G.nearTreasure && !threat() && !hailer()) return <FirstHint />;
   if (!G.prompt || G.fish || G.card || G.mode !== 'play') return null;
   const [x, y] = viewPct(G.boat.x, G.boat.y + 16);
-  return <div class="prompt-world" style={pin(x, y)}>{keyed(G.prompt)}{G.nearSchool && <BaitTag />}</div>;
+  const battle = hailer() || threat();
+  return <div class={'prompt-world' + (battle ? ' battle' : '')} style={pin(x, y)}>
+    {keyed(G.prompt)}{G.nearSchool && G.prompt.includes('[SPACE]') && <BaitTag />}
+  </div>;
 }

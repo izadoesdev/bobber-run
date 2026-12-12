@@ -4,7 +4,7 @@
 .chat-float { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15em; pointer-events: none; }
 .chat-float .fade { transition: opacity 0.4s; }
 #ui .chat-line { margin: 0; }
-.chat-line { padding: 0.1em 0.5em; border-radius: var(--r, 0.3em); background: rgba(10, 18, 24, 0.5); font-size: var(--fs-s, 0.86em);
+.chat-line { padding: 0.18em 0.5em; border-radius: var(--r); background: var(--chip); font-size: var(--fs-s);
   line-height: 1.4; overflow-wrap: anywhere; text-shadow: 0 0.08em 0 #000a; }
 .chat-line :is(.who, .me, .name) { font: inherit; font-weight: 700; color: var(--gold, #f0cf6a); background: none; border: 0; padding: 0; margin-right: 0.45em; }
 .chat-line .who { cursor: pointer; } .chat-line .who:hover { text-decoration: line-through; }
@@ -13,14 +13,15 @@
 .chat-line .admin { color: var(--gold, #f0cf6a); margin-right: 0.25em; }
 .chat-note { margin: 0; padding: 0.15em 0.5em; font-size: var(--fs-s, 0.86em); color: #e9c98f; background: rgba(10, 18, 24, 0.6); border-radius: var(--r, 0.3em); cursor: pointer; }
 /* the open panel: header with who's here and a close button, the recent log, the input */
-.chat-panel { width: 100%; display: flex; flex-direction: column; gap: 0.3em; padding: 0.4em; border-radius: 0.45em; background: rgba(10, 18, 24, 0.82);
-  border: 0.1em solid rgba(122, 85, 48, 0.7); box-shadow: 0 0.3em 0.8em rgba(0, 0, 0, 0.3); }
-.chat-panel header { display: flex; align-items: baseline; gap: 0.6em; font-size: var(--fs-s, 0.86em); padding: 0 0.2em; }
+.chat-panel { width: 100%; display: flex; flex-direction: column; gap: 0.5em; padding: 0.5em; border-radius: var(--r); background: var(--chip);
+  border: 1px solid var(--edge); box-shadow: var(--lift); max-height: 60vh; }
+.chat-panel header { display: flex; align-items: center; gap: 0.6em; padding: 0 0.35em; border-bottom: 1px solid var(--edge); }
+.chat-panel header b { font-family: var(--font-head); color: var(--gold); font-size: var(--fs-l); }
 .chat-panel header .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-x { font-size: 1.3em; line-height: 1; padding: 0 0.3em; color: #efe9dc; cursor: pointer; }
 .chat-x:hover { color: var(--gold, #f0cf6a); }
 .chat-log { display: flex; flex-direction: column; gap: 0.15em; max-height: 14em; overflow-y: auto; }
-.chat-log .chat-line { background: none; padding: 0.05em 0.3em; }
+.chat-log .chat-line { background: none; padding: 0.2em 0.3em; }
 .chat-input { font: inherit; font-size: var(--fs-s, 0.86em); padding: 0.4em 0.6em; border-radius: var(--r, 0.3em); border: 0.12em solid var(--gold, #f0cf6a);
   background: rgba(10, 18, 24, 0.9); color: #efe9dc; outline: none; }
 /* the dock: online count, Chat, and Sign in for guests, as one quiet chip */
@@ -34,7 +35,7 @@
 .cta-link { color: var(--gold, #f0cf6a); }
 html.touch .dock-btn kbd { display: none; }
 html.touch .chat { bottom: 76px; width: min(22em, 62vw); }
-html.touch .dock-btn { min-height: 36px; }
+html.touch :is(.dock-btn, .dock-text, .chat-x, .chat-line .who) { min-height: 44px; min-width: 44px; }
 /* the card for another sailor's boat, and the chip while following one */
 .sailor-card { position: absolute; left: 50%; bottom: 4.5em; transform: translateX(-50%); padding: 0.6em 0.8em; display: flex; flex-direction: column; gap: 0.5em; min-width: 18em; }
 .sailor-card header { display: flex; align-items: baseline; gap: 0.6em; }
