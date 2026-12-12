@@ -678,9 +678,9 @@ function drawSchool(s: School, night: boolean, lit: boolean): void {
     inst(mesh, f.x, f.y, yaw, sz, z, pose.pitch, roll, true, tint, glow, -Math.min(1.2, look.fade * 0.76 + dive * 0.84 + (1 - p) * 0.5));
   }
   // Follow only visible swimmers. Keep the cast target distinct from distant, submerged or scattering schools.
-  if (cnt && (lit || s === G.nearSchool) && !G.fish && !dip && !dive) {   // the cast target keeps its ring beyond the lantern
+  if (cnt && !G.fish && !dip && !dive) {
     const selected = s === G.nearSchool && Math.hypot(G.boat.vx, G.boat.vy) < 10;
-    if (selected || (cnt > 2 && !look.bottom)) {
+    if (selected || (lit && cnt > 2 && !look.bottom)) {   // the cast target keeps its ring beyond the lantern; the rest only in the light
       schoolRims.push(centreX / cnt, centreY / cnt, clamp(look.radius * 2.6, 29, 44), selected ? 1.16 : .52);
     }
   }

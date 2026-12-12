@@ -50,6 +50,34 @@ test('clicking the minimap opens the chart; a port names itself and a click puts
   await expect.poll(() => page.evaluate(() => window.BR.G.waypoint)).toBeNull();
 });
 
+test('a click on the objective triangle picks the objective, and water just beside it stays a plain waypoint', async ({ page }) => {
+  await sail(page);
+  const goal = await page.evaluate(() => {
+    const { G, guide, hAt } = window.BR, at = guide().at!;
+    // park the boat well away, so its own mark is clear of the objective's triangle
+    for (const [dx, dy] of [[0, 180], [180, 0], [-180, 0], [0, -180]]) {
+      if (hAt(at.x + dx, at.y + dy) < -0.2) { Object.assign(G.boat, { x: at.x + dx, y: at.y + dy, vx: 0, vy: 0 }); break; }
+    }
+    G.talk = null; G.waypoint = null;
+    return guide().at!;
+  });
+  await page.keyboard.press('m');
+  await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('map');
+  const base = 2.2;                                          // world units per CSS pixel at the chart's first zoom
+  // the triangle stands 3.6 to 19.8 px above the objective: its middle, well outside the spot's 12 px pick, picks it
+  const [x, y] = await hoverUntil(page, goal.x, goal.y - 11 * base, /next step/i);
+  await page.mouse.click(x, y);
+  const picked = await page.evaluate(() => window.BR.G.waypoint);
+  expect(Math.hypot(picked.x - goal.x, picked.y - goal.y)).toBeLessThan(1);
+  // 8 px across and 13 px up is beside the triangle and outside the spot's 12 px: the waypoint goes where you clicked
+  const side = await page.evaluate(([gx, gy, b]) => window.BR.hAt(gx + 8 * b, gy - 13 * b) < -0.05 ? 1 : -1, [goal.x, goal.y, base]);
+  const wx = goal.x + side * 8 * base, wy = goal.y - 13 * base;
+  const [px, py] = await hoverUntil(page, wx, wy, /waypoint/i);
+  await page.mouse.click(px, py);
+  const wp = await page.evaluate(() => window.BR.G.waypoint);
+  expect(Math.hypot(wp.x - wx, wp.y - wy)).toBeLessThan(3 * base);
+});
+
 test('dragging pans without a waypoint; C and the buttons recentre and zoom; the legend follows what is drawn', async ({ page }) => {
   await openChart(page);
   const box = (await page.locator('.chartwrap canvas').boundingBox())!;

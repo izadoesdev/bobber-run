@@ -151,9 +151,12 @@ function cellClosed(i: number, j: number): boolean {
 // The objective's triangle stands above its spot: tip `low` units up, base `high` units up, `half` units each side.
 // The full chart draws it `FULL` times larger, and a click anywhere on it picks the objective (onObjectiveMark).
 const MARK = { low: 2, high: 11, half: 5 }, FULL = 1.8;
-/** Whether a point `dx`, `dy` CSS pixels from the objective (right and down) is on its triangle on the full chart. */
-export const onObjectiveMark = (dx: number, dy: number): boolean =>
-  Math.abs(dx) <= MARK.half * FULL && dy <= -MARK.low * FULL && dy >= -MARK.high * FULL;
+/** Whether a point `dx`, `dy` CSS pixels from the objective (right and down) is on its triangle on the full chart:
+ *  it widens from nothing at the tip to `half` each side at its top edge. */
+export function onObjectiveMark(dx: number, dy: number): boolean {
+  const up = -dy - MARK.low * FULL, tall = (MARK.high - MARK.low) * FULL;   // height above the tip, and the triangle's height
+  return up >= 0 && up <= tall && Math.abs(dx) <= MARK.half * FULL * up / tall;
+}
 /** The objective: a lime triangle over the spot, or a gold arrow on the rim (circle or box) pointing at it. */
 function drawTarget(ctx: Ctx, w: number, h: number, [x, y]: [number, number], u: number, round: boolean): void {
   const cx = w / 2, cy = h / 2, dx = x - cx, dy = y - cy, pad = 7 * u;
