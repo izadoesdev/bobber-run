@@ -104,13 +104,13 @@ export const SUPPLIES: Record<BaitKind, Supply> = {
 };
 export const PAINTS: Paint[] = [
   { id: 'classic', name: 'Classic', cost: 0 },
-  { id: 'seafoam', name: 'Seafoam', cost: 120, ramp: ['#3f7a6a', '#5fa38c', '#8ac7ae'] },
-  { id: 'crimson', name: 'Crimson', cost: 140, ramp: ['#6e2420', '#a2342c', '#c8503e'] },
-  { id: 'midnight', name: 'Midnight', cost: 160, ramp: ['#141c2c', '#22304a', '#34486a'] },
-  { id: 'sunny', name: 'Sunflower', cost: 160, ramp: ['#a47f22', '#d9ae3e', '#f0cf6a'] },
-  { id: 'gold', name: 'Gilded', cost: 5000, ramp: ['#8a6a1e', '#c49a32', '#f0cf6a'] },
-  { id: 'pearl', name: 'Pearl', cost: 0, earn: 'Catch 5 different kinds of variant', ramp: ['#b8b4ac', '#dcd8cf', '#f4f1ea'] },
-  { id: 'trophyred', name: 'Trophy Red', cost: 0, earn: 'Land a trophy of 10 different species', ramp: ['#5e1f1a', '#8f2c22', '#c0493a'] },
-  { id: 'kingfisher', name: 'Kingfisher', cost: 0, earn: 'Reach Gold mastery (100 catches) with 10 species', ramp: ['#1d4f6e', '#2f86a8', '#e08a3c'] },
-  { id: 'blacksails', name: 'Black Sails', cost: 0, earn: 'Sink 5 pirate ships', ramp: ['#16161a', '#26262c', '#3a3a42'] },
+  { id: 'seafoam', name: 'Seafoam', cost: 120, ramp: ['#156365', '#30c69d', '#93f2cc'] },
+  { id: 'crimson', name: 'Crimson', cost: 140, ramp: ['#82264c', '#e8424f', '#ff927d'] },
+  { id: 'midnight', name: 'Midnight', cost: 160, ramp: ['#272443', '#43458d', '#777dce'] },
+  { id: 'sunny', name: 'Sunflower', cost: 160, ramp: ['#c16b22', '#ffb728', '#ffe777'] },
+  { id: 'gold', name: 'Gilded', cost: 5000, ramp: ['#9f5425', '#e49b38', '#fff598'] },
+  { id: 'pearl', name: 'Pearl', cost: 0, earn: 'Catch 5 different kinds of variant', ramp: ['#9293bd', '#dfdfff', '#fffefc'] },
+  { id: 'trophyred', name: 'Trophy Red', cost: 0, earn: 'Land a trophy of 10 different species', ramp: ['#671d42', '#bd254b', '#ff6769'] },
+  { id: 'kingfisher', name: 'Kingfisher', cost: 0, earn: 'Reach Gold mastery (100 catches) with 10 species', ramp: ['#26407c', '#2c88cc', '#ff9646'] },
+  { id: 'blacksails', name: 'Black Sails', cost: 0, earn: 'Sink 5 pirate ships', ramp: ['#17162d', '#2d264a', '#53496d'] },
 ];

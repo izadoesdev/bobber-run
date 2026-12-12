@@ -1,6 +1,13 @@
 import { expect, test } from 'bun:test';
 import { BOATS } from '../src/econ';
-import { BOAT_MODELS, decorate, M, PLAIN } from '../src/models';
+import { BOAT_MODELS, decorate, enamel, M, oarGeom, OAR, PLAIN } from '../src/models';
+import { RGB } from '../src/voxel';
+
+const fitted = {
+  ...PLAIN, paint: 'kingfisher', plate: 3, prop: 3, lantern: 3, sonar: 3, rod: 3, ice: 3, tackle: 3,
+  net: 3, radio: 3, anchor: 3, hold: 3, pile: 3, deckhand: 3, cook: 3, quarter: 3, bilge: 3, reel: 3,
+  pet: 1, pots: 3, harpoon: 1, bell: 1, cannon: 3, swivel: 1, mortar: 1, kegs: 3, ram: 1,
+};
 
 for (const boat of BOATS) {
   test(`${boat.name}: paint and plating preserve the superstructure and base model`, () => {
@@ -8,16 +15,48 @@ for (const boat of BOATS) {
     const plain = decorate(boat.id, PLAIN);
     const painted = decorate(boat.id, { ...PLAIN, paint: 'crimson' });
     const plated = decorate(boat.id, { ...PLAIN, plate: 2 });
-    const hullEnd = model.outlineZ * plain.nu * plain.nv;
-    expect(painted.d.slice(hullEnd)).toEqual(plain.d.slice(hullEnd));
-    expect(plated.d.slice(hullEnd)).toEqual(plain.d.slice(hullEnd));
-    expect(painted.d.slice(0, hullEnd)).not.toEqual(plain.d.slice(0, hullEnd));
-    expect(plated.d.slice(0, hullEnd)).not.toEqual(plain.d.slice(0, hullEnd));
+    const both = decorate(boat.id, { ...PLAIN, paint: 'crimson', plate: 2 });
+    // The rim rises above outlineZ at the bow. Check the actual surface instead
+    // of excluding the raised section from purchased paint.
+    const sides = enamel(model.hull), crimson = painted.d[plain.d.indexOf(sides)];
+    expect(RGB[crimson][1]).toEqual([232, 66, 79]);
+    expect(plain.d.slice(3 * plain.nu * plain.nv)).toEqual(plated.d.slice(3 * plain.nu * plain.nv));
+    expect(plain.d).not.toEqual(plated.d);
+    expect(plated.d).toContain(M.ironp);
+    expect(plain.d.every((m, i) => painted.d[i] === (m === sides ? crimson : m))).toBe(true);
+    expect(plated.d.every((m, i) => both.d[i] === (m === sides ? crimson : m))).toBe(true);
+    const rim = new Set<number>();
+    both.each((u, v, z, m) => { if (m === crimson && !both.get(u, v, z + 1)) rim.add(u); });
+    expect(rim.size).toBeGreaterThan(1.5 * boat.L);
+    expect(rim.size).toBe(Math.max(...rim) - Math.min(...rim) + 1);
     expect(model.vox.d).toEqual(original);
     expect(plain.rad).toBeGreaterThan(0);
     expect(plain.n.length).toBe(plain.d.length * 3);
   });
+
+  test(`${boat.name}: the cat and each new layer of catch fit on a crowded deck`, () => {
+    let last = -1;
+    for (let pile = 0; pile <= 3; pile++) {
+      const { d } = decorate(boat.id, { ...fitted, pile });
+      expect(d).toContain(M.cat);
+      expect(d).toContain(M.catd);
+      // The cooler lid shares this pigment, so compare adjacent levels.
+      const count = d.reduce((n, m) => n + Number(m === M.fishm), 0);
+      expect(count).toBeGreaterThan(last);
+      last = count;
+    }
+  });
 }
+
+test('both oars keep white tips, a coral band and their full stroke reach', () => {
+  const { lines, points } = oarGeom(0);
+  expect(lines.filter(l => l.wide && l.col === RGB[M.redp][1])).toHaveLength(2);
+  for (const side of [-1, 1]) {
+    const tip = points.find(pt => pt.p[1] === side * OAR.reach);
+    expect(tip?.p[0]).toBe(OAR.sweep);
+    expect(tip?.col).toEqual(RGB[M.white][2]);
+  }
+});
 
 test('the upgraded launch replaces its single outboard with two mounted engines', () => {
   const plain = decorate('launch', PLAIN), upgraded = decorate('launch', { ...PLAIN, prop: 3 });
