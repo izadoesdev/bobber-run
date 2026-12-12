@@ -174,8 +174,14 @@ function ChatBubble({ text, at, x, y, mine }: { text: string; at: number; x: num
 }
 // the species of nearby schools as a small fish, no words (spyglass 2), other sailors' name tags and greetings,
 // and your own greeting
-// a harbour the guide is sending you to wears the mark on its name sign rather than a pennant on top of the sign
+// a harbour the guide is sending you to (the step points at its pier, not at a school beside it) wears the mark on its
+// name sign rather than a pennant on top of the sign, unless a panel hides the sign
 let goalSign = false;
+const near = (a: Point, b: Point): boolean => Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1;
+function signHidden(x: number, y: number): boolean {
+  const box = measure();
+  return !box || covered(box.left + x / 100 * box.width, box.top + y / 100 * box.height, em);
+}
 function worldLabels(goal: Point | null): JSX.Element[] {
   const labels: JSX.Element[] = [];
   goalSign = false;
@@ -189,7 +195,7 @@ function worldLabels(goal: Point | null): JSX.Element[] {
   for (const p of poisNear(G.boat.x, G.boat.y, 300)) {   // over the pier's end, clear of the top HUD
     if (p.type !== 'port' || lockedAt(p.x, p.y) || (p.id === G.nearPort?.id && G.prompt?.includes('[E] Dock'))) continue;
     const [x, y] = viewPct(p.dock.x, p.dock.y - 16), a = edgeFade(x, y, 6, 94, 22, 92) * Math.min(1, (260 - Math.hypot(p.dock.x - G.boat.x, p.dock.y - G.boat.y)) / 40);
-    const isGoal = !!goal && a > 0.6 && Math.min(Math.hypot(goal.x - p.end.x, goal.y - p.end.y), Math.hypot(goal.x - p.dock.x, goal.y - p.dock.y)) < 30;
+    const isGoal = !!goal && a > 0.6 && (near(goal, p.end) || near(goal, p.dock)) && !signHidden(x, y);
     goalSign ||= isGoal;
     if (a > 0) labels.push(<div class={'label-world chip port-sign' + (p.shipyard ? ' yard' : '') + (isGoal ? ' goal' : '')} key={'h' + p.id} style={{ ...pin(x, y), opacity: a }}>{p.name}{p.shipyard && <span class="tag">Shipyard</span>}</div>);
   }

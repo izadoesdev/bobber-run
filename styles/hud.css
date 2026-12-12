@@ -43,7 +43,7 @@
 .toast { border-radius: 20px; overflow-wrap: anywhere; max-width: 100%; transition: opacity 400ms; animation: open 150ms; }
 .toast.good { color: var(--good); } .toast.bad { color: var(--bad); }
 .sail-tip { transition: opacity .35s; }
-.speech { position: absolute; left: 50%; bottom: calc(var(--tray) + 24px); transform: translateX(-50%); border-radius: 24px; width: min(640px,94vw); padding: 12px; font-weight: 525; line-height: 1.4; }
+.speech { position: absolute; z-index: 4; left: 50%; bottom: calc(var(--tray) + 24px); transform: translateX(-50%); border-radius: 24px; width: min(640px,94vw); padding: 12px; font-weight: 525; line-height: 1.4; }   /* over the names pinned to the sea */
 .speech b { color: var(--ink); margin-right: 6px; }
 .speech .x { align-self: flex-start; order: 1; }   /* first in the markup so a narrow screen can float it top right */
 .speech .saved { display: inline-flex; vertical-align: -3px; margin-right: 6px; opacity: .7; }

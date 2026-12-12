@@ -76,7 +76,7 @@ function SellDetail({ p, all, sale }: { p: PortT; all: boolean; sale: ReturnType
       {(G.up.ice > 0 || bonus.cook > 0) && <p class="small">Prices include: {[G.up.ice > 0 && `ice box +${5 * G.up.ice}%`, bonus.cook > 0 && `cook +${Math.round(bonus.cook * 100)}%`].filter(Boolean).join(', ')}.</p>}
       {bonus.crew > 0 && <p class="small good">Crew bonus +{Math.round(bonus.crew * 100)}%: {sailors} sailor{sailors === 1 ? '' : 's'} nearby</p>}
       {best.length > 0 && <p class="small">Good prices for {best.map(s => s.name).join(', ')}.</p>}
-      <p class="small muted">Each sale lowers the rate here for a few minutes.</p>
+      <p class="small muted">Rates against usual. Each fish sold lowers its own rate here for a few minutes.</p>
     </>
   );
 }

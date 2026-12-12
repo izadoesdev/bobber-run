@@ -1119,7 +1119,7 @@ function dryDockGear(m: Mount, eq: Fit, put: Put): void {
 }
 // arms: broadside guns run out along both rails, a swivel on the bow, a squat mortar amidships, a keg rack at the stern,
 // an iron ram at the stem; placed by reading the hull itself, so they fit any boat
-function arms(V: Vox, eq: Fit, put: Put): void {
+function arms(V: Vox, eq: Fit, put: Put, hull: Vox = V): void {
   if (!eq.cannon && !eq.swivel && !eq.mortar && !eq.kegs && !eq.ram) return;
   let u0 = Infinity, u1 = -Infinity;                    // the hull's length, read off its bottom layers
   V.each((u, _v, z) => { if (z <= 3) { u0 = Math.min(u0, u); u1 = Math.max(u1, u); } });
@@ -1146,9 +1146,11 @@ function arms(V: Vox, eq: Fit, put: Put): void {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) put(u + a, b, z, M.gun);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (a || b) { put(u + a, b, z + 1, M.iron); put(u + a, b, z + 2, M.iron); }
   }
-  if (eq.kegs) {                                         // a rack of kegs over the stern, on the first deck forward of it
+  if (eq.kegs) {                                         // a rack of kegs over the stern
+    // on the hull near the water: a catamaran's stern is open water between the hulls, with only her helm above it
+    const lowDeck = (u: number): boolean => { for (let z = 0; z <= 5; z++) if (hull.get(u, 0, z)) return true; return false; };
     let u = Math.round(u0 + half * 0.15);
-    while (u < mid && top(u, 0) < 2) u++;                // a catamaran's stern is open water between the hulls
+    while (u < mid && !lowDeck(u)) u++;
     const z = top(u, 0) + 1;
     for (let v = -2; v <= 2; v++) put(u, v, z - 1, M.post);
     for (const v of eq.kegs >= 2 ? [-2, 0, 2] : [-1, 1]) { put(u, v, z, M.crate); put(u, v, z + 1, M.band); put(u + 1, v, z, M.crate); }
@@ -1189,7 +1191,7 @@ export function decorate(id: BoatId, eq: Fit): Vox {
   crewAndFittings(V, m, eq, put);
   dryDockGear(m, eq, put);
   if (id === 'catamaran' && eq.ram) V.box(17, 17, -6, 6, 4, 4, M.post);
-  arms(V, WARSHIPS.has(id) ? { ...eq, cannon: 0 } : eq, put);
+  arms(V, WARSHIPS.has(id) ? { ...eq, cannon: 0 } : eq, put, BOAT_MODELS[id].vox);
   if (eq.jolly) jollyRoger(m, put, eq.jolly === 2);
   if (eq.pet) shipsCat(V);
   if (id === 'row') lookExtras(eq, put);
