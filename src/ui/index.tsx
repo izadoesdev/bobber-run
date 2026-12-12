@@ -21,10 +21,13 @@ import { Cheats, Controls, EmotePick, Finale, Online, Pause, SaveWarning, Settin
 
 const Port = deferred(() => import('./port').then(m => m.Port));
 const EncounterDialog = deferred(() => import('./encounter').then(m => m.EncounterDialog));
-const Chart = deferred(() => import('./screens').then(m => m.Chart));
-const Journal = deferred(() => import('./screens').then(m => m.Journal));
-const Logbook = deferred(() => import('./screens').then(m => m.Logbook));
-const Ship = deferred(() => import('./screens').then(m => m.Ship));
+// Fetch the reading screens together. Until the first visit there is no page to restore.
+let books: typeof import('./screens') | undefined;
+const loadBooks = async () => books ??= await import('./screens');
+const Chart = deferred(async () => (await loadBooks()).Chart);
+const Journal = deferred(async () => (await loadBooks()).Journal);
+const Logbook = deferred(async () => (await loadBooks()).Logbook);
+const Ship = deferred(async () => (await loadBooks()).Ship);
 // The online dock is part of the first sailing frame, and '/' must work as soon as auth completes.
 let OnlineChat: typeof import('./chat').Chat | undefined;
 if (NET.on) void import('./chat').then(m => { OnlineChat = m.Chat; });
@@ -41,6 +44,7 @@ export function drawUI(): void {
   if (!root) return;
   const now = performance.now();
   if (!LIVE.has(G.mode) && !dirty && !G.pad && G.mode === lastMode && now - lastAt < 66) return;   // a gamepad sends no events: render every frame
+  if (lastMode !== G.mode) books?.endReadingExcursion(G.mode);
   dirty = false; lastMode = G.mode; lastAt = now;
   render(<App />, root);
   if (G.mode === 'play' && nextFish < SPECIES.length && !warming && typeof requestIdleCallback === 'function') {

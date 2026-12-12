@@ -64,8 +64,8 @@ test('a click on the objective triangle picks the objective, and water just besi
   await page.keyboard.press('m');
   await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('map');
   const base = 2.2;                                          // world units per CSS pixel at the chart's first zoom
-  // the triangle stands 3.6 to 19.8 px above the objective: its middle, well outside the spot's 12 px pick, picks it
-  const [x, y] = await hoverUntil(page, goal.x, goal.y - 11 * base, /next step/i);
+  // the triangle stands 3.6 to 19.8 px above the objective: 18 px up is on it, and outside the spot's own 12 px pick
+  const [x, y] = await hoverUntil(page, goal.x, goal.y - 18 * base, /next step/i);
   await page.mouse.click(x, y);
   const picked = await page.evaluate(() => window.BR.G.waypoint);
   expect(Math.hypot(picked.x - goal.x, picked.y - goal.y)).toBeLessThan(1);
