@@ -103,7 +103,7 @@ test('main story updates do not interrupt exploring, and the dialogue can be dis
     sim(0.1); G.stats.sold++; sim(0.1);
   });
   expect(await page.evaluate(() => window.BR.G.mode)).toBe('play');
-  await expect(page.locator('.speech')).toContainText('Saved in journal');
+  await expect(page.locator('.speech').getByRole('img', { name: 'Saved in your journal' })).toBeVisible();
   await page.getByRole('button', { name: 'Dismiss story dialogue' }).click();
   await expect(page.locator('.speech')).toHaveCount(0);
   await journal(page);

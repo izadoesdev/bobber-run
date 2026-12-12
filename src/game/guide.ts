@@ -222,18 +222,18 @@ export function markerTarget(s: Step = guide()): Point | null {
 // ---------- first-session tips ----------
 const TIP_KEY = 'bobber-run-tips';
 type TipId = 'hull' | 'night' | 'boost' | 'heli' | 'lights' | 'spinnaker' | 'ping' | 'sprint' | 'horn';
-// only what no prompt or toast already says: the cast and dock prompts teach fishing and selling, and the weather
-// and a full hold get their own toasts
+// only what no prompt or toast already says (the cast and dock prompts teach fishing and selling, and the weather
+// and a full hold get their own toasts), each in one short line: the prompts carry the detail when it matters
 const TIPS: { id: TipId; text: string; when: () => boolean }[] = [
-  { id: 'hull', text: 'Scraped the hull? Any port can fix it.', when: () => G.boat.hp < hpMax() * 0.6 },
-  { id: 'boost', text: '[K] Boost: speed up, then let the engines cool.', when: () => specialOf() === 'boost' },
-  { id: 'heli', text: '[K] Heli: send your catch to the nearest port to sell it.', when: () => specialOf() === 'heli' && G.hold.length > 0 },
-  { id: 'spinnaker', text: '[K] Hoist the spinnaker downwind. Douse it before turning upwind or in a gale.', when: () => specialOf() === 'spinnaker' && G.stats.caught > 0 },
-  { id: 'ping', text: '[K] Ping: chart schools within 150 m and hear which is closest.', when: () => specialOf() === 'ping' },
-  { id: 'sprint', text: '[K] Sprint: row faster for a few seconds.', when: () => specialOf() === 'sprint' && G.stats.caught >= 3 },
-  { id: 'horn', text: '[K] Horn: dolphins sometimes come to listen.', when: () => specialOf() === 'horn' },
-  { id: 'lights', text: 'Fish near your underwater lights bite sooner.', when: () => !!boatDef().lights && isNight() },
-  { id: 'night', text: 'Night fish bite twice as fast on glow lures.', when: () => isNight() },
+  { id: 'hull', text: 'Any port can mend your hull.', when: () => G.boat.hp < hpMax() * 0.6 },
+  { id: 'boost', text: '[K] Boost for a burst of speed.', when: () => specialOf() === 'boost' },
+  { id: 'heli', text: '[K] Fly your catch to market.', when: () => specialOf() === 'heli' && G.hold.length > 0 },
+  { id: 'spinnaker', text: '[K] Spinnaker for running downwind.', when: () => specialOf() === 'spinnaker' && G.stats.caught > 0 },
+  { id: 'ping', text: '[K] Ping to find nearby schools.', when: () => specialOf() === 'ping' },
+  { id: 'sprint', text: '[K] Sprint for a burst of speed.', when: () => specialOf() === 'sprint' && G.stats.caught >= 3 },
+  { id: 'horn', text: '[K] Sound the horn for dolphins.', when: () => specialOf() === 'horn' },
+  { id: 'lights', text: 'Fish bite sooner in your lights.', when: () => !!boatDef().lights && isNight() },
+  { id: 'night', text: 'Glow lures double night bites.', when: () => isNight() },
 ];
 const TIP_S = 9, TIP_GAP = 14;
 let seen: Partial<Record<TipId, true>> = {};

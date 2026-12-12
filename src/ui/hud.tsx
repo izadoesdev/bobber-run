@@ -15,14 +15,14 @@ import { drawChart, nearestUncharted, terrainCache } from './compass';
 import { fishIcon } from './icons';
 import { SeaLayer } from './overlay';
 import { GunDeck } from './combat';
-import { ShareButton, ShareChip } from './share';
+import { ShareButton } from './share';
 import { clearWaypoint, sailToWaypoint, waypointMetres } from '../waypoint';
 import { courseTarget } from '../game/autopilot';
 import { hailer, threat } from '../game/pirates';
 import { openChart } from '../game/chart';
 import { SPOOL } from '../game/fishing';
 import { CARD_HOLD } from '../game/sailing';
-import { BaitTag, Canvas, Fish, Hint, Icon, Key, WX_ICON, cap1, clockText, keyed, type DrawFn } from './parts';
+import { BaitTag, Canvas, Fish, Icon, Key, WX_ICON, cap1, clockText, keyed, type DrawFn } from './parts';
 
 // stable keys so a toast keeps its element (and its fade) as older ones leave
 const toastIds = new WeakMap<Toast, number>();
@@ -379,16 +379,12 @@ export function Hud() {
               return <span class={n >= c.n ? 'good' : ''}><Fish sp={c.sp} size="s" />{n}/{c.n}</span>; })}
           </div>
         )}
-        {sailing && <><Tip /><ShareChip /></>}
+        {sailing && <Tip />}
         <EasyReelOffer />
       </div>
       <Minimap step={step} />
       <GunDeck />
       <Fishing />
-      {G.stats.caught === 1 && sailing && <div class="hints">
-        <Hint k="Tab" pad="View">Ship</Hint><Hint k="m" pad="Y">Chart</Hint><Hint k="l" pad="LB">Log</Hint>
-        <Hint k="Escape" pad="Start">Menu</Hint>{G.pet && <Hint k="p">Pet</Hint>}
-      </div>}
     </div>
   );
 }

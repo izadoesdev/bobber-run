@@ -15,7 +15,7 @@ import { regionAt } from '../biome';
 import { lockedAt, newWaters, regionAbout } from '../game/regions';
 import { IslandSigns } from './island';
 import { Face } from './faces';
-import { BaitTag, Fish, Icon, Key, Wordmark, edgeFade, forTouch, keyed, pin, viewPct } from './parts';
+import { Fish, Icon, Key, Wordmark, edgeFade, forTouch, keyed, pin, viewPct } from './parts';
 
 export function SeaLayer({ step, wp }: { step: Step; wp: Step | null }) {
   return (
@@ -38,7 +38,7 @@ function Speech() {
   return (
     <div class="speech chip" role="status" aria-live="polite">
       <Face who={s.who} name={s.name} role={s.role} talking line={s.text} />
-      <span class="grow"><span class="caps small muted">Saved in journal</span><br /><b class="gold">{s.name}</b> {forTouch(s.text)}</span>
+      <span class="grow"><b class="gold">{s.name}</b><span class="saved" role="img" aria-label="Saved in your journal" title="Saved in your journal"><Icon k="book" size="s" /></span> {forTouch(s.text)}</span>
       <button data-track="speech-dismiss" class="x" aria-label="Dismiss story dialogue" title="Dismiss. Read again in the journal." onClick={dismissSpeech}>×</button>
     </div>
   );
@@ -245,6 +245,6 @@ function BoatPrompt() {
   const [x, y] = viewPct(G.boat.x, G.boat.y);
   const battle = hailer() || threat();
   return <div class={'prompt-world' + (battle ? ' battle' : '')} style={pin(x, y)}>
-    {battle && <Icon k="warn" size="s" />}{keyed(G.prompt)}{G.nearSchool && !battle && <BaitTag />}
+    {battle && <Icon k="warn" size="s" />}{keyed(G.prompt)}
   </div>;
 }
