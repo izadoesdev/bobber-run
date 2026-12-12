@@ -294,7 +294,8 @@ function patrol(_s: Scheme, k: number, white: boolean): Vox {
   const V = new Vox(-30, 32, -10, 10, 26);
   buildHull(V, { HL: 26, HB: 7.5, HZ: 5, ...steel(WHITE_HULL), deckZ: 4, entry: 0.65, sternPow: 2, rake: 0.08 });
   for (let u = 4; u <= 24; u++) for (let v = -9; v <= 9; v++) for (let z = 2; z <= 7; z++) {               // the racing stripe up her topsides and over the rail: a broad red band, a thin navy one
-    const d = u - 6 - z * 1.5, surface = V.get(u, v, z) === enamel(WHITE_HULL) && ((v !== 0 && !V.get(u, v + Math.sign(v), z)) || !V.get(u, v, z + 1));
+    const d = u - 6 - z * 1.5;
+    const surface = V.get(u, v, z) === enamel(WHITE_HULL) && (V.get(u, v, z + 1) || V.get(u, v + Math.sign(v), z));
     if (surface && d >= -2 && d <= 5 && (d < 3 || d >= 4)) V.set(u, v, z, d < 3 ? M.redp : NAVY_HULL);
   }
   V.box(-6, 8, -4, 4, 5, 9, WHITE_HULL); V.box(-6, 8, -4, 4, 8, 8, M.window); V.box(-1, 8, -5, 5, 10, 10, WHITE_HULL);   // the bridge and its wings
@@ -335,7 +336,7 @@ function gunboat(_s: Scheme, k: number, white: boolean): Vox {
  */
 function dreadnought(_s: Scheme, k: number, white: boolean): Vox {
   const V = new Vox(-50, 52, -14, 14, 40);
-  buildHull(V, { HL: 46, HB: 11, HZ: 7, ...steel(), deckZ: 6, entry: 0.7, sternPow: 3, rake: 0.06 });
+  buildHull(V, { HL: 46, HB: 11, HZ: 7, shoulder: 0.18, ...steel(), deckZ: 6, entry: 0.7, sternPow: 3, rake: 0.06 });
   gunTurret(V, 32, 7, 4, false, 10);
   V.box(16, 24, -4, 4, 7, 8, GREY_HULL); gunTurret(V, 20, 9, 4, false, 10);                               // the superfiring turret on its barbette
   gunTurret(V, -30, 7, 4, true, 10);
@@ -390,7 +391,7 @@ function destroyer(_s: Scheme, k: number, white: boolean): Vox {
   for (let u = 15; u <= 31; u++) for (let v = -6; v <= 6; v++) if (V.get(u, v, 4)) {                      // the whaleback, curving down to her sides
     const top = 7 - Math.round(Math.abs(v) / 3);
     const edge = !V.get(u, v + 1, 4) || !V.get(u, v - 1, 4);
-    for (let z = 5; z <= top; z++) V.set(u, v, z, z === top || edge ? GREY_HULL : 0);
+    for (let z = 5; z <= top; z++) V.set(u, v, z, edge ? enamel(GREY_HULL) : z === top ? GREY_HULL : 0);
   }
   V.box(18, 20, -1, 1, 8, 9, GREY_HULL); V.box(21, 26, 0, 0, 9, 9, M.iron);                               // the forecastle gun behind its shield
   V.box(9, 13, -2, 2, 5, 9, GREY_HULL); V.box(9, 13, -2, 2, 8, 8, M.window); V.box(8, 14, -3, 3, 10, 10, M.bone);   // the bridge

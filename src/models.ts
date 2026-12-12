@@ -138,6 +138,8 @@ export interface HullSpec {
   deckFrom?: number; deckZ?: number; floorMat?: number; sternPow?: number; transom?: number;
   /** entry -1 is a blunt wedge, 0 a round working bow, 1 a sharp V; rake is how far the stem leans out at the top */
   entry?: number; rake?: number;
+  /** Fraction of the foredeck that stays full beam to carry a wide deckhouse. */
+  shoulder?: number;
   /** a boot stripe just above the waterline, and the flush deck's material (planks if unset) */
   boot?: number; deckMat?: number;
   /** dark plank seams across the floor (a steel deck has none), and the inside of the bulwarks */
@@ -145,12 +147,13 @@ export interface HullSpec {
 }
 /** hull half-width at (u, z) (negative outside the hull's length), and the gunwale height at u */
 interface Hull { hw: (u: number, z: number) => number; top: (u: number) => number }
-export function buildHull(V: Vox, { HL, HB, HZ, paint, stripe = M.paint, gun = M.white, deckFrom = 99, deckZ = 1, floorMat = M.floor, sternPow = 4, transom = 0, entry = 0, rake = 0.22, boot, deckMat, seams = floorMat !== M.steel, lining = M.lining }: HullSpec): Hull {
+export function buildHull(V: Vox, { HL, HB, HZ, paint, stripe = M.paint, gun = M.white, deckFrom = 99, deckZ = 1, floorMat = M.floor, sternPow = 4, transom = 0, entry = 0, shoulder = 0, rake = 0.22, boot, deckMat, seams = floorMat !== M.steel, lining = M.lining }: HullSpec): Hull {
   const len = (z: number) => HL * (1 - rake + rake * Math.min(z, HZ) / HZ), tail = transom ? -HL * transom : -1e9;
   const hw = (u: number, z: number) => {
     const zf = Math.min(z, HZ) / HZ, t = u / len(z);
     if (t > 1 || t < -1) return -1;
-    const b = t >= 0 ? HB * Math.pow(1 - Math.pow(t, 2 - entry), 0.6 + 0.4 * entry) : HB * Math.pow(1 - Math.pow(-t, sternPow), 0.45);
+    const bow = Math.max(0, (t - shoulder) / (1 - shoulder));
+    const b = t >= 0 ? HB * Math.pow(1 - Math.pow(bow, 2 - entry), 0.6 + 0.4 * entry) : HB * Math.pow(1 - Math.pow(-t, sternPow), 0.45);
     return b * (0.45 + 0.55 * zf);
   };
   // sheer: the gunwale steps up toward the bow and at the very stern
@@ -171,6 +174,8 @@ export function buildHull(V: Vox, { HL, HB, HZ, paint, stripe = M.paint, gun = M
       } else if (z === zt && inset < rim + 1) m = gun;
       else if (z === zt && u > deckFrom) m = deckMat ?? M.plank;
       else if (inset < rim + 1) m = lining;
+      // A sealed deck needs no hidden internal faces between the floor and roof.
+      else if (deckFrom < -HL && z > deckZ && HZ >= 6) m = floorMat;
       else if (z <= deckZ) m = seams && z === deckZ && (v + 100) % 5 === 0 ? M.plank2 : floorMat;
       else continue;
       V.set(u, v, z, m);
@@ -551,7 +556,11 @@ const RESEARCH = lazyVox(() => {
     if (Math.hypot(du, dv, dz) <= 5.3) V.set(9 + du, dv, 25 + dz, dz < -2 ? Y.chrome : M.white);
   }
   V.box(15, 15, 0, 0, 17, 27, M.iron); V.box(15, 15, -3, 3, 25, 25, M.iron);
-  for (const v of [-6, 6]) V.line([-24, v, 8], [-28, v * 0.7, 18], M.orange); V.box(-28, -28, -4, 4, 18, 18, M.orange);   // the A-frame
+  for (const v of [-6, 6]) {
+    V.line([-21, v, 6], [-24, v, 8], M.orange);
+    V.line([-24, v, 8], [-28, v * 0.7, 18], M.orange);
+  }
+  V.box(-28, -28, -4, 4, 18, 18, M.orange);   // the A-frame
   for (let u = -21; u <= -11; u++) for (let v = -3; v <= 3; v++) for (let z = 7; z <= 11; z++) {   // the submersible: a yellow hull, a glass bow dome
     const k = Math.hypot((u + 16) / 5.5, v / 2.6, (z - 9) / 2.4);
     if (k <= 1) V.set(u, v, z, u >= -12 && z >= 8 ? Y.tint : Y.sub);
@@ -586,7 +595,7 @@ const YACHT = lazyVox(() => {
 const ICEBREAKER = lazyVox(() => {
   const V = new Vox(-36, 38, -14, 14, 40); buildHull(V, { HL: 34, HB: 11.5, HZ: 9, paint: Y.ice, stripe: M.white, gun: Y.ice, deckZ: 6, floorMat: Y.deck, seams: false, transom: 0.7, sternPow: 6, entry: -1, rake: 0.08 });
   for (let u = 21; u <= 34; u++) {
-    const h = Math.round(8 * Math.sqrt((34 - u) / 13));
+    const h = Math.round(7 * Math.sqrt((34 - u) / 13));
     V.box(u, u, -h, h, 9, 12, M.white);
     if (u < 32) V.box(u, u, -h + 2, h - 2, 13, 13, Y.chrome);
   }
@@ -611,7 +620,7 @@ const ICEBREAKER = lazyVox(() => {
 // a motor yacht: white hull with hull windows, two decks of wraparound glass, a flybridge under a hardtop with a radar arch,
 // a tender on the boat deck, a sunpad forward and a lounge aft
 const MOTORYACHT = lazyVox(() => {
-  const V = new Vox(-41, 42, -13, 13, 34), H = buildHull(V, { HL: 38, HB: 11, HZ: 6, paint: M.white, stripe: M.navy, gun: M.white, boot: Y.carbon, deckFrom: -50, deckZ: 4, floorMat: Y.teak, deckMat: Y.teak, transom: 0.85, sternPow: 6, entry: 0.8, rake: 0.35 });
+  const V = new Vox(-41, 42, -13, 13, 34), H = buildHull(V, { HL: 38, shoulder: 0.42, HB: 11, HZ: 6, paint: M.white, stripe: M.navy, gun: M.white, boot: Y.carbon, deckFrom: -50, deckZ: 4, floorMat: Y.teak, deckMat: Y.teak, transom: 0.85, sternPow: 6, entry: 0.8, rake: 0.35 });
   hullWindows(V, 4, [[-14, -8], [-5, 3], [6, 12]]);
   cabin(V, { u0: -26, u1: 20, hv: 8, z0: 7, z1: 10, rake: 2, win: [8, 9], roof: M.white, rim: M.white });
   cabin(V, { u0: -13, u1: 14, hv: 7, z0: 12, z1: 14, rake: 1, win: [13, 14], roof: Y.teak, rim: M.white });   // its roof is the flybridge
@@ -621,7 +630,7 @@ const MOTORYACHT = lazyVox(() => {
   for (const [u, v] of [[-8, -6], [-8, 6], [2, -6], [2, 6]]) V.box(u, u, v, v, 16, 20, Y.chrome);
   V.box(-9, 3, -7, 7, 21, 21, M.white); V.box(-6, 0, -3, 3, 21, 21, Y.tint); V.box(-2, -1, -1, 1, 22, 24, Y.chrome); V.box(-2, -2, -4, 4, 25, 25, M.white);   // hardtop and radar arch
   V.box(-20, -15, -3, 3, 12, 13, M.launch); V.box(-19, -16, -2, 2, 14, 14, M.white);   // the tender
-  V.box(24, 29, -4, 4, 8, 8, Y.cream); V.box(29, 29, -4, 4, 9, 9, M.white);               // sunpad forward
+  V.box(23, 27, -3, 3, 8, 8, Y.cream); V.box(27, 27, -3, 3, 9, 9, M.white);               // sunpad forward
   V.box(-31, -30, -6, 6, 7, 8, Y.cream); V.box(-29, -26, -2, 2, 7, 7, Y.teak);            // lounge and table aft
   rails(V, H, -30, 36);
   caulk(V);
@@ -631,7 +640,7 @@ const MOTORYACHT = lazyVox(() => {
 // a superyacht: dark hull with a gold line, four decks stepping back with glass all round and shadowed overhangs, a pool
 // aft, a helipad forward, a sky lounge with a hot tub and radomes on the mast
 const SUPERYACHT = lazyVox(() => {
-  const V = new Vox(-55, 57, -16, 16, 46), H = buildHull(V, { HL: 52, HB: 13, HZ: 7, paint: Y.carbon, stripe: M.gilt, gun: M.white, deckFrom: -60, deckZ: 5, floorMat: Y.teak, deckMat: Y.teak, transom: 0.85, sternPow: 6, entry: 0.85, rake: 0.4 });
+  const V = new Vox(-55, 57, -16, 16, 46), H = buildHull(V, { HL: 52, shoulder: 0.5, HB: 13, HZ: 7, paint: Y.carbon, stripe: M.gilt, gun: M.white, deckFrom: -60, deckZ: 5, floorMat: Y.teak, deckMat: Y.teak, transom: 0.85, sternPow: 6, entry: 0.85, rake: 0.4 });
   cabin(V, { u0: -26, u1: 30, hv: 10, z0: 8, z1: 11, rake: 2, win: [9, 10], roof: Y.teak, rim: M.white });
   for (let u = -37; u <= 31; u++) for (const v of [-11, 11]) if (V.get(u, v, 12)) V.set(u, v, 12, M.gilt);   // gold trim along the main deck
   cabin(V, { u0: -21, u1: 24, hv: 9, z0: 13, z1: 15, rake: 1, win: [14, 15], roof: Y.teak, rim: M.white });
@@ -646,7 +655,7 @@ const SUPERYACHT = lazyVox(() => {
   for (let u = -41; u <= -33; u++) for (let v = -6; v <= 6; v++) { const z = H.top(u); if (V.get(u, v, z)) V.set(u, v, z, Math.abs(v) === 6 || u === -41 || u === -33 ? Y.cream : Y.pool); }   // the pool
   for (let u = 34; u <= 47; u++) for (let v = -8; v <= 8; v++) {                         // the helipad
     const d = Math.hypot(u - 40.5, v);
-    if (d <= 7.5) V.set(u, v, 10, d > 6 ? M.flag : M.navy);
+    if (d <= 7.5) V.set(u, v, 10, d > 6 ? enamel(Y.carbon) : M.navy);
   }
   for (let v = -3; v <= 3; v++) { V.box(38, 39, v, v, 10, 10, M.white); V.box(42, 43, v, v, 10, 10, M.white); } for (let u = 38; u <= 43; u++) V.set(u, 0, 10, M.white);   // H
   for (const v of [-11, 11]) V.box(-20, -12, v, v, 9, 10, Y.rib);                         // tenders in their davits
@@ -705,7 +714,7 @@ export function rotorVox(): Vox {
 // and aft with balcony glass right round, orange lifeboats in their davits, a bridge with wings across her front, two
 // raked coral funnels with white bands, a sun deck with a pool and a water slide, an aft terrace pool, and radomes
 const LINER = lazyVox(() => {
-  const V = new Vox(-74, 76, -18, 18, 50), H = buildHull(V, { HL: 70, HB: 15, HZ: 9, paint: M.white, stripe: M.navy, gun: M.white, boot: M.navy, deckFrom: -80, deckZ: 7, floorMat: Y.teak, deckMat: Y.teak, transom: 0.9, sternPow: 6, entry: 0.8, rake: 0.3 });
+  const V = new Vox(-74, 76, -18, 18, 50), H = buildHull(V, { HL: 70, shoulder: 0.6, HB: 15, HZ: 9, paint: M.white, stripe: M.navy, gun: M.white, boot: M.navy, deckFrom: -80, deckZ: 7, floorMat: Y.teak, deckMat: Y.teak, transom: 0.9, sternPow: 6, entry: 0.8, rake: 0.3 });
   for (let u = -59; u <= 60; u += 4) for (const s of [-1, 1]) {                           // portholes
     const v = s * Math.floor(H.hw(u, 5) + 0.3);
     if (V.get(u, v, 5) === enamel(M.white) && (u + 59) % 16 < 12) V.box(u, u + 1, v, v, 4, 5, Y.tint);
@@ -723,11 +732,13 @@ const LINER = lazyVox(() => {
     V.set(base + du - Math.floor((z - 27) / 3), dv, z, z >= 35 ? M.redp : z >= 32 ? M.white : M.navy);
   }
   for (let u = -3; u <= 6; u++) for (let v = -5; v <= 5; v++) V.set(u, v, 26, Math.abs(v) === 5 || u === -3 || u === 6 ? Y.cream : Y.pool);   // the sun-deck pool
-  for (let k = 0; k <= 24; k++) {                                                          // the water slide, spiralling down into it
-    const a = k / 24 * Math.PI * 2.2, z = 33 - Math.round(k / 4);
-    V.set(12 + Math.round(Math.cos(a) * 4), Math.round(Math.sin(a) * 6), z, k % 4 < 2 ? M.redp : M.gilt);
-  }
+  // A continuous coil, with its entry supported by the centre post.
   V.box(12, 12, 0, 0, 27, 32, Y.chrome);
+  V.box(12, 16, 0, 0, 32, 32, Y.chrome);
+  for (let k = 0; k <= 48; k++) {
+    const a = k / 48 * Math.PI * 2.2, z = 33 - Math.round(k / 8);
+    V.set(12 + Math.round(Math.cos(a) * 4), Math.round(Math.sin(a) * 6), z, k % 8 < 4 ? M.redp : M.gilt);
+  }
   for (let u = -44; u <= -34; u++) for (let v = -6; v <= 6; v++) V.set(u, v, 23, Math.abs(v) === 6 || u === -44 || u === -34 ? Y.cream : Y.pool);   // the aft terrace pool
   for (const v of [-9, -6, 5, 8]) lounger(V, -51, v, 20);
   for (const v of [-7, -4, 3, 6]) lounger(V, 20, v, 27);
@@ -749,7 +760,7 @@ const BOATDEV = lazyVox(() => {
   sail(V, [P(234, 4), P(44, 338), P(244, 338), P(321, 240)], () => 0, BD.blue);
   const A = 30;                                                                              // the aft sail set back a little so the gap reads
   sail(V, [P(453 + A, 132), P(284 + A, 338), P(494 + A, 338)], () => 0, BD.blue);
-  V.box(U(234), U(234), 0, 0, 3, Z(4), Y.chrome); V.line([U(234), 0, Z(4)], [14, 0, 5], Y.chrome);   // mast and forestay
+  V.box(U(234), U(234), 0, 0, 3, Z(4), Y.chrome); V.line([U(234), 0, Z(4)], [13, 0, 7], Y.chrome);   // mast and forestay
   V.box(U(453 + A), U(453 + A), 0, 0, 3, Z(132), Y.chrome); V.line([U(284 + A), 0, 7], [U(494 + A), 0, 7], Y.chrome);   // mizzen and its boom
   V.box(-16, -13, -3, 3, 2, 2, Y.teak);                                                       // the swim step
   wheel(V, -8, 0, 5);
@@ -814,18 +825,18 @@ interface Mount {
 function autoMount(L: number, B: number, z: number): Mount {
   const u = (k: number) => Math.round(L * k), v = (k: number) => Math.round(B * k);
   return {
-    crew: [u(0.3), v(-0.4), z], cook: [u(-0.45), v(0.3), z], pump: [u(-0.35), v(0.45), z], flag: [u(-0.9), 0, z + 1], lamp: [u(-0.85), 0, z + 1], sonar: [u(0.4), v(-0.3), z],
-    rod: [[u(-0.6), v(0.6), z + 1], [u(-0.8), v(0.9), z + 8]], ice: [u(-0.5), v(-0.4), z], tackle: [u(-0.55), v(0.35), z], net: [u(-0.33), v(-0.65), z], ant: [u(-0.75), v(0.5), z + 1], anchor: [u(0.85), v(0.3), z + 1],
+    crew: [u(0.3), v(-0.4), z], cook: [u(-0.45), v(0.3), z], pump: [u(-0.35), v(0.45), z], flag: [u(-0.78), 0, z + 1], lamp: [u(-0.78), 2, z], sonar: [u(0.4), v(-0.3), z],
+    rod: [[u(-0.6), v(0.6), z + 1], [u(-0.8), v(0.9), z + 8]], ice: [u(-0.5), v(-0.4), z], tackle: [u(-0.55), v(0.35), z], net: [u(-0.33), v(-0.65), z], ant: [u(-0.75), v(0.5), z], anchor: [u(0.85), v(0.15), z + 1],
   };
 }
 const MOUNT: Record<BoatId, Mount> = {
-  boatdev: autoMount(15, 5.5, 4), speedboat: autoMount(15, 5.5, 2), catamaran: autoMount(20, 5, 5), research: autoMount(28, 9, 6),
+  boatdev: autoMount(15, 5.5, 4), speedboat: autoMount(15, 5.5, 2), catamaran: { ...autoMount(20, 5, 5), flag: [-14, 6, 6], lamp: [-14, -6, 6], anchor: [15, 6, 6] }, research: autoMount(28, 9, 6),
   yacht: autoMount(30, 8, 4), icebreaker: autoMount(34, 11.5, 7), motoryacht: autoMount(38, 11, 5), superyacht: autoMount(52, 13, 6), liner: autoMount(70, 15, 8),
   cutter: autoMount(17, 6.2, 4), patrol: autoMount(26, 7.5, 5), gunboat: autoMount(22, 7, 5),
-  dreadnought: autoMount(46, 11, 7), destroyer: autoMount(32, 6.5, 5), missile: autoMount(40, 9, 6), carrier: autoMount(58, 12, 10),
+  dreadnought: autoMount(46, 11, 7), destroyer: autoMount(32, 6.5, 5), missile: autoMount(40, 9, 6), carrier: { ...autoMount(58, 12, 10), rod: [[-35, 7, 10], [-46, 11, 18]], anchor: [49, 2, 10] },
   row: { crew: [7, 0, 5], cook: [-10, -2, 5], pump: [-6, 3, 2], flag: [-13, 0, 6], lamp: [-12, 0, 6], sonar: [7, -2, 5], rod: [[-8, 4, 6], [-13, 8, 13]], ice: [-8, -2, 2], tackle: [-9, 2, 5], net: [10, 0, 7], ant: [-11, 4, 6], anchor: [12, 3, 6] },
   skiff: { crew: [-3, -2, 5], cook: [-9, 2, 2], pump: [-5, 3, 2], flag: [4, 0, 30], lamp: [-14, 3, 6], sonar: [7, 2, 5], rod: [[-8, 4, 5], [-13, 8, 12]], ice: [-6, -3, 2], tackle: [-2, 2, 5], net: [-10, 0, 2], ant: [-14, -3, 6], anchor: [15, 3, 6] },
-  launch: { crew: [9, -2, 8], cook: [-12, 2, 5], pump: [-10, -4, 2], flag: [-15, 2, 7], lamp: [-15, 0, 7], sonar: [2, -2, 12], rod: [[-12, 5, 6], [-17, 9, 13]], ice: [-14, -3, 2], tackle: [-14, 2, 2], net: [-4, 0, 2], ant: [0, 3, 12], anchor: [12, 0, 8] },
+  launch: { crew: [9, -2, 8], cook: [-12, 2, 5], pump: [-10, -4, 2], flag: [-15, 2, 7], lamp: [-15, 0, 7], sonar: [2, -2, 12], rod: [[-12, 5, 6], [-17, 9, 13]], ice: [-14, -3, 2], tackle: [-14, 2, 2], net: [-4, 0, 2], ant: [0, 3, 11], anchor: [12, 0, 8] },
   trawler: { crew: [10, -4, 6], cook: [-3, 3, 6], pump: [-15, -6, 6], flag: [5, 0, 28], lamp: [-5, -4, 15], sonar: [-13, -4, 15], rod: [[-14, 7, 9], [-19, 11, 16]], ice: [16, 1, 6], tackle: [7, -5, 6], net: [1, -5, 6], ant: [-8, -4, 15], anchor: [21, 4, 10] },
   schooner: { crew: [5, -5, 7], cook: [-16, 3, 7], pump: [-11, 5, 7], flag: [-31, 3, 11], lamp: [-30, -4, 11], sonar: [-23, 1, 12], rod: [[-16, 8, 10], [-22, 12, 17]], ice: [-14, -6, 7], tackle: [-11, -6, 7], net: [22, 0, 7], ant: [-21, -3, 12], anchor: [30, 3, 12] },
   drifter: { crew: [7, -7, 8], cook: [-22, 4, 8], pump: [-8, 5, 8], flag: [-30, 0, 33], lamp: [22, 0, 35], sonar: [-15, -3, 17], rod: [[-24, 8, 11], [-30, 13, 18]], ice: [-26, -6, 8], tackle: [-21, -5, 8], net: [17, -5, 8], ant: [-12, 3, 17], anchor: [32, 4, 13] },
@@ -834,11 +845,11 @@ const MOUNT: Record<BoatId, Mount> = {
 // A clear loading bay, independent of the rig. Hold crates stack vertically, pots
 // on the other side and fish in the centre tray. z is the first free deck layer.
 const BAY: Record<BoatId, Vec3> = {
-  row: [-7, 0, 4], skiff: [-7, 0, 3], boatdev: [-6, 0, 3], launch: [-9, 0, 4],
+  row: [-7, 0, 2], skiff: [-7, 0, 2], boatdev: [-5, 0, 3], launch: [-9, 0, 4],
   trawler: [-3, 0, 6], schooner: [-16, 0, 7], drifter: [-23, 0, 11], flagship: [-21, 0, 12],
-  speedboat: [-7, 0, 3], catamaran: [-9, 0, 9], yacht: [-15, 0, 3], research: [-8, 2, 9],
+  speedboat: [-7, 0, 3], catamaran: [-8, -3, 9], yacht: [-15, 0, 3], research: [-8, 2, 9],
   icebreaker: [-14, 3, 11], motoryacht: [-23, 0, 12], superyacht: [-20, 0, 17], liner: [-33, 0, 24],
-  cutter: [-10, 0, 4], patrol: [-10, 0, 5], gunboat: [-11, 0, 5], dreadnought: [-25, 0, 7],
+  cutter: [-5, 0, 4], patrol: [-10, 0, 5], gunboat: [-11, 0, 5], dreadnought: [-25, 0, 7],
   destroyer: [-26, 0, 5], missile: [-26, 0, 6], carrier: [-24, 10, 10],
 };
 
@@ -1014,31 +1025,42 @@ function deckGear(V: Vox, m: Mount, eq: Fit): void {
       if (rim) V.set(u + a, v, z + b, b === 3 && eq.net >= 2 ? M.orange : M.net);
     }
   }
-  if (eq.radio > 0) { const [u, v, z] = m.ant; const end = Math.min(z + 10, V.nz - 1); V.line([u, v, z], [u, v, end - 1], M.iron); V.set(u, v, end, M.redp); }
+  if (eq.radio > 0) {
+    const [u, v, z] = m.ant, end = Math.min(z + 10, V.nz - 1);
+    V.line([u, v, z], [u, v, end - 1], M.iron); V.set(u, v, end, M.redp);
+  }
   if (eq.anchor > 0) {
     const [u, v, z] = m.anchor;
     V.line([u, v, z], [u, v, z - 3], M.iron); V.box(u - 1, u + 1, v, v, z - 3, z - 3, M.iron); V.set(u - 1, v, z - 2, M.iron); V.set(u + 1, v, z - 2, M.iron);
   }
 }
 // cargo crates for the hold upgrade and the catch piled on deck
-function cargo([u, v, z]: Vec3, eq: Fit, put: Put): void {
+function cargo(V: Vox, [u, v, z]: Vec3, eq: Fit, put: Put): void {
+  // Always reserve the entire stack so a change in fill doesn't move the bay.
+  if (eq.pile) {
+    const [x, y, base] = berth(V, [u, v, z], 2, 2, 3);
+    for (let k = 0; k < eq.pile; k++) for (let a = 0; a < 2; a++) {
+      put(x, y + a, base + k, M.fishm);
+      put(x + 1, y + a, base + k, a === k % 2 ? M.window : M.fishm);
+    }
+  }
+  if (!eq.hold && !eq.pots) return;
+  const [cu, cv, cz] = berth(V, [u, v - 2, z], 2, 2, 6);
   for (let k = 0; k < Math.min(3, eq.hold); k++) {
-    const h = z + k * 2;
-    for (let a = 0; a < 2; a++) for (let b = 1; b <= 2; b++) {
-      put(u + a, v - b, h, M.crate);
-      put(u + a, v - b, h + 1, a === 0 ? M.band : M.buff);
+    const h = cz + k * 2;
+    for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) {
+      put(cu + a, cv + b, h, M.crate);
+      put(cu + a, cv + b, h + 1, a === 0 ? M.band : M.buff);
     }
   }
+  if (!eq.pots) return;
+  const [pu, pv, pz] = berth(V, [u, v + 2, z], 2, 2, 6);
   for (let k = 0; k < Math.min(3, eq.pots); k++) {
-    const h = z + k * 2;
-    for (let a = 0; a < 2; a++) for (let b = 2; b <= 3; b++) {
-      put(u + a, v + b, h, M.net);
-      put(u + a, v + b, h + 1, b === 3 ? M.launch : M.rope);
+    const h = pz + k * 2;
+    for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) {
+      put(pu + a, pv + b, h, M.net);
+      put(pu + a, pv + b, h + 1, b ? M.launch : M.rope);
     }
-  }
-  for (let k = 0; k < eq.pile; k++) for (let a = 0; a < 2; a++) {
-    put(u, v + a, z + k, M.fishm);
-    put(u + 1, v + a, z + k, a === k % 2 ? M.window : M.fishm);
   }
 }
 function crewAndFittings(V: Vox, m: Mount, eq: Fit, put: Put): void {
@@ -1068,6 +1090,7 @@ function crewAndFittings(V: Vox, m: Mount, eq: Fit, put: Put): void {
 function dryDockGear(m: Mount, eq: Fit, put: Put): void {
   if (eq.harpoon > 0) {
     const [u, , z] = m.anchor;
+    put(u - 3, 0, z - 1, M.gun); put(u - 3, 0, z, M.gun);
     put(u - 3, 0, z + 1, M.iron); put(u - 3, 0, z + 2, M.iron);
     for (let k = 0; k < 4; k++) put(u - 3 + k, 0, z + 3, k === 3 ? M.white : M.iron);
   }
@@ -1111,7 +1134,12 @@ function arms(V: Vox, eq: Fit, put: Put): void {
   }
   if (eq.kegs) {                                         // a rack of kegs over the stern
     const u = Math.round(u0 + half * 0.15), z = top(u, 0) + 1;
+    for (let v = -2; v <= 2; v++) put(u, v, z - 1, M.post);
     for (const v of eq.kegs >= 2 ? [-2, 0, 2] : [-1, 1]) { put(u, v, z, M.crate); put(u, v, z + 1, M.band); put(u + 1, v, z, M.crate); }
+  }
+  // Small wood blocks join projecting fittings to the raked hull.
+  if (eq.ram) {
+    for (let z = 2; z <= 4 && !V.get(u1 - 1, 0, z); z++) put(u1 - 1, 0, z, M.post);
   }
   if (eq.ram) for (let k = 0; k < 4; k++) {              // an iron beak at the stem, just above the water
     const z = 1, u = u1 - 1 + k;
@@ -1128,7 +1156,7 @@ function jollyRoger(m: Mount, put: Put, white: boolean): void {
 // the ship's cat curls up on a free deck spot toward the stern
 function shipsCat(V: Vox): void {
   const L = Math.floor(V.u0 + V.nu * 0.3);
-  const spot = berth(V, [L, 0, 9], 3, 2, 4);
+  const spot = berth(V, [L, 0, 5], 3, 2, 4);
   // a white cat with ginger patches, loafing: body 3x2, head up front, ears, tail
   const [u, v, z] = spot;
   V.box(u, u + 2, v, v + 1, z, z, M.cat); V.box(u, u + 1, v, v + 1, z + 1, z + 1, M.cat); V.set(u, v + 1, z + 1, M.catd);
@@ -1141,9 +1169,10 @@ export function decorate(id: BoatId, eq: Fit): Vox {
   const put: Put = (u, v, z, mt) => { if (!V.get(u, v, z)) V.set(u, v, z, mt); };   // only into empty space
   recolour(id, eq, V);
   deckGear(V, m, eq);
-  cargo(BAY[id], eq, put);
+  if (eq.hold || eq.pile || eq.pots) cargo(V, BAY[id], eq, put);
   crewAndFittings(V, m, eq, put);
   dryDockGear(m, eq, put);
+  if (id === 'catamaran' && eq.ram) V.box(17, 17, -6, 6, 4, 4, M.post);
   arms(V, WARSHIPS.has(id) ? { ...eq, cannon: 0 } : eq, put);
   if (eq.jolly) jollyRoger(m, put, eq.jolly === 2);
   if (eq.pet) shipsCat(V);
