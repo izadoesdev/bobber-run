@@ -269,6 +269,10 @@ function uploadFog(g: GL, vx: number, vy: number): void {
   fogDirty.clear();
 }
 let instData = new Float32Array(10 * 256), builtFor = '', complete = false;
+// Reuse the request order as tiles arrive for the same view. A pan still
+// sorts nearest-first, including the original row-major tie break.
+const want: [number, number, number][] = [];
+let order: { ccx: number; ccy: number; tx0: number; ty0: number; tx1: number; ty1: number } | undefined;
 /**
  * Would drawing the last view again give the same picture? Every tile at its own level, nothing arrived or newly seen
  * since, no region opened: the minimap then keeps its picture (chart.ts) instead of drawing the terrain every frame.
@@ -294,10 +298,17 @@ export function drawTerrain(ctx: CanvasRenderingContext2D, w: number, h: number,
   // the level whose samples fall 2 to 4 canvas pixels apart
   const L = Math.max(0, Math.min(MAXL, Math.floor(Math.log2(Math.max(1e-3, wpp)))));
   const side = BASE << L, tx0 = Math.floor(wx0 / side), ty0 = Math.floor(wy0 / side), tx1 = Math.floor((wx0 + w * wpp) / side), ty1 = Math.floor((wy0 + h * wpp) / side);
-  const want: [number, number, number][] = [];
   const ccx = (wx0 + w * wpp / 2) / side - 0.5, ccy = (wy0 + h * wpp / 2) / side - 0.5;
-  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) want.push([tx, ty, (tx - ccx) ** 2 + (ty - ccy) ** 2]);
-  want.sort((a, b) => a[2] - b[2]);
+  if (!order || ccx !== order.ccx || ccy !== order.ccy || tx0 !== order.tx0 || tx1 !== order.tx1 || ty0 !== order.ty0 || ty1 !== order.ty1) {
+    order = { ccx, ccy, tx0, ty0, tx1, ty1 };
+    let i = 0;
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      const item = want[i++] ??= [0, 0, 0];
+      item[0] = tx; item[1] = ty; item[2] = (tx - ccx) ** 2 + (ty - ccy) ** 2;
+    }
+    want.length = i;
+    want.sort((a, b) => a[2] - b[2]);
+  }
   // cover the view at once with a coarse level (few, quick tiles), then sharpen nearest-first while the budget lasts
   const C = Math.min(MAXL, L + 2), cside = BASE << C;
   for (let ty = Math.floor(wy0 / cside); ty <= Math.floor((wy0 + h * wpp) / cside); ty++) for (let tx = Math.floor(wx0 / cside); tx <= Math.floor((wx0 + w * wpp) / cside); tx++)
@@ -317,7 +328,9 @@ export function drawTerrain(ctx: CanvasRenderingContext2D, w: number, h: number,
     if (l === L) own++;
     t.used = frame;
     const x = (tx * side - wx0) / wpp, y = (ty * side - wy0) / wpp, s = side / wpp, o = n * 10;
-    instData.set([x, y, x + s, y + s, u0, v0, u0 + span, v0 + span, t.slot, (BASE << l) / (N - 1)], o);
+    instData[o] = x; instData[o + 1] = y; instData[o + 2] = x + s; instData[o + 3] = y + s;
+    instData[o + 4] = u0; instData[o + 5] = v0; instData[o + 6] = u0 + span; instData[o + 7] = v0 + span;
+    instData[o + 8] = t.slot; instData[o + 9] = (BASE << l) / (N - 1);
     n++;
   }
   complete = own === want.length;

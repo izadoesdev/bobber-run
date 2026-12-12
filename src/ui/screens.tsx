@@ -73,7 +73,7 @@ export function Chart() {
     const p = mark ? target : at;
     return { at, spot: chartAt(p.x, p.y, 12 * base, target && { at: target, text: stepLine(step) }) };
   };
-  const spot = pick()?.spot;
+  const hover = pick(), spot = hover?.spot;
   const click = (): void => {
     const { at, spot } = pick() ?? {};
     if (!spot || !at) return;
@@ -116,7 +116,7 @@ export function Chart() {
             <b>{spot.title}</b>{spot.sub && <span class="muted">{spot.sub}</span>}{spot.act && <span class="gold">{spot.act}</span>}
           </div>
         )}
-        <RegionCard at={pick()?.at ?? G.boat} />
+        <RegionCard at={hover?.at ?? G.boat} />
         <div class="chart-ctl">
           {(m.x || m.y) ? <button data-track="chart-recentre" class="btn small-btn" onClick={() => { m.x = m.y = 0; }}>Recentre</button> : null}
           <button data-track="chart-zoom-in" class="btn small-btn" aria-label="Zoom in" disabled={m.zoom === 1} onClick={() => { m.zoom = 1; }}>+</button>

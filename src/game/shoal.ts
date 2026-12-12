@@ -2,23 +2,29 @@ import type { Point } from '../types';
 
 export interface FishBody { point: Point; radius: number }
 const GRID = 32;
-const cellKey = (x: number, y: number): string => `${x},${y}`;
+// Only schools around one view are in the grid. A row stride wider than that
+// neighbourhood keeps keys distinct even when the view crosses the origin.
+const cellKey = (x: number, y: number): number => y * 65536 + x;
+const heads = new Map<number, number>(), next: number[] = [];
 
 /** A local spatial grid keeps body clearance cheap even in a view containing several bait balls. */
 export function separateFish(bodies: FishBody[], canSwim: (x: number, y: number) => boolean): void {
-  const cells = new Map<string, number[]>();
-  for (let i = 0; i < bodies.length; i++) {
+  // Prepend in reverse so each cell still resolves collisions in input order.
+  heads.clear();
+  for (let i = bodies.length - 1; i >= 0; i--) {
     const p = bodies[i].point, key = cellKey(Math.floor(p.x / GRID), Math.floor(p.y / GRID));
-    const cell = cells.get(key);
-    if (cell) cell.push(i); else cells.set(key, [i]);
+    next[i] = heads.get(key) ?? -1;
+    heads.set(key, i);
   }
   for (let i = 0; i < bodies.length; i++) {
     const a = bodies[i], cx = Math.floor(a.point.x / GRID), cy = Math.floor(a.point.y / GRID);
     for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) {
-      for (const j of cells.get(cellKey(x, y)) ?? []) {
+      for (let j = heads.get(cellKey(x, y)) ?? -1; j >= 0; j = next[j]) {
         if (j <= i) continue;
         const b = bodies[j], dx = b.point.x - a.point.x, dy = b.point.y - a.point.y;
-        const distance = Math.hypot(dx, dy), clearance = a.radius + b.radius;
+        const clearance = a.radius + b.radius;
+        if (Math.abs(dx) >= clearance || Math.abs(dy) >= clearance) continue;
+        const distance = Math.hypot(dx, dy);
         if (distance >= clearance) continue;
         const ux = distance > 0.0001 ? dx / distance : 1, uy = distance > 0.0001 ? dy / distance : 0;
         const shift = (clearance - distance) * 0.5;

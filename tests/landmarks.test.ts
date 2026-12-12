@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 import { HARBOURS, L, LAMP_Z, LIGHTHOUSES } from '../src/landmarks';
 import { EMISSIVE } from '../src/voxel';
-import { WORLD, cellPois, claimableNear, heightAt, homesteadSite, regionSites } from '../src/world';
+import { WORLD, cellPois, claimableNear, heightAt, homesteadSite, poisNear, regionSites, surveyCoves } from '../src/world';
 import fixture from './fixtures/landmarks.json';
 
 const R = 7;
@@ -13,6 +13,12 @@ const live = new Map<string, ReturnType<typeof cellPois>[number]>();
 for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) for (const p of cellPois(i, j)) live.set(p.id, p);
 
 describe('landmarks', () => {
+  test('the harbour rumour survey returns the same coves in the same order as a full survey', () => {
+    for (const [x, y] of [[280, 280], [-3210, 1500], [4100, -3700]]) {
+      const coves = [...surveyCoves(x, y, 4500)].filter(Boolean);
+      expect(coves).toEqual(poisNear(x, y, 4500).filter(p => p.type === 'cove'));
+    }
+  });
   test('each beam starts inside an illuminated lantern with exposed panes on both sides', () => {
     expect(EMISSIVE.has(L.core)).toBe(true);
     LIGHTHOUSES.forEach((build, i) => {
