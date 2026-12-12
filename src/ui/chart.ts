@@ -494,6 +494,7 @@ function flagImg(url: string): HTMLImageElement | null {
   return im.complete && im.naturalWidth ? im : null;
 }
 function drawIslandNames(ctx: Ctx, cx: number, cy: number, rad: number, S: Project, u: number, labels: boolean, unclaimed: boolean, seen: Seen): void {
+  if (!labels && !unclaimed && !ISLANDS.size) return;
   const near = claimableNear(cx, cy, rad);
   if (labels) watchExtra(near.map(c => c.key));            // the full chart asks for every island it shows
   ctx.textAlign = 'center';
@@ -569,6 +570,7 @@ function drawWaypoint(ctx: Ctx, w: number, h: number, S: Project, [x, y]: [numbe
 /** Every other sailor we know about: the nearby ones we draw on the water, plus the far ones the relay reports for the chart. */
 type Mark = { uid: string; name: string; x: number; y: number; paint?: string };
 function sailorMarks(): Mark[] {
+  if (!ONLINE.far.length) return ONLINE.sailors;
   const near = new Set(ONLINE.sailors.map(s => s.uid));
   return [...ONLINE.sailors, ...ONLINE.far.filter(f => !near.has(f.uid))];   // far includes the nearby ones too
 }
