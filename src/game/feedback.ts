@@ -13,7 +13,11 @@ setCaptionHook((s: string) => { if (SET.captions) caption(s); });
 
 export function toast(s: string, kind: ToastKind = 'info', scope?: Toast['scope']): void {
   if (G.toasts.some(t => t.s === s && t.kind === kind && t.scope === scope)) return;
-  G.toasts.push({ s, kind, t: 2.8, ...(scope ? { scope } : {}) });
+  // notices take turns (the HUD shows one at a time): one that comes while others are up waits for them, then has its
+  // own few seconds; warnings never wait
+  let wait = 0;
+  if (kind !== 'bad') for (const t of G.toasts) if (t.kind !== 'bad') wait = Math.max(wait, t.t);
+  G.toasts.push({ s, kind, t: 2.8 + wait, ...(scope ? { scope } : {}) });
   if (G.toasts.length > 3) G.toasts.shift();
 }
 

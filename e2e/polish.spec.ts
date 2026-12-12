@@ -115,6 +115,32 @@ test('journal notices do not cover reading with discoveries, but still surface w
   expect(await page.locator('.toasts .toast').allTextContents()).toEqual(['The hold is full']);
 });
 
+test('notices take turns, and the label under the boat moves clear of a story line @both', async ({ page }) => {
+  await sail(page);
+  await page.evaluate(() => {
+    const { G, GAME, sim } = window.BR;
+    for (let i = 0; i < 40; i++) sim(0.1);                              // past the welcome title
+    G.story = { i: 99, base: { ...G.stats }, shown: true }; G.talk = null; G.toasts = [];
+    GAME.toast('Charted a cove'); GAME.toast('Harbour gift: a glow lure', 'good');
+  });
+  await expect(page.locator('.toasts .toast')).toHaveText(['Charted a cove']);
+  await page.evaluate(() => { for (let i = 0; i < 30; i++) window.BR.sim(0.1); });   // the first one's few seconds pass
+  await expect(page.locator('.toasts .toast')).toHaveText(['Harbour gift: a glow lure']);
+  // by a school, so the cast label shows under the boat, while a story line plays at the foot of the screen
+  await page.evaluate(() => {
+    const { G, GAME, SPECIES, schoolsNear, sim } = window.BR, b = G.boat;
+    const s = schoolsNear(b.x, b.y, 900).find((s: { sp: number; boss?: boolean }) => GAME.schoolActive(s) && SPECIES[s.sp].rod <= G.up.rod && !s.boss);
+    Object.assign(b, { x: s.x + 28, y: s.y, px: s.x + 28, py: s.y, vx: 0, vy: 0, w: 0 });
+    G.stats.caught = 1; G.toasts = []; G.story = { i: 1, base: { ...G.stats }, shown: false }; sim(0.1);
+  });
+  await expect(page.locator('.speech')).toBeVisible();
+  await expect(page.locator('.prompt-world')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const a = document.querySelector('.prompt-world')!.getBoundingClientRect(), b = document.querySelector('.speech')!.getBoundingClientRect();
+    return a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right;
+  }), 'the cast label and the story line never sit on each other').toBe(true);
+});
+
 test('portrait story controls remain readable, tappable and inside their scrolling column @phone', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 851 });
   await sail(page);

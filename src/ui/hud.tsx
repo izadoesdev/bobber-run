@@ -8,7 +8,7 @@ import { featuredToday } from '../today';
 import { WX } from '../weather';
 import { SET } from '../settings';
 import { savePrefs } from '../prefs';
-import { currentQuest, questProgress } from '../story';
+import { currentQuest, questProgress, speech } from '../story';
 import { guide, markerTarget, stepLine, tip, whereText, type Step } from '../game/guide';
 import type { CatchCard as CatchCardState, FishLine, Point, Toast } from '../types';
 import { drawChart, nearestUncharted, terrainCache } from './compass';
@@ -32,11 +32,14 @@ const TOAST_ICON: Partial<Record<Toast['kind'], string>> = { good: 'star', bad: 
 const READING_SCREENS = new Set(['journal', 'map', 'log', 'ship']);
 
 export function Toasts({ low }: { low: boolean }) {
-  const reading = READING_SCREENS.has(G.mode);
+  // warnings show at once; other notices one at a time, oldest first (feedback.ts gives a later one time to wait), and
+  // none over the reading screens or a story line, which says more than a toast would
+  const reading = READING_SCREENS.has(G.mode), talking = G.mode === 'play' && !!speech();
+  let one = false;
   const shown = G.toasts.filter(t => {
     if (t.kind === 'bad') return true;
-    if (reading) return false;
-    return t.scope !== 'sailing' || (!low && !G.fish && !G.card);
+    if (one || reading || talking || (t.scope === 'sailing' && (low || !!G.fish || !!G.card))) return false;
+    return one = true;
   }).slice(-2);
   return (
     <div class={'toasts' + (low ? ' low' : '')} role="status" aria-live="polite">
@@ -284,7 +287,7 @@ function CatchCard({ c }: { c: CatchCardState }) {
         <div class={'title' + (sp.legend ? ' gold' : '')}>{vr && <span class="gold">{vr} </span>}{sp.name}{c.stars && <span class="stars" title={`${c.stars} of 3 stars`}> {'★'.repeat(c.stars)}<span class="off">{'★'.repeat(3 - c.stars)}</span></span>}</div>
         <div class="row">{fmtKg(f.kg)}{!firstEver && <span class="gold">{worth}</span>}</div>
         <div>
-          {c.first && <span class="stamp bad">New species</span>}
+          {c.first && <span class="stamp good">New species</span>}
           {c.record && <span class="stamp good">New best</span>}
           {f.trophy && <span class="stamp gold">Trophy</span>}
           {c.perfect && <span class="stamp sea">Perfect</span>}
@@ -301,11 +304,12 @@ function CatchCard({ c }: { c: CatchCardState }) {
 }
 
 // past the opening quests the objective folds to its icon and distance; it opens for a few seconds when it
-// changes, and on hover, and the journal (J) always has it in full
+// changes, and on hover, and the journal (J) always has it in full. While someone is speaking it stays folded: the
+// story line already says what to do next
 let shownText = '', changedAt = -99;
-function Objective({ step, prog }: { step: Step; prog?: string | null }) {
+function Objective({ step, prog, quiet }: { step: Step; prog?: string | null; quiet: boolean }) {
   if (step.text !== shownText) { shownText = step.text; changedAt = G.t; }
-  const open = (G.story?.i ?? 0) < 2 || G.t - changedAt < 8, w = whereText(step);
+  const open = !quiet && ((G.story?.i ?? 0) < 2 || G.t - changedAt < 8), w = whereText(step);
   return (
     <button data-track="objective" class={'chip objective' + (open ? '' : ' folded')} onClick={() => { G.journalBack = 'play'; G.mode = 'journal'; }}
       title="Open journal" aria-label={stepLine(step)}>
@@ -371,7 +375,7 @@ export function Hud() {
       <SeaLayer step={step} wp={wp} />
       <div class="hud-left">
         <Status />
-        {sailing && G.stats.caught > 0 && <Objective step={step} prog={pr && pr.want > 1 ? `${pr.have}/${pr.want}` : null} />}
+        {sailing && G.stats.caught > 0 && <Objective step={step} prog={pr && pr.want > 1 ? `${pr.have}/${pr.want}` : null} quiet={!!speech()} />}
         {wp && <WaypointChip />}
         {G.active.length > 0 && (
           <div class="chip contracts small">
