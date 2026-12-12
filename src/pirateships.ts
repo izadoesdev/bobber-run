@@ -177,7 +177,8 @@ function brig(s: Scheme, k: number, white: boolean): Vox {
   const V = new Vox(-31, 41, -14, 14, 48);              // tall enough for the flag atop her main
   buildHull(V, { HL: 26, HB: 8.5, HZ: 8, paint: s.hull, stripe: s.trim, deckZ: 5, floorMat: M.plank, sternPow: 5 });
   for (let u = -26; u <= -15; u++) for (let v = -8; v <= 8; v++) if (V.get(u, v, 5) === M.plank) { V.set(u, v, 6, M.plank2); V.set(u, v, 7, M.plank); }   // quarterdeck
-  for (let v = -7; v <= 7; v++) if (v % 2 === 0) V.set(-15, v, 9, s.trim);
+  V.box(-15, -15, -7, 7, 8, 8, M.post);
+  V.box(-15, -15, -7, 7, 9, 9, s.trim);
   V.box(-24, -24, 0, 0, 8, 10, M.gun); for (let dv = -2; dv <= 2; dv++) V.set(-25, dv, 11, M.gun);        // the helm
   gunports(V, SHIP_DIMS.brig.ports, 6, s);
   V.box(26, 27, 0, 0, 7, 9, M.gilt); V.set(28, 0, 8, M.gilt);                                              // figurehead
@@ -225,6 +226,10 @@ function galleon(s: Scheme, k: number, white: boolean): Vox {
   sail(V, [[50, 16], [21, 44], [35, 13]], () => -1, s.sail, s.seam);
   V.line([51, 0, 17], [20, 0, 45], M.post); V.line([20, 0, 46], [2, 0, 51], M.post); V.line([2, 0, 52], [-18, 0, 43], M.post);
   pirate(V, 10, 4, 7); pirate(V, 14, -5, 7); pirate(V, -6, 5, 7); pirate(V, -10, -4, 7); pirate(V, 28, 2, 11); pirate(V, -30, 0, 17, true);
+  // Overhanging gallery under the three stern lights.
+  V.box(-37, -32, -6, 6, 17, 17, M.plank);
+  V.box(-37, -37, -6, 6, 18, 18, M.gilt);
+  V.set(-37, 0, 19, M.iron);
   lantern(V, -37, -5, 19); lantern(V, -38, 0, 20); lantern(V, -37, 5, 19);
   flag(V, 2, 53, k, white); flag(V, 20, 47, k, white);
   return V;
@@ -270,6 +275,7 @@ function galley(s: Scheme, k: number, white: boolean): Vox {
   canvas(V, s, k, [[22, 9], [-4, 27], [-14, 8]], -1, 16);                                        // a lateen
   V.line([24, 0, 8], [-6, 0, 28], M.oar);
   pirate(V, 14, 2, 4); pirate(V, 0, -1, 4); pirate(V, -20, 0, 6, true);
+  V.line([-22, 0, 5], [-24, 0, 6], M.post);
   lantern(V, -24, 0, 7);
   flag(V, 3, 25, k, white);
   return V;
