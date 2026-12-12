@@ -20,7 +20,7 @@ import { GRADES, grade } from '../game/mastery';
 import { Stories } from './stories';
 import { Face } from './faces';
 import { ADMIN, teleport } from './admin';
-import type { UpgradeKey } from '../types';
+import type { Mode, UpgradeKey } from '../types';
 import { drawChart, compassRose, zoneKnown, chartAt, drawn, onObjectiveMark, type Legend } from './chart';
 import { Canvas, Cell, Fish, Heading, Hint, HullStat, Icon, Key, Pips, Stat, keyed, forTouch, type DrawFn } from './parts';
 import { BoatPortrait } from './boats';
@@ -49,10 +49,7 @@ export function Chart() {
     const card = wrap.current!.querySelector('.region-card')!;
     const ro = new ResizeObserver(() => { cover.current = card.getBoundingClientRect(); });
     ro.observe(card); ro.observe(wrap.current!);
-    return () => {
-      ro.disconnect();
-      if (bookPosition && G.mode !== bookPosition.name) bookPosition = null;   // the excursion ended somewhere else: forget the page
-    };
+    return () => ro.disconnect();
   }, []);
   const m = G.map, base = m.zoom === 1 ? 2.2 : 4.6;           // world units per CSS pixel
   const step = guide(), on = SET.guide, target = on ? step.at ?? null : null;
@@ -204,6 +201,11 @@ const Close = ({ k, pad }: { k: string; pad: string }) => (
 
 // Store pane positions only across a chart excursion, never across a new voyage.
 let bookPosition: { name: 'log' | 'journal'; offsets: number[]; open: boolean[] } | null = null;
+/** The saved page lasts while the chart, or an island card opened over it, is up; reaching any other screen (Sail
+ *  there, the sea, a new voyage) ends the excursion and forgets it. */
+export function endReadingExcursion(mode: Mode): void {
+  if (bookPosition && mode !== bookPosition.name && mode !== 'map' && mode !== 'island') bookPosition = null;
+}
 function useReadingPosition(name: 'log' | 'journal') {
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {

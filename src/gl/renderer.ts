@@ -677,12 +677,11 @@ function drawSchool(s: School, night: boolean, lit: boolean): void {
     const roll = sp.shape === 'ray' ? Math.sin(G.t * 1.4 + k) * 0.22 : 0;   // a manta's slow wingbeat
     inst(mesh, f.x, f.y, yaw, sz, z, pose.pitch, roll, true, tint, glow, -Math.min(1.2, look.fade * 0.76 + dive * 0.84 + (1 - p) * 0.5));
   }
-  // Follow only visible swimmers. Keep the cast target distinct from distant, submerged or scattering schools.
-  if (cnt && !G.fish && !dip && !dive) {
-    const selected = s === G.nearSchool && Math.hypot(G.boat.vx, G.boat.vy) < 10;
-    if (selected || (lit && cnt > 2 && !look.bottom)) {   // the cast target keeps its ring beyond the lantern; the rest only in the light
-      schoolRims.push(centreX / cnt, centreY / cnt, clamp(look.radius * 2.6, 29, 44), selected ? 1.16 : .52);
-    }
+  // Follow only visible swimmers. The cast target always keeps its ring (beyond the lantern, resurfacing or just
+  // scattered, since the prompt still offers the cast); other schools get one only when lit, settled and near the top.
+  const selected = cnt > 0 && !G.fish && s === G.nearSchool && Math.hypot(G.boat.vx, G.boat.vy) < 10;
+  if (selected || (cnt > 2 && lit && !G.fish && !dip && !dive && !look.bottom)) {
+    schoolRims.push(centreX / cnt, centreY / cnt, clamp(look.radius * 2.6, 29, 44), selected ? 1.16 : .52);
   }
 }
 /** The fish on the line: a shadow closing in on the bait, under the bobber as it bites, then fighting where the line runs. */

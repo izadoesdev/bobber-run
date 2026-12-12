@@ -15,7 +15,7 @@ import { Hud, Toasts } from './hud';
 import { Combat } from './combat';
 import { Port } from './port';
 import { AdminChip, AdminPanel } from './admin';
-import { Chart, Journal, Logbook, Ship } from './screens';
+import { Chart, Journal, Logbook, Ship, endReadingExcursion } from './screens';
 import { Cheats, Controls, EmotePick, Finale, Online, Pause, SaveWarning, Settings, Sunk, Talk, Title } from './menus';
 
 let root: HTMLElement | null = null, dirty = true, lastMode = '', lastAt = 0;
@@ -30,6 +30,7 @@ export function drawUI(): void {
   const now = performance.now();
   if (!LIVE.has(G.mode) && !dirty && !G.pad && G.mode === lastMode && now - lastAt < 66) return;   // a gamepad sends no events: render every frame
   dirty = false; lastMode = G.mode; lastAt = now;
+  endReadingExcursion(G.mode);
   render(<App />, root);
 }
 
