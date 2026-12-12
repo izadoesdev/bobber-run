@@ -8,7 +8,7 @@ import { WX } from '../weather';
 import { SET } from '../settings';
 import { savePrefs } from '../prefs';
 import { currentQuest, questProgress } from '../story';
-import { guide, stepLine, tip, whereText, type Step } from '../game/guide';
+import { guide, markerTarget, stepLine, tip, whereText, type Step } from '../game/guide';
 import type { CatchCard as CatchCardState, FishLine, Point, Toast } from '../types';
 import { drawChart, nearestUncharted, terrainCache } from './chart';
 import { fishIcon } from './icons';
@@ -79,7 +79,7 @@ const rose = (
     {Array.from({ length: 16 }, (_, i) => i % 4 !== 0 && (
       <path transform={`rotate(${22.5 * i})`} d={i % 2 ? 'M0-44v4' : 'M0-44v7'} stroke="#797293" stroke-width="2" stroke-linecap="round" />
     ))}
-    <text x="40" class="cpt">E</text><text y="39" class="cpt">S</text><text x="-40" class="cpt">W</text>
+    <text x="40" class="cpt">E</text><text y="38" class="cpt">S</text><text x="-40" class="cpt">W</text>
   </svg>
 );
 /**
@@ -97,9 +97,9 @@ function CompassFace({ target, un, onClick }: { target: Point | null; un: Point 
     <div class="compass" role="img" aria-label="Compass: open chart" onClick={onClick} data-track="compass-open">
       {rose}
       {turn(deg(b.a), <><path d="M28 0 -16 -12 -10 0 -16 12Z" fill="#ff604d" stroke="var(--ink)" stroke-linejoin="round" stroke-width="2.6" /><path d="M20 0 -11 -8 -7 0Z" fill="#ffaa7e" /></>)}
-      {un && turn(at(un), <rect x="37" y="-3.5" width="7" height="7" fill="#b8c0c6" stroke="#292345" stroke-width="1.5" />)}
-      {G.waypoint && far(G.waypoint) && turn(at(G.waypoint), <path d="M41 -5.5 L46.5 0 L41 5.5 L35.5 0 Z" fill="#fffefc" stroke="#292345" stroke-width="1.5" />)}
-      {target && far(target) && turn(at(target), <path d="M50 0 L39 -7 L39 7 Z" fill="#d3f85a" stroke="#292345" stroke-width="1.8" stroke-linejoin="round" />)}
+      {un && turn(at(un), <rect x="48" y="-3.5" width="7" height="7" fill="#b8c0c6" stroke="#292345" stroke-width="1.5" />)}
+      {G.waypoint && far(G.waypoint) && turn(at(G.waypoint), <path d="M52 -5.5 L57.5 0 L52 5.5 L46.5 0 Z" fill="#fffefc" stroke="#292345" stroke-width="1.5" />)}
+      {target && far(target) && turn(at(target), <path d="M58 0 L48 -7 L48 7 Z" fill="#d3f85a" stroke="#292345" stroke-width="1.8" stroke-linejoin="round" />)}
     </div>
   );
 }
@@ -111,7 +111,7 @@ const miniSpan = (): number => clamp(Math.max(W, H) * 3, 1000, 4200);
 const miniTerrain = terrainCache();
 /** The dial top right: the compass, or the minimap if the player chose it; both open the chart. */
 function Minimap({ step }: { step: Step }) {
-  const un = G.up.sextant > 0 ? nearestUncharted() : null, target = SET.guide ? step.at ?? null : null;
+  const un = G.up.sextant > 0 ? nearestUncharted() : null, target = markerTarget(step);
   const draw: DrawFn = (ctx, w, h, dpr) => {
     const b = G.boat;
     drawChart(ctx, w, h, b.x, b.y, miniSpan() / w, { dpr, budget: 4, target, round: true, waypoint: G.waypoint, keep: miniTerrain });
@@ -195,8 +195,8 @@ function FishPanel() {
   let face: JSX.Element;
   if (bite) {
     const [perfect, total] = f.win ?? [0.3, 1], left = SET.strike === 'auto' ? 1 : clamp(1 - f.t / total, 0, 1), cut = 1 - perfect / total, now = f.t < perfect;
-    needle = left; icon = <Icon k="warn" size="s" />; title = 'Bite!';
-    right = <><Key k=" " pad="A" /><span class={now ? 'gold' : 'good'}>{now ? 'Perfect' : 'Strike'}</span></>;
+    needle = left; icon = <Icon k="warn" size="s" />; title = SET.strike === 'auto' ? 'Auto strike' : 'Bite!';
+    right = <><span class={now ? 'gold' : 'good'}>{now ? 'Perfect' : 'Good'}</span></>;
     face = <>
       <path class="trk" d={band(0, 1)} />
       <path class="sweep" d={band(0, Math.min(left, cut))} /><path class="sweep perfect" d={band(cut, left)} />
@@ -219,7 +219,7 @@ function FishPanel() {
     right = f.fakeT != null && G.t - f.fakeT < 0.7 ? <span class="bad">Not yet</span> : <BaitTag />;   // a fake-out dip costs time; otherwise the bait on the hook
     face = <path class="trk" d={band(0, 1)} />;
   }
-  const tip = G.prompt;
+  const tip = SET.strike === 'auto' && bite ? null : G.prompt;
   return (
     <>
       <div class={'fishtip' + (tip ? '' : ' off') + (bite || warn ? ' hot' : '')} aria-live="polite"><span>{tip ? keyed(tip) : ''}</span></div>
@@ -237,7 +237,7 @@ function FishPanel() {
           </g>
           <circle class="hub" r="8" /><circle class="hub-in" r="3.2" />
         </svg>
-        <div class="reading">{bite ? 'Strike!' : reel ? SET.reelAssist ? 'Easy reel' : warn || needle >= red ? 'Stop' : needle >= .55 ? 'Tight' : SET.reelToggle && f.reeling ? 'Reeling' : 'Reel' : <Icon k="float" />}</div>
+        <div class="reading">{bite ? <Icon k="float" /> : reel ? SET.reelAssist ? 'Easy reel' : warn || needle >= red ? 'Stop' : needle >= .55 ? 'Tight' : SET.reelToggle && f.reeling ? 'Reeling' : 'Reel' : <Icon k="float" />}</div>
         <div class="plaque"><span class="ic">{icon}</span><span class="title">{title}</span><span class="grow" /><span class="right">{right}</span></div>
       </div>
     </>

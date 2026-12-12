@@ -57,6 +57,9 @@
 .vol { display: flex; gap: 3px; }
 .vol i { width: min(2.6vw, 20px); height: 20px; background: var(--divider); border-radius: 5px; border: 2px solid var(--ink); }
 .vol i.on { background: var(--sky); }
+.sel .vol i.on { background: var(--lime); }
+.sel .vol i:not(.on) { background: var(--muted); }
+#ui .help { max-width: none; }
 .help { min-height: 3em; max-height: 18vh; overflow: auto; flex-shrink: 0; font-size: var(--fs-s); color: var(--muted);
   padding: 12px 16px; border-radius: var(--r); background: var(--well); }
 .sunk-card, .finale { align-items: center; text-align: center; }
@@ -188,5 +191,7 @@ html.touch .admin-chip-open { bottom: auto; top: 50%; }
 @media (max-height: 550px) {
   .dialog.encounter, .dialog.island { width: min(94vw, 780px); }
   .encounter-head h1 { font-size: var(--fs-xl); }
+  .encounter-actions { padding-bottom: 8px; }
+  #ui .encounter-action p { margin-block: 2px; }
   .encounter .foot { margin: 0; }
 }

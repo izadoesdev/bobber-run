@@ -157,12 +157,13 @@ export function forTouch(s: string): string {
   if (typeof document === 'undefined' || !document.documentElement.classList.contains('touch')) return s;
   return s
     .replace(/\[K\] (Sprint|Boost|Heli|Horn|Ping):/g, 'Tap $1:')
+    .replace('When the float dips, press [SPACE] again.', 'When the float dips, tap Strike.')
     .replace('[SPACE] Start or stop reeling.', 'Tap Reel to start. Tap Stop to pause.')
     .replace('[H] hides sailing controls.', 'Hide the sailing HUD.')
     .replace('[H] to show it.', 'Use Settings to show it.')
     .replace(/press (?:\[SPACE\]|Space) to cast/gi, 'tap Cast').replace(/press (?:\[E\]|E) to dock/gi, 'tap Dock')
     .replace(/press (?:\[SPACE\]|Space) again/gi, 'tap again').replace(/press (?:\[\w+\]|Space|E)/gi, 'tap')
-    .replace(/Hold \[SPACE\]/g, 'Hold Reel').replace(/\s*\[[A-Z]+\]\s*/g, ' ').trim();
+    .replace(/Hold \[SPACE\] to reel/g, 'Hold Reel').replace(/\s*\[[A-Z]+\]\s*/g, ' ').trim();
 }
 export const keyed = (s: string) => forTouch(s).split(/(\[[^\]]+\])/).map(part => {
   if (!/^\[(SPACE|[A-Z])\]$/.test(part)) return part;

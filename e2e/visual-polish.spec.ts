@@ -114,3 +114,45 @@ test('portrait shipyard and journal keep their controls inside the viewport @pho
   expect(await page.locator('.journal-list').evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('portrait-harbour-journal.png'), animations: 'disabled' });
 });
+
+test('the phone rail follows all seven services and leaves transactions in view @phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sail(page);
+  await dockHome(page);
+  const tabs = await page.evaluate(() => {
+    const { G, SET, apply, NET, GAME } = window.BR;
+    NET.on = true;
+    G.projects = ['pier', 'market'];
+    SET.ui = 1.5;
+    apply();
+    return GAME.portTabs(G.menu.port);
+  });
+  expect(tabs).toHaveLength(7);
+  for (const [i, tab] of tabs.entries()) {
+    await page.evaluate(i => window.BR.GAME.setTab(i), i);
+    const selected = page.locator('.tab.on');
+    await expect(selected).toHaveAttribute('data-track', `port-tab-${tab}`);
+    await expect(selected).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('[data-track=port-leave]')).toBeInViewport({ ratio: 1 });
+    const action = page.locator('.d-foot button');
+    if (await action.count()) await expect(action).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('the market quotes the real batch total when each successive fish pays less', async ({ page }) => {
+  await sail(page);
+  await dockHome(page);
+  const total = await page.evaluate(() => {
+    const { G, GAME } = window.BR;
+    G.active = [];
+    G.hold = Array.from({ length: 3 }, () => ({ sp: 0, kg: 1, value: 100, trophy: false }));
+    G.menu.sel = GAME.portItems(G.menu.port).findIndex((r: { kind: string }) => r.kind === 'sell');
+    const each = GAME.fishValue(G.hold[0]);
+    return [0, 1, 2].reduce((sum, i) => sum + Math.round(each * GAME.priceAt(G.menu.port, 0, i)), 0);
+  });
+  await expect(page.locator('.ledger .row').first()).toContainText(/× 3.*\$[\d,]+–\$[\d,]+ each/);
+  const sell = page.locator('[data-track=port-sell]');
+  await expect(sell).toContainText(`$${total}`);
+  await sell.click();
+  await expect(page.locator('.sale-receipt')).toHaveText(`Sold 3 fish for $${total}`);
+});

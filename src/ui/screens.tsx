@@ -245,6 +245,7 @@ export function Logbook() {
           <div class="row wrap"><h2>{e ? s.name : 'Unknown species'}</h2>
             {e && <span class="chip"><Icon k="star" size="s" />{e.n} caught</span>}
           </div>
+          {e && <dl class="grade-line"><dt>Mastery</dt><dd><Mastery n={e.n} /></dd></dl>}
           <div class="center-t">{isRunningNow(s.id) && <span class="stamp good" title="Sells for a quarter more this week, and has its own weekly board">Running this week</span>}{s.legend && <span class="stamp gold">Legend</span>}{e?.trophy && <span class="stamp bad">Trophy caught</span>}</div>
           <dl class="facts">
             <dt>Where</dt><dd>{s.where}</dd>
@@ -253,7 +254,7 @@ export function Logbook() {
             {s.deck > 0 && <><dt>Boat</dt><dd class={s.deck > deckLvl() ? 'bad' : 'good'}>{deckBoat(sel).name}{s.deck < 2 ? ' or larger' : ''}{s.deck > deckLvl() ? '. Yours is too small' : ''}</dd></>}
             <dt>Worth</dt><dd class="gold">About {money(s.base)}</dd>
             <dt>Behaviour</dt><dd>{FIGHTS[s.fight]}</dd>
-            {e && <><dt>Mastery</dt><dd><Mastery n={e.n} /></dd><dt>Your best</dt><dd>{fmtKg(e.best)}</dd></>}
+            {e && <><dt>Your best</dt><dd>{fmtKg(e.best)}</dd></>}
             {world && <><dt>World record</dt><dd class="gold">{fmtKg(world.kg)} by {world.name}</dd></>}
           </dl>
           {e && !s.legend && <Variants sp={sel} got={e.vars ?? []} />}
@@ -297,7 +298,7 @@ function ChartedPerks() {
 /** How many you've caught, its mastery grade (Bronze 5, Silver 25, Gold 100), and how many to the next. */
 function Mastery({ n }: { n: number }) {
   const g = grade(n), next = GRADES[g];
-  return <>{n}{g > 0 && <span class={'stamp grade g' + g}>{GRADES[g - 1].name}</span>}{next && <span class="muted small"> {next.at - n} more for {next.name}</span>}</>;
+  return <>{g > 0 && <span class={'stamp grade g' + g}>{GRADES[g - 1].name}</span>}{next && <span class="muted small">{next.at - n} more for {next.name}</span>}</>;
 }
 /** Every variant a species can come in: the ones you've caught by name, the rest as silhouettes to look for. */
 function Variants({ sp, got }: { sp: number; got: readonly string[] }) {

@@ -80,7 +80,7 @@ function SellDetail({ p, all, sale }: { p: PortT; all: boolean; sale: ReturnType
         ? <p class="small good">Crew bonus +{Math.round(bonus.crew * 100)}%: {sailors} sailor{sailors === 1 ? '' : 's'} nearby</p>
         : NET.on && <p class="small muted">Crew bonus: +5% per sailor within {CREW_RANGE / 10} m, up to +15%.</p>}
       {best.length > 0 && <p class="small">Good prices for {best.map(s => s.name).join(', ')}.</p>}
-      <p class="small muted">Percentages compare local and usual rates. Each sale cuts that species’ rate by 7% for a few minutes.</p>
+      <p class="small muted">Local vs usual rate. Each fish sold cuts its local rate by 7% for a few minutes.</p>
     </>
   );
 }

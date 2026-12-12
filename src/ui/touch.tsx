@@ -171,8 +171,8 @@ function mainAction(): { label: string; icon: string; off: boolean } {
   const f = G.fish;
   if (G.card) return { label: 'OK', icon: 'star', off: false };
   if (!f) return { label: 'Cast', icon: 'rod', off: !offered('SPACE') };
-  if (f.st === 'reel') return { label: SET.reelToggle && f.reeling ? 'Stop' : 'Reel', icon: 'reel', off: false };
-  return { label: 'Strike', icon: 'rod', off: f.st !== 'bite' };
+  if (f.st === 'reel') return { label: SET.reelAssist ? 'Auto' : SET.reelToggle && f.reeling ? 'Stop' : 'Reel', icon: 'reel', off: false };
+  return { label: SET.strike === 'auto' ? 'Auto' : 'Strike', icon: 'rod', off: f.st !== 'bite' };
 }
 function useAction(): { label: string; icon: string } | null {
   if (G.fish || G.card) return null;
@@ -242,7 +242,7 @@ function PlayControls() {
   );
 }
 
-const SPECIAL_BTN: Record<Exclude<Special, 'heli'>, [string, string]> = { boost: ['Boost', 'boost'], sprint: ['Sprint', 'boost'], ping: ['Ping', 'sonar'], horn: ['Horn', 'horn'], spinnaker: ['Spinnaker', 'spinnaker'] };
+const SPECIAL_BTN: Record<Exclude<Special, 'heli'>, [string, string]> = { boost: ['Boost', 'boost'], sprint: ['Sprint', 'boost'], ping: ['Ping', 'sonar'], horn: ['Horn', 'horn'], spinnaker: ['Hoist', 'spinnaker'] };
 /** The boat's special on K: the helicopter while there's a catch to fly, else whatever her rig or her build gives her. */
 function SpecialBtn() {
   const sp = specialOf();

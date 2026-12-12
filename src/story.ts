@@ -46,7 +46,7 @@ const pierFishText = `${WORDS[pierFish] ?? pierFish} fish`;
 const ports = (): number => [...G.found].filter(id => id.startsWith('port:')).length;
 export const CHAPTERS = ['A borrowed boat', 'The chartmaker', 'Night waters', 'The naturalist', 'The Old One'];
 export const QUESTS: Quest[] = [
-  { id: 'first-cast', ch: 0, by: 'maren', title: 'First cast', goal: 'Catch a fish', obj: (g, b) => [Math.min(1, g.stats.caught - b.caught), 1], target: 'school', hint: 'Stop in the ripples and press [SPACE] to cast. When the float dips, press [SPACE] again.', reward: { coins: 20 },
+  { id: 'first-cast', ch: 0, by: 'maren', title: 'First cast', goal: 'Catch a fish', obj: (g, b) => [Math.min(1, g.stats.caught - b.caught), 1], target: 'school', hint: 'When the float dips, press [SPACE] again.', reward: { coins: 20 },
     intro: [['maren', 'See those ripples? That is a school of fish. Stop over them and press Space to cast.']],
     outro: [['maren', 'Well done! So you are Nell\'s grandchild. Welcome to Alderhaven. Her old rowboat is yours now, and you fish just like she did.']] },
   { id: 'market-day', ch: 0, by: 'maren', title: 'Market day', goal: 'Sell fish at a port', obj: (g, b) => [Math.min(1, g.stats.sold - b.sold), 1], target: 'sell', hint: 'Slow by a pier, press [E] to dock, then sell your catch at the market.', reward: { shrimp: 5 },
