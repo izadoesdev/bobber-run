@@ -57,4 +57,13 @@ describe('pirate ship models', () => {
       expect(aloft, kind).toBe(0);
     }
   });
+  test('even a dismasted crew can show a broad white flag without revealing its usual colours', () => {
+    for (const kind of KINDS) {
+      const damage = { flag: -1, torn: 2, scorch: 2, dismasted: true };
+      const hidden = pirateVox(look(kind, damage));
+      const struck = pirateVox(look(kind, { ...damage, white: true }));
+      const white = (V: Vox) => V.d.reduce((n, m) => n + Number(m === M.white), 0);
+      expect(white(struck) - white(hidden), kind).toBeGreaterThan(120);
+    }
+  });
 });
