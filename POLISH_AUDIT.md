@@ -104,9 +104,21 @@ Compared 162 pairs of offline Chromium captures at 1440×900, 1280×800, 390×84
 
 Typechecking and all 285 unit tests passed. Runs with several SwiftShader workers timed out on phone frames, so the suite was run with the CI worker count (`E2E_PORT=4891 bun run e2e --workers=1`): 173/173 passed with no failures or retries, and no test timeout was raised. A second single-worker run after the fishing-dial and chart-note fixes (5f7fb05) also passed 173/173, as did CI's four shards on that commit.
 
+## Float Pop overhaul
+
+The owner asked for the whole look to be redone after the pass above, so the enamel and chart-paper treatment is replaced. One art direction ("Float Pop": painted toy boats in a summer rock pool, with the fishing float as the recurring shape) set the palette, type, screen layouts, text voice, rendering rules and vessel rules. Three implementations then followed it in parallel, each owning separate files.
+
+- **Interface.** Lilita One for headings and short values, Onest for text, and Jersey 10 for the Pixel font option. The Font setting's saved values are unchanged; it now reads Float, Pixel and Plain. Surfaces are opaque white "stickers" with an ink outline and a hard shadow, and the icons are new rounded SVGs. The sailing HUD has three counters, a white compass with a wind socket and a lime action prompt; phones get a bottom tray and a large action button. The port is a service rail beside a list and a sales counter. The logbook is a seven-column specimen album, and the journal, chart, ship and hold, dialogs, combat lane, share card and loading screen follow the same system. Interface text was rewritten for length and clarity; story dialogue is unchanged, and some longer help and combat descriptions keep their earlier wording.
+- **World.** Seven water bands from basin to wash, shore foam lines and broken outer arcs, split wakes and oar rings, a warm key light with violet cast shadows, apricot cliff steps, orchard tree crowns, harbour roofs and lanterns, and fish markings that the logbook portraits share. Dusk, night, lavender fog and a slate storm are retuned, and the three pixel styles now differ in shading and detail as well as resolution. Geography, depths, collisions, weather timing, visibility rules and spawns are unchanged.
+- **Vessels.** Every player hull, pirate ship and warship is rebuilt with toy proportions, one class cue and a painted top rim. The nine paint ramps are recoloured; their ids, names and prices are unchanged. Footprints, pivots, mounts, damage stages and deterministic looks for other sailors are kept.
+
+Checks on the merged branch: typechecks passed, 315 unit tests passed, and the full browser suite passed 175/175 with one worker. The title-boat and port-purse fixes made after that run passed their 56 affected browser tests. Before and after captures at 1440×900, 1280×800, 390×844 and 915×412 were compared screen by screen, and the merged build was played in a desktop browser and in phone emulation (390×844 portrait, 915×412 landscape).
+
+`sailbench` ran three alternating 10-second rounds against a build of b462e11 on Metal on an otherwise idle machine. Desktop (1280×800): p95 16.7–16.8 ms and p99 16.8 ms both before and after, with main-thread busy 6.7–9.6% before and 7.6–8.5% after. Phone (390×844 at 3×, CPU throttled 4×): p95 16.7–16.8 ms and p99 16.8 ms both before and after, with busy 31.3–36.7% before and 26.4–29.7% after. One frame over 33 ms appeared in two of the three runs after the change and in none before, and there were no long tasks. These numbers come from a fast desktop GPU; the new water and lighting shaders have not been measured on a physical mid-range phone.
+
 ## Verification
 
-The verification below predates the pass above. It covers the shipping cleanup, returning-voyage clarity, first-voyage clarity, and earlier session-comfort and guidance work:
+The verification below predates the two passes above. It covers the shipping cleanup, returning-voyage clarity, first-voyage clarity, and earlier session-comfort and guidance work:
 
 - Client and Convex typechecks: passed.
 - Relay-server typecheck: passed.
