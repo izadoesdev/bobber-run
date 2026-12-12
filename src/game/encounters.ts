@@ -22,16 +22,16 @@ export interface SeaEncounter {
 interface Supplies { coins?: number; shrimp?: number; glow?: number; heal?: number }
 interface PropUse extends Supplies { name: string; about: string; action: string; remove?: true }
 const PROP_USES: Record<SeaPropKind, PropUse> = {
-  log: { name: 'Driftwood', about: 'Sound timber can patch your hull instead of going to waste.', action: 'Recover timber', heal: 14, coins: 4, remove: true },
-  weedMat: { name: 'Floating seaweed', about: 'Small shrimp shelter in the weed. Gather them for your next cast.', action: 'Gather shrimp', shrimp: 3, remove: true },
+  log: { name: 'Driftwood', about: 'Patch your hull with the dry wood.', action: 'Recover timber', heal: 14, coins: 4, remove: true },
+  weedMat: { name: 'Floating seaweed', about: 'Gather the shrimp hiding in the weed.', action: 'Gather shrimp', shrimp: 3, remove: true },
   lilyPad: { name: 'Water lilies', about: 'Bait hides beneath these floating leaves.', action: 'Gather bait', shrimp: 2, remove: true },
-  steamVent: { name: 'Steam vent', about: 'Warm upwellings carry luminous bait. Take a sample without crossing the rocks.', action: 'Sample the upwelling', glow: 2 },
-  whaleBones: { name: 'Whale bones', about: 'A marine survey pays for a sample from this old skeleton.', action: 'Collect a research sample', coins: 28, glow: 1 },
-  basalt: { name: 'Basalt columns', about: 'Chart this volcanic outcrop and use it to locate sheltered fishing water.', action: 'Survey the outcrop', coins: 12 },
-  seastack: { name: 'Sea stack', about: 'An uncharted reef is a hazard. Survey it for the harbour chartmakers.', action: 'Chart the reef', coins: 12 },
-  floeS: { name: 'Small ice floe', about: 'Cold-water samples help the harbour track the northern fish runs.', action: 'Take an ice sample', coins: 8, shrimp: 1 },
+  steamVent: { name: 'Steam vent', about: 'Scoop up glowing bait. Stay clear of the rocks.', action: 'Sample the upwelling', glow: 2 },
+  whaleBones: { name: 'Whale bones', about: 'The harbour pays for a bone sample.', action: 'Collect a research sample', coins: 28, glow: 1 },
+  basalt: { name: 'Basalt columns', about: 'Mark these rocks to find sheltered water.', action: 'Survey the outcrop', coins: 12 },
+  seastack: { name: 'Sea stack', about: 'Map the reef to warn other sailors.', action: 'Chart the reef', coins: 12 },
+  floeS: { name: 'Small ice floe', about: 'Collect ice to help track northern fish.', action: 'Take an ice sample', coins: 8, shrimp: 1 },
   floeM: { name: 'Ice floe', about: 'Survey the ice and collect cold-water bait along its edge.', action: 'Survey the ice', coins: 10, shrimp: 2 },
-  floeL: { name: 'Large ice floe', about: 'Its sheltered underside holds bait; its position matters to northern sailors.', action: 'Survey the ice', coins: 12, shrimp: 2 },
+  floeL: { name: 'Large ice floe', about: 'Look for bait under the ice and mark it for passing boats.', action: 'Survey the ice', coins: 12, shrimp: 2 },
   berg: { name: 'Iceberg', about: 'Chartmakers pay for a close survey. Keep your hull clear of the ice.', action: 'Chart the iceberg', coins: 16, glow: 1 },
   iceberg: { name: 'Great iceberg', about: 'Mark this large hazard and bring a sample back for the harbour researchers.', action: 'Survey the iceberg', coins: 20, glow: 1 },
 };
@@ -58,12 +58,12 @@ export function encountersNear(): SeaEncounter[] {
   const b = G.boat, out: SeaEncounter[] = [], hull = boatDef().L * 0.5;
   for (const p of poisNear(b.x, b.y, 110)) if (p.type === 'light') out.push({
     id: p.id, kind: 'light', name: p.name, x: p.x, y: p.y, reach: 76 + hull,
-    about: 'A working lighthouse: the keeper offers daily supplies, repairs, fishing directions, and a safe place to wait for the tide.',
+    about: 'Stop for supplies, repairs or fishing advice. You can wait here safely.',
   });
   for (const site of regionSites()) {
     if (boatDist(site) > 95 + hull) continue;
     const [name, about] = site.kind === 'village'
-      ? [VILLAGES[site.biome] ?? 'Coastal Village', 'Stop at the jetty for daily bait and hull repairs, local fishing directions, or the region’s stories.']
+      ? [VILLAGES[site.biome] ?? 'Coastal Village', 'Pick up bait, patch the hull or hear a local story.']
       : LEGENDS[site.legend ?? ''] ?? ['Coastal Ruins', 'Survey this historic site for the harbour museum.'];
     out.push({ id: site.id, kind: site.kind, name, about, x: site.x, y: site.y, reach: 80 + hull });
   }
@@ -75,9 +75,9 @@ export function encountersNear(): SeaEncounter[] {
   }
   const biome = biomeAt(b.x, b.y);
   if (hAt(b.x, b.y) > -0.3) out.push({ id: `habitat:${biome}`, kind: 'habitat', name: HABITATS[biome],
-    about: 'Coral, kelp, roots, and seabed plants shelter bait and local fish. Gather a small supply each game day.', x: b.x, y: b.y, reach: 30 });
+    about: 'Look among the plants for fresh bait each day.', x: b.x, y: b.y, reach: 30 });
   if (G.parts.some(p => p.kind === 'glow' && Math.hypot(p.x - b.x, p.y - b.y) < 35)) out.push({
-    id: 'plankton', kind: 'plankton', name: 'Glowing plankton', about: 'Collect a living light sample from your wake to make a glow lure. One sample each game day.', x: b.x, y: b.y, reach: 35,
+    id: 'plankton', kind: 'plankton', name: 'Glowing plankton', about: 'Scoop plankton from your wake for one glow lure a day.', x: b.x, y: b.y, reach: 35,
   });
   return out.filter(encounter => boatDist(encounter) < encounter.reach && !lockedAt(encounter.x, encounter.y));
 }
@@ -107,7 +107,7 @@ function suppliesFor(e: SeaEncounter): Supplies {
 }
 function supplyText(s: Supplies): string {
   return [s.coins && `$${s.coins}`, s.shrimp && `${s.shrimp} shrimp bait`, s.glow && `${s.glow} glow lure${s.glow > 1 ? 's' : ''}`,
-    s.heal && `up to ${s.heal} hull repairs`].filter(Boolean).join(' · ');
+    s.heal && `up to +${s.heal} hull`].filter(Boolean).join(' · ');
 }
 export function encounterActions(e: SeaEncounter): EncounterAction[] {
   const last = G.visits[e.id], claimed = last !== undefined && (!daily(e) || last === dayNum());
@@ -117,9 +117,9 @@ export function encounterActions(e: SeaEncounter): EncounterAction[] {
   const actions: EncounterAction[] = [{ id: isDaily ? 'supplies' : 'survey', label,
     detail: `${supplyText(suppliesFor(e))}. ${isDaily ? 'Once each game day.' : 'One-time reward.'}`,
     why: claimed ? (isDaily ? 'Collected. Come back tomorrow.' : 'Already collected on this voyage.') : undefined }];
-  actions.push({ id: 'fish', label: 'Mark nearby fishing grounds', detail: 'A waypoint to fish that bite now and fit your rod and boat. Learn their habitat on your chart.' });
-  if (e.kind === 'light') actions.push({ id: 'wait', label: isNight() ? 'Wait until morning' : 'Wait until nightfall', detail: 'Change the time for day or night fishing. Your boat stays safely here.' });
-  if (e.kind === 'village' || e.kind === 'legend') actions.push({ id: 'stories', label: 'Read local stories', detail: 'Open the journal. Starting a side story is always your choice.' });
+  actions.push({ id: 'fish', label: 'Mark nearby fishing grounds', detail: 'Mark fish you can catch now and chart their waters.' });
+  if (e.kind === 'light') actions.push({ id: 'wait', label: isNight() ? 'Wait until morning' : 'Wait until nightfall', detail: 'Wait here for different fish to bite.' });
+  if (e.kind === 'village' || e.kind === 'legend') actions.push({ id: 'stories', label: 'Read local stories', detail: 'Read the journal without starting a quest.' });
   return actions;
 }
 

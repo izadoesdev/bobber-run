@@ -82,7 +82,7 @@
 .crew-call { position: absolute; transform: translate(-50%, -100%); max-width: 62vw; text-align: center; font-size: var(--fs-s); width: max-content; transition: opacity .4s; }
 .crew-call.out { opacity: 0; }
 .crew-call.urgent, .prompt-world.battle { background: var(--coral); }
-.prompt-world .icon { vertical-align: middle; }
+.prompt-world .icon { vertical-align: middle; margin-right: 4px; }
 .threat-pip { position: absolute; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center; font-size: .875rem; padding: 4px; }
 .threat-pip svg { width: 24px; height: 24px; }
 /* battle aids (ui/combat.tsx): broadside arcs and impact rings over the sea, when the setting is on */
@@ -107,9 +107,9 @@
 .gundeck { max-width: 94vw; overflow-x: auto; padding-bottom: 5px; }
 .gun { box-shadow: var(--lift); flex: none; }
 .gun.hot { background: var(--golden); }
-.gun-help { flex: none; width: 44px; height: 44px; border-radius: 50%; border: var(--line); background: var(--milk); font: var(--verb); }
+.gun-help { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; border: var(--line); background: var(--milk); font: var(--verb); }
 .gun-help.open { background: var(--wind); }
-.gun-notes { position: absolute; left: 50%; bottom: 4.6em; transform: translateX(-50%); width: min(34em, 94vw); max-height: 50vh; overflow: auto; padding: 0.6em 0.8em; background: var(--milk); border: var(--line); border-radius: var(--r); pointer-events: auto; font-size: var(--fs-s); line-height: 1.4; z-index: 6; }
+.gun-notes { position: absolute; left: 50%; bottom: calc(5em + 8px); transform: translateX(-50%); width: min(34em, 94vw); max-height: 50vh; overflow: auto; padding: 0.6em 0.8em; background: var(--milk); border: var(--line); border-radius: var(--r); pointer-events: auto; font-size: var(--fs-s); line-height: 1.4; z-index: 6; }
 .gun-notes li + li { border-top: var(--line); padding-top: 0.4em; }
 .gun-notes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4em; }
 
@@ -149,7 +149,7 @@
 .captions-stack { bottom: calc(var(--tray) + 18px); }
 .captions-stack:has(~ .fishdial) { bottom: calc(var(--dial-y) + var(--dial-h) + 110px); }
 .caption { padding: 4px 10px; margin-bottom: 6px; }
-.card { position: absolute; bottom: calc(max(50px, 3rem) + var(--bottom)); left: 50%; transform: translateX(-50%); width: min(560px, 94vw); max-height: 45vh; overflow: auto; display: flex; gap: 16px; align-items: center; padding: 20px; pointer-events: auto; }
+.card { position: absolute; bottom: calc(max(50px, 3rem) + var(--bottom)); left: 50%; transform: translateX(-50%); width: min(560px, 94vw); max-height: 45vh; overflow: auto; display: flex; gap: 16px; align-items: safe center; padding: 20px; pointer-events: auto; }
 .card .specimen { display: grid; place-items: center; width: 30%; height: 144px; border-radius: 20px; background: var(--sky); }
 .specimen .icon { width: 95%; height: 100%; rotate: -10deg; }
 .card .row { font-weight: 800; margin-top: 8px; }

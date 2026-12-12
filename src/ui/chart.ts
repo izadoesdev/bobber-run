@@ -289,10 +289,10 @@ function drawRegionNames(ctx: Ctx, w: number, h: number, wx0: number, wy0: numbe
     if (n < 4) continue;                                     // a sliver at the edge: named when you look its way
     let x = sx / n, y = sy / n;
     if (avoid && x > avoid.x0 - 120 * u && x < avoid.x1 + 120 * u && y > avoid.y0 - 40 * u && y < avoid.y1 + 30 * u) { x = avoid.x1 + 130 * u; }   // out from under the card
-    const open = regionOpen(r), name = r.name.toUpperCase().split('').join('\u200A'), why = open ? '' : opensAfter(r) ?? '';
+    const open = regionOpen(r), name = r.name, why = open ? '' : opensAfter(r) ?? '';
     font(ctx, 12, u);
     const tw = ctx.measureText(why).width;
-    ctx.font = `${Math.round(22 * u)}px ${SET.font === 'plain' ? 'system-ui' : SET.font === 'pixel' ? 'Jersey' : 'Lilita'}`;
+    ctx.font = `${Math.round(22 * u * SET.ui)}px ${SET.font === 'plain' ? 'system-ui' : SET.font === 'pixel' ? 'Jersey' : 'Lilita'}`;
     // keep the name, and the padlock note under a closed region, whole on the chart
     const half = Math.max(ctx.measureText(name).width / 2 + 4 * u, why ? tw / 2 + 8 * u : 0);
     if (half * 2 <= w) x = clamp(x, half, w - half);
@@ -305,7 +305,7 @@ function drawRegionNames(ctx: Ctx, w: number, h: number, wx0: number, wy0: numbe
     }
     y = clamp(y, top, bottom);
     ctx.lineJoin = 'round'; ctx.lineWidth = 4 * u; ctx.strokeStyle = '#fffefc'; ctx.strokeText(name, x, y);
-    ctx.fillStyle = open ? '#154456' : COL.ink; ctx.fillText(name, x, y);
+    ctx.fillStyle = COL.ink; ctx.fillText(name, x, y);
     if (open) continue;
     font(ctx, 12, u);
     const py = y + 20 * u;

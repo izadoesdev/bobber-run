@@ -151,7 +151,7 @@ export const Hint = ({ k, k2, pad, children }: { k: string; k2?: string; pad?: s
 const PROMPT_KEYS: Record<string, [string, string]> = { SPACE: [' ', 'A'], E: ['e', 'X'], Q: ['q', 'R3'], B: ['b', 'RB'], R: ['r', 'L3'] };
 /**
  * On touch screens the controls are buttons, not keys: "[SPACE] Cast for Perch" reads "Cast for Perch", "Hold [SPACE]
- * to reel" reads "Hold the button to reel", and "press Space to cast" in dialogue reads "tap Cast".
+ * to reel" reads "Hold Reel", and "press Space to cast" in dialogue reads "tap Cast".
  */
 export function forTouch(s: string): string {
   if (typeof document === 'undefined' || !document.documentElement.classList.contains('touch')) return s;

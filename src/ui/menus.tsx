@@ -93,7 +93,7 @@ export function AccountCta({ from }: { from: 'title' | 'play' }) {
   if (p && !p.guest) return from === 'title' ? <p class="cta-signed">Signed in as <b>{p.name}</b></p> : null;
   return from === 'title'
     ? <button data-track="sign-in-title" class="btn primary cta" onClick={go}>Sign in or join<span class="cta-sub">Take your save to any device.</span></button>
-    : <button data-track="sign-in-dock" class="dock-btn cta-link" title="You are playing as a guest. Sign in to keep your boat on any device" onClick={go}>Sign in</button>;
+    : <button data-track="sign-in-dock" class="dock-btn cta-link" title="Sign in to keep this voyage across devices." onClick={go}>Sign in</button>;
 }
 /** Online players with a generated name are sent to pick their own before sailing on (once per session if they skip offline). */
 export function forceName(): void {
@@ -183,9 +183,9 @@ export function Controls() {
             </PickCell>
           ))}
           {/* Back retains its position in keyboard/pad navigation, but stays visible in the footer. */}
-          <PickCell cls="item center-t" i={ACTIONS.length} sel={sel} set={set}>Reset to defaults</PickCell>
+          <PickCell cls="item center-t" i={ACTIONS.length} sel={sel} set={set}>Reset keys</PickCell>
         </div>
-        <p class="help">{G.rebinding ? 'Press the new key, or cancel to keep the old one.' :
+        <p class="help">{G.rebinding ? 'Press a new key. Esc keeps the old one.' :
           document.documentElement.classList.contains('touch')
             ? 'Tap water to set a course. Drag to steer, pinch to zoom. Tap a fish, then Cast. Strike when the float dips. Tap a row to change a key with a keyboard.'
             : CONTROLS_HELP}</p>
@@ -235,7 +235,7 @@ export function Online() {
     e.preventDefault();
     const data = new FormData(e.currentTarget), email = String(data.get('email') ?? ''), pass = String(data.get('password') ?? '');
     f.email = email; f.pass = pass;
-    say(f.mode === 'signUp' ? 'Making your account...' : 'Signing in...');
+    say(f.mode === 'signUp' ? 'Creating account…' : 'Signing in…');
     const r = await account(f.mode, email.trim(), pass);
     if (!r.ok) { say(r.why, true); return; }
     f.pass = ''; G.netMsg = null;
@@ -245,7 +245,7 @@ export function Online() {
   // deleting takes two presses within a few seconds
   const arming = !!f.delAt && Date.now() - f.delAt < 5000;
   const removeAccount = async () => {
-    if (!arming) { f.delAt = Date.now(); say('This erases your account, cloud save and captain name. World records and chat history stay. Confirm deletion', true); return; }
+    if (!arming) { f.delAt = Date.now(); say('Delete your account, cloud save and name? Records and chat history stay.', true); return; }
     f.delAt = undefined;
     const r = await deleteAccount();
     if (r.ok) say(r.msg ?? ''); else say(r.why, true);
@@ -285,19 +285,19 @@ export function Online() {
                 onInput={e => { f.pass = e.currentTarget.value; }} />
               <button data-track="password-show" type="button" class="btn small-btn" onClick={() => { f.show = !f.show; }} aria-label={f.show ? 'Hide password' : 'Show password'}>{f.show ? 'Hide' : 'Show'}</button>
             </span>
-            <span /><span class="muted small">{f.mode === 'signUp' ? 'At least 8 characters. Your current progress moves to the new account.' : 'Signing in loads the save stored on that account.'}</span>
+            <span /><span class="muted small">{f.mode === 'signUp' ? 'Use 8 or more characters. Your voyage moves to this account.' : 'Sign in to load this account’s voyage.'}</span>
             <span /><button data-track="account-submit" type="submit" class="btn primary" disabled={NET.busy}>{NET.busy ? 'Working…' : f.mode === 'signUp' ? 'Create account' : 'Sign in'}</button>
           </div>
         </form>
       )}
       {NET.authed && p && !p.guest && !NET.busy && (
         <p class="row">
-          <button data-track="sign-out" class="btn" onClick={async () => { const r = await signOut(); if (r.ok) say('Signed out. You are sailing as a guest again'); else say(r.why, true); }}>Sign out</button>
+          <button data-track="sign-out" class="btn" onClick={async () => { const r = await signOut(); if (r.ok) say('Signed out. Now sailing as a guest.'); else say(r.why, true); }}>Sign out</button>
           <button data-track="account-delete" class={'btn' + (arming ? ' danger' : '')} onClick={removeAccount}>{arming ? 'Confirm deletion' : 'Delete account'}</button>
         </p>
       )}
       {G.netMsg && <p class={G.netMsg.bad ? 'why left' : 'good'}>{G.netMsg.msg}</p>}
-      {!G.needName && <p class="help">Online you share the sea with every other sailor. Greet them (G), chat (/), compare world records in the logbook, and give to the coastwide fund in Alderhaven's Harbour tab. <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a></p>}
+      {!G.needName && <p class="help">Greet sailors (G), chat (/), check logbook records or donate at Alderhaven. <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a></p>}
       {!(G.needName && NET.authed) && <footer class="foot"><span /><button data-track="account-back" class="btn" onClick={() => { G.needName = false; G.mode = G.accountBack || 'play'; }}>Back<Key k="Escape" pad="B" /></button></footer>}
     </div></div>
   );

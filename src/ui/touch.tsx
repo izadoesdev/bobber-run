@@ -92,7 +92,7 @@ function onSeaDown(e: PointerEvent): void {
       .sort((a, b) => Math.hypot(a.at.x - origin.x, a.at.y - origin.y) - Math.hypot(b.at.x - origin.x, b.at.y - origin.y))[0];
     if (target) {
       G.aim = target.stock.id; G.nearSchool = target.stock; dropCourse();
-      toast(`${SPECIES[target.stock.sp].name} selected. Cast when you’re ready.`);
+      toast(`${SPECIES[target.stock.sp].name} selected. Ready to cast.`);
       return;
     }
     const encounter = encountersNear().find(e => Math.hypot(e.x - origin.x, e.y - origin.y) < 18);
@@ -229,12 +229,12 @@ function PlayControls() {
       </div>
       <div class="tact">
         <div class="extras">
-        {NET.authed && ONLINE.sailors.length > 0 && <Btn k="g" label="Greet"><span class="tglyph text">Hi</span></Btn>}
-        {G.pet && !G.fish && <Btn k="p" label="Pet"><span class="cat-dot" /></Btn>}
-        {!G.fish && !G.card && castTargets().length > 1 && <Btn k="q" label="Next fish"><Icon k="rod" /></Btn>}
-        <SpecialBtn />
-        {use && <Btn k="e" label={use.label} cls="use" off={!offered('E')}><Icon k={use.icon} /></Btn>}
-        {!G.fish && fighting() && <ArmsButtons />}
+          {NET.authed && ONLINE.sailors.length > 0 && <Btn k="g" label="Greet"><span class="tglyph text">Hi</span></Btn>}
+          {G.pet && !G.fish && <Btn k="p" label="Pet"><span class="cat-dot" /></Btn>}
+          {!G.fish && !G.card && castTargets().length > 1 && <Btn k="q" label="Next fish"><Icon k="rod" /></Btn>}
+          <SpecialBtn />
+          {use && <Btn k="e" label={use.label} cls="use" off={!offered('E')}><Icon k={use.icon} /></Btn>}
+          {!G.fish && fighting() && <ArmsButtons />}
         </div>
         <Btn k=" " label={main.label} cls="main" off={main.off}><Icon k={main.icon} /></Btn>
       </div>

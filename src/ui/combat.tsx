@@ -89,9 +89,9 @@ function Aids() {
 export const pirateStatus = (p: Pirate): string => {
   const hull = p.hp / p.max;
   return [
-    p.mood === 'surrender' ? 'colours struck' : p.aim.some(a => a >= 0) || p.bowAim >= 0 ? 'guns run out' : '',
-    p.kind !== 'sloop' && hull < 0.18 ? 'dismasted' : hull < 0.3 ? 'listing' : hull < 0.6 ? 'holed' : '',
-    p.wounds.burn > 0 ? 'ablaze' : '', p.wounds.sails > 0.3 ? 'rigging torn' : '',
+    p.mood === 'surrender' ? 'Surrendered' : p.aim.some(a => a >= 0) || p.bowAim >= 0 ? 'Aiming' : '',
+    p.kind !== 'sloop' && hull < 0.18 ? 'Mast down' : hull < 0.3 ? 'Listing' : hull < 0.6 ? 'Hull leaking' : '',
+    p.wounds.burn > 0 ? 'On fire' : '', p.wounds.sails > 0.3 ? 'Sails torn' : '',
   ].filter(Boolean).join(', ');
 };
 
@@ -113,7 +113,7 @@ function Ropes() {
   return <svg class="combat-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{lines}</svg>;
 }
 /** The colour of the flag a ship flies, for her pip: none (a grey sail), black, or red. */
-const flagCol = (p: Pirate): string => { const f = flagOf(p); return f < 0 ? '#c9d1d4' : f === RED_FLAG ? '#cc3a2e' : '#14141a'; };
+const flagCol = (p: Pirate): string => { const f = flagOf(p); return f < 0 ? '#c9d1d4' : f === RED_FLAG ? '#ff604d' : '#14141a'; };
 /** A pip at the screen's edge for each ship after you that's out of sight, pointing her way, in the colours she flies. */
 function Pips() {
   const b = G.boat, [bx, by] = viewPct(b.x, b.y), out: JSX.Element[] = [];
@@ -126,7 +126,7 @@ function Pips() {
     const px = bx + dx / W * t, py = by + dy / H * t, far = Math.round(Math.hypot(p.x - b.x, p.y - b.y) / 10);
     out.push(
       <div key={p.id} class="threat-pip" style={pin(px, py)} title={`${p.mood === 'shadow' ? 'A sail' : cap(p.name)}, ${far} m`}>
-        <svg viewBox="-10 -10 20 20" style={{ rotate: `${Math.round(a * 180 / Math.PI)}deg` }}><path d="M9 0 L-5 -6 L-2 0 L-5 6 Z" fill={flagCol(p)} stroke="#f6eedc" stroke-width="1.6" stroke-linejoin="round" /></svg>
+        <svg viewBox="-10 -10 20 20" style={{ rotate: `${Math.round(a * 180 / Math.PI)}deg` }}><path d="M9 0 L-5 -6 L-2 0 L-5 6 Z" fill={flagCol(p)} stroke="#fffefc" stroke-width="1.6" stroke-linejoin="round" /></svg>
         <span>{far} m</span>
       </div>,
     );
@@ -224,7 +224,7 @@ export function GunDeck() {
       <div class="gundeck" role="toolbar" aria-label="Your weapons">
         {list.map(g => (
           <button key={g.name} type="button" class={'gun' + (g.hot ? ' hot' : '')} title={plain(g.how)} onMouseDown={e => e.preventDefault()} onClick={g.act} aria-label={`${g.name}: ${g.now}`}>
-            <Key k={g.key} /><span class="gn">{g.name}</span><span class="gnow">{g.now}</span><i class="gbar"><b style={{ width: `${Math.round(g.k * 100)}%` }} /></i>
+            <Key k={g.key} pad={g.key === 'r' ? 'L3' : undefined} /><span class="gn">{g.name}</span><span class="gnow">{g.now}</span><i class="gbar"><b style={{ width: `${Math.round(g.k * 100)}%` }} /></i>
           </button>
         ))}
         <button type="button" class={'gun-help' + (notes ? ' open' : '')} title="How your weapons work" onMouseDown={e => e.preventDefault()} onClick={toggleNotes} aria-expanded={notes}>?</button>
@@ -232,7 +232,7 @@ export function GunDeck() {
       {notes && (
         <div class="gun-notes" role="dialog" aria-label="Your weapons">
           <ul>
-            {list.map(g => <li key={g.name}><Key k={g.key} /> <b>{g.name}</b>: {keyed(g.how)}</li>)}
+            {list.map(g => <li key={g.name}><Key k={g.key} pad={g.key === 'r' ? 'L3' : undefined} /> <b>{g.name}</b>: {keyed(g.how)}</li>)}
             {aboard().map(t => <li key={t}>{t}</li>)}
           </ul>
         </div>

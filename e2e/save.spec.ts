@@ -26,5 +26,5 @@ test('a save from an older world keeps progress and starts at Alderhaven', async
   await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('play');
   const s = await page.evaluate(() => { const { G, homePort } = window.BR, h = homePort(); return { coins: G.coins, waypoint: G.waypoint, salvaged: [...G.salvaged], nearHome: Math.hypot(G.boat.x - h.x, G.boat.y - h.y) < 400 }; });
   expect(s).toEqual({ coins: 777, waypoint: null, salvaged: [], nearHome: true });
-  await expect(page.locator('#ui')).toContainText('The coast has changed while you were away');
+  await expect(page.locator('#ui')).toContainText('New coastline. Chart reset. Boat, coins and logbook kept.');
 });

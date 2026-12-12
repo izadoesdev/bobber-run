@@ -165,7 +165,7 @@ function WindVane({ sail, eff }: { sail: boolean; eff: number }) {
 }
 
 // line tension: colour plus position, tick marks, a pattern and a word, so it reads without colour
-// The fishing dial: a half float at the bottom, the same size from cast to landing, faded out when you
+// The fishing dial: a half float at the bottom, the same size from cast to landing, hidden when you
 // aren't fishing. In a fight its needle reads the strain on the line over green, amber and a painted red; the outer
 // rim fills gold as the fish comes in (red while it takes line back). At the bite the dial becomes the strike
 // window: a sweep running down, brightest while a strike would be perfect. A plaque under the needle names the fish
@@ -196,7 +196,7 @@ function FishPanel() {
   if (bite) {
     const [perfect, total] = f.win ?? [0.3, 1], left = SET.strike === 'auto' ? 1 : clamp(1 - f.t / total, 0, 1), cut = 1 - perfect / total, now = f.t < perfect;
     needle = left; icon = <Icon k="warn" size="s" />; title = SET.strike === 'auto' ? 'Auto strike' : 'Bite!';
-    right = <><span class={now ? 'gold' : 'good'}>{now ? 'Perfect' : 'Good'}</span></>;
+    right = <span class={now ? 'gold' : 'good'}>{now ? 'Perfect' : 'Good'}</span>;
     face = <>
       <path class="trk" d={band(0, 1)} />
       <path class="sweep" d={band(0, Math.min(left, cut))} /><path class="sweep perfect" d={band(cut, left)} />
@@ -219,6 +219,7 @@ function FishPanel() {
     right = f.fakeT != null && G.t - f.fakeT < 0.7 ? <span class="bad">Not yet</span> : <BaitTag />;   // a fake-out dip costs time; otherwise the bait on the hook
     face = <path class="trk" d={band(0, 1)} />;
   }
+  const strain = SET.reelAssist ? 'Easy reel' : warn || needle >= red ? 'Stop' : needle >= .55 ? 'Tight' : SET.reelToggle && f.reeling ? 'Reeling' : 'Reel';
   const tip = SET.strike === 'auto' && bite ? null : G.prompt;
   return (
     <>
@@ -237,7 +238,7 @@ function FishPanel() {
           </g>
           <circle class="hub" r="8" /><circle class="hub-in" r="3.2" />
         </svg>
-        <div class="reading">{bite ? <Icon k="float" /> : reel ? SET.reelAssist ? 'Easy reel' : warn || needle >= red ? 'Stop' : needle >= .55 ? 'Tight' : SET.reelToggle && f.reeling ? 'Reeling' : 'Reel' : <Icon k="float" />}</div>
+        <div class="reading">{reel ? strain : <Icon k="float" />}</div>
         <div class="plaque"><span class="ic">{icon}</span><span class="title">{title}</span><span class="grow" /><span class="right">{right}</span></div>
       </div>
     </>

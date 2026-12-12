@@ -77,8 +77,8 @@ export function fleetItems(p: Port, items: Rows): void {
       kind: 'fleet', key: bd.id, boat: bd, label: bd.name, sub: f ? `Fishing for you from ${f.portName}, ${money(Math.floor(f.earned))} earned` : `Would earn ${money(rate)} a minute`,
       right: f ? 'At sea' : 'In port', ok: true, action: f ? 'Recall' : 'Send out', act: () => toggleFleet(p, bd),
       what: f
-        ? `Recall the ${bd.name} to bring it back to port with the coins it has earned, so you can sail it again.`
-        : `The ${bd.name} fishes on its own for ${money(rate)} every minute you are at sea, holding up to ${money(fleetCap(bd))} (${FLEET_HOLD_MIN} minutes) until you collect.`,
+        ? `Recall the ${bd.name} to collect its earnings and sail it again.`
+        : `The ${bd.name} earns ${money(rate)} per minute at sea. Collect before it fills up at ${money(fleetCap(bd))} (${FLEET_HOLD_MIN} minutes).`,
     });
   }
 }

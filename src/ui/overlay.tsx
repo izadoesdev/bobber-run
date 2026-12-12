@@ -49,7 +49,7 @@ function Welcome() {
   return <div class={'region-title welcome' + (age > 3 ? ' out' : '')}><Wordmark /></div>;
 }
 
-// the objective on screen: a small bobbing pennant over it when it's in clear view, otherwise an arrow circling
+// the objective on screen: a lime marker over it when it's in clear view, otherwise an arrow circling
 // the boat that points to it, with the distance. Both keep clear of the HUD panels.
 const TARGET_COL = '#d3f85a', WAYPOINT_COL = '#fffefc';   // lime for the guide's next step, white for your waypoint, as on the charts
 let uiBox: DOMRect | null = null, panels: DOMRect[] = [], em = 16, measuredAt = -1e9;
@@ -77,7 +77,7 @@ function Marker({ step, force }: { step: Step; force?: boolean }) {
   const [tx, ty] = toPx(p.x, p.y), col = force ? WAYPOINT_COL : TARGET_COL;
   const pct = (x: number, y: number) => pin((x - box.left) / box.width * 100, (y - box.top) / box.height * 100);
   if (tx > box.left + 2 * em && tx < box.right - 2 * em && ty > box.top + 3 * em && ty < box.bottom - 2 * em && !covered(tx, ty - 1.6 * em, em)) {
-    if (force) return null;                         // a waypoint in view has its buoy
+    if (force) return null;                         // a waypoint in view has its diamond
     return (
       <div key="guide-on" class="pin marker on" aria-hidden="true" style={pct(tx, ty)}>
         <svg viewBox="0 0 16 17.3" width="1.5em" height="1.62em">
@@ -120,7 +120,7 @@ function RegionTitle() {
   // new waters: once you're back at the helm (a quest's talk usually comes first), for five seconds
   if (newWaters.at > openedFor && G.mode === 'play') { openedFor = newWaters.at; openedT = G.t; }
   const age = G.t - titleT, opened = G.t - openedT;
-  if (opened < 5 && G.mode === 'play') return <div class={'region-title' + (opened > 4 ? ' out' : '')} aria-live="polite">New waters open<small>The rough water has calmed. Look at your chart</small></div>;
+  if (opened < 5 && G.mode === 'play') return <div class={'region-title' + (opened > 4 ? ' out' : '')} aria-live="polite">New waters open<small>Check the chart for new routes.</small></div>;
   if (age > 4.5 || !region || G.mode !== 'play') return null;
   const r = regionAt(G.boat.x, G.boat.y);
   return <div class={'region-title' + (age > 3.6 ? ' out' : '')} aria-live="polite">{r.name}<small>{regionAbout(r)}</small></div>;
