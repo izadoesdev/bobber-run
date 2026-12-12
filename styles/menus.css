@@ -12,7 +12,7 @@
 .title-screen .logo img { height: .88em; vertical-align: -.07em; margin-right: .06em; }
 #ui.plain .title-screen .logo { font-size: min(8rem, 8vw, 13vh); }
 .menu-box { width: min(25.875rem, 92%); }
-.pause-box { width: min(24.375rem, 96%); }
+.center.pause .pause-box { width: min(24.375rem, 96%); flex-shrink: 1; min-height: 0; padding: 6px 6px 12px; overflow-y: auto; overscroll-behavior: contain; }
 .pause .logo { font-size: min(4.5rem, 11vw); }
 .pause-box .item:last-child { margin-top: 16px; }
 .pause-box p, .cta-signed { background: var(--milk); border-radius: var(--r); padding: 12px; }
@@ -41,6 +41,12 @@
   .center.title-screen, .center.pause { gap: 10px; padding-block: calc(var(--top) + 8px) calc(var(--bottom) + 12px); }
   .title-screen .logo { font-size: 11vh; }
   .pause .logo { font-size: 2rem; }
+  .pause-box .menu .item { padding-block: 5px; }
+  .pause-box .item:last-child { margin-top: 6px; }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  #ui .pause-box p, .center.pause .save-warning { position: absolute; left: 53%; right: max(16px, var(--right)); top: 16px; bottom: auto; margin: 0; max-height: 50%; overflow: auto; }
+  #ui .pause-box:has(.save-warning) p { top: auto; bottom: 20px; max-height: 36%; }
 }
 
 .dialog, .sunk-card { display: flex; flex-direction: column; width: min(560px, 100%); max-height: 100%; padding: 24px;

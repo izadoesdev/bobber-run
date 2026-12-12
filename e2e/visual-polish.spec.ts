@@ -55,8 +55,9 @@ test('every boat has a labelled, uncropped portrait, including the tallest rigs'
         left = Math.min(left, x); top = Math.min(top, y);
         right = Math.max(right, x); bottom = Math.max(bottom, y);
       }
-      return left > 2 && top > 2 && right < width - 3 && bottom < height - 3 && right - left > width * 0.2;
-    }), { message: `${id} portrait fits inside its canvas` }).toBe(true);
+      const fits = left > 2 && top > 2 && right < width - 3 && bottom < height - 3 && right - left > width * 0.2;
+      return fits ? 'fits' : { width, height, left, top, right, bottom };
+    }), { message: `${id} portrait fits inside its canvas` }).toBe('fits');
   }
   await page.screenshot({ path: test.info().outputPath('superyacht-portrait.png'), animations: 'disabled' });
 });
@@ -124,6 +125,7 @@ test('the phone rail follows all seven services and leaves transactions in view 
     NET.on = true;
     G.projects = ['pier', 'market'];
     SET.ui = 1.5;
+    SET.contrast = true;
     apply();
     return GAME.portTabs(G.menu.port);
   });
@@ -137,6 +139,10 @@ test('the phone rail follows all seven services and leaves transactions in view 
     const action = page.locator('.d-foot button');
     if (await action.count()) await expect(action).toBeInViewport({ ratio: 1 });
   }
+  // Completed projects are disabled, but the selected one still needs the inverted row.
+  const row = page.locator('.port .item.sel.off');
+  await expect(row).toHaveCSS('background-color', 'rgb(41, 35, 69)');
+  await expect(row).toHaveCSS('color', 'rgb(255, 254, 252)');
 });
 
 test('the market quotes the real batch total when each successive fish pays less', async ({ page }) => {

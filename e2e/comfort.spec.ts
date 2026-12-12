@@ -246,7 +246,7 @@ test('the species guide changes from rod shopping to catching as soon as gear ch
     return { upgrade, ready: guide() };
   });
   expect(steps.upgrade.text).toMatch(/Buy a level 2 rod/);
-  expect(steps.ready.text).toBe('Catch a new species for your logbook');
+  expect(steps.ready.text).toBe('Log a new species');
 });
 
 test('the Old One guide sends a full hold to market before the lair @both', async ({ page }) => {

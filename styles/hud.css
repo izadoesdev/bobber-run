@@ -34,6 +34,7 @@
 .region-title { top: 16%; font: var(--weight) var(--fs-xxl)/1.1 var(--font-head); transition: opacity .5s; }
 .region-title small { display: block; padding: 6px 12px; border-radius: var(--r); background: var(--ink); font: 600 var(--fs-s)/1.4 var(--font-body); -webkit-text-stroke: 0; }
 .region-title.out, .fade { opacity: 0; }
+.app:has(.objective) .welcome { display: none; }
 .toasts { top: calc(var(--top) + 24px); z-index: 10; display: grid; justify-items: center; gap: 8px; max-width: min(37%, 520px); }
 .toast { border-radius: 20px; overflow-wrap: anywhere; max-width: 100%; transition: opacity 400ms; animation: open 150ms; }
 .toast.good { color: var(--good); } .toast.bad { color: var(--bad); }
@@ -147,6 +148,7 @@
 .fishtip > span { display: block; }
 .fishtip.hot > span { background: var(--golden); }
 .captions-stack { bottom: calc(var(--tray) + 18px); }
+.touch .captions-stack:not(:has(~ .fishdial)) { bottom: calc(var(--tray) + 96px); }
 .captions-stack:has(~ .fishdial) { bottom: calc(var(--dial-y) + var(--dial-h) + 110px); }
 .caption { padding: 4px 10px; margin-bottom: 6px; }
 .card { position: absolute; bottom: calc(max(50px, 3rem) + var(--bottom)); left: 50%; transform: translateX(-50%); width: min(560px, 94vw); max-height: 45vh; overflow: auto; display: flex; gap: 16px; align-items: safe center; padding: 20px; pointer-events: auto; }
@@ -197,7 +199,7 @@
   .wind { left: -24px; bottom: 0; }
   .vane { width: 36px; height: 36px; }
   .wind .pct { font-size: .8125rem; }
-  .day { font-size: 1rem; bottom: -32px; padding: 4px 8px; gap: 4px; }
+  .day { font-size: min(1rem, 18px); bottom: -32px; padding: 4px 8px; gap: 4px; }
   .mini .forecast { top: calc(100% + 40px); max-width: 120px; font-size: .8125rem; }
   .region-title { top: 19%; }
   .toasts { top: calc(var(--top) + 144px); max-width: 90%; }
@@ -218,8 +220,10 @@
   .touch .prompt-world { max-width: 84vw; }
   .app:has(.toasts:not(:empty)) .hud-left :is(.share-chip,.sail-tip) { display: none; }
   .app:has(.objective) .toasts:not(.low) { top: calc(var(--top) + 186px); }
-  .touch .hud-left > .chip { max-width: min(65vw, 330px); }
+  .touch .hud-left > .chip { max-width: min(62vw, 330px); }
   .touch .hud-left > .sail-tip { font-size: .875rem; }
+  .touch .floater { left: auto; right: 0; top: 100%; font: 750 .875rem/1.2 var(--font-body); }
+  .touch .mini .pct { right: 90%; max-width: 70px; padding: 4px; }
   .touch .tbar { left: 50%; transform: translateX(-50%); }
   .touch .tbar .tl { font-size: min(.875rem, 3.6vw); }
   .hud-left:has(+ .mini .pct) .hud-bar { max-width: calc(100% - 52px); }
@@ -231,6 +235,8 @@
   .tact, .tbar { bottom: max(12px,var(--bottom)); }
   .extras { max-width: 29vw; }
   .extras .tb { min-width: 50px; }
+  .touch .captions-stack:not(:has(~ .fishdial)) { bottom: 8px; font-size: var(--fs-s); }
+  .touch .card ~ .captions-stack { top: 10px; bottom: auto; }
   .toasts { top: calc(var(--top) + 10px); max-width: 43vw; left: 59%; }
   .speech { bottom: 12px; left: 51%; width: 34vw; max-height: 43vh; padding: 8px; }
   .fishtip { max-width: 35vw; bottom: calc(var(--dial-y) + var(--dial-h)); }

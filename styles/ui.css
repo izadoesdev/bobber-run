@@ -21,7 +21,7 @@ html { font-size: calc(16px * var(--ui-k, 1)); }
 #ui.pixel, #ui.pixel ~ #touch { --font-head: Jersey, system-ui; --display: 1.15; }
 #ui.plain, #ui.plain ~ #touch { --font-head: system-ui; --font-body: system-ui; --weight: 800; }
 #ui.hc, #ui.hc ~ #touch { --muted: var(--ink); --divider: #958dbd; }
-#ui.hc :is(.item.off, .btn:disabled) { background: var(--well); }
+#ui.hc :is(.item.off:not(.sel), .btn:disabled) { background: var(--well); color: var(--ink); }
 @media (max-width: 750px), (max-height: 550px) {
   #ui, #touch {
     --inset: 11px; --depth: 3px; --stroke: 2px; --fs-s: .9375rem; --fs-l: 1.125rem;
@@ -52,7 +52,7 @@ h2, .title { font-size: var(--fs-xl); }
   filter: drop-shadow(0 .08em var(--ink));
 }
 #ui.plain :is(.logo,.region-title,.screen > header h1) {
-  background: var(--ink); border-radius: var(--r); padding: .1em .3em; -webkit-text-stroke: 0; filter: none;
+  background: var(--ink); border-radius: var(--r); padding: .1em .3em; -webkit-text-stroke: 0; filter: none; width: fit-content;
 }
 .caps { font-size: .875rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); line-height: 1.2; }
 .small, .sub { font-size: var(--fs-s); font-weight: 600; }
