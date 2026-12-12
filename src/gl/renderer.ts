@@ -1,3 +1,4 @@
+/// <reference lib="es2025.float16" />
 // WebGL2 renderer: one fragment shader draws terrain and water from the heightfield; boats, landmarks, trees and sea
 // life are lit voxel meshes; shadows go along the sun into a world-aligned buffer, wakes into a foam buffer the water
 // reads; then HDR post (core bloom, edge blur, fog, rain).
@@ -140,7 +141,8 @@ interface Field {
   /** texture size in texels */
   TW: number; TH: number;
   /** scratch for uploads */
-  hdata: Float32Array; tex: WebGLTexture; foam: Target; shadow: Target;
+  hdata: Float16Array | Float32Array; upload: Uint16Array | Float32Array;
+  tex: WebGLTexture; foam: Target; shadow: Target;
   /** the island themes beside the heights (see themeGrid), and their upload scratch */
   tdata: Uint8Array; th: WebGLTexture;
   /** the texels (world units / fs) the heights texture holds: x0, y0, x1, y1 (exclusive); and fs (0 until the first upload) */
@@ -156,8 +158,11 @@ function ensureField(): Field {
   const ttex = texture(gl, tw, th, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);   // theme row, its weight, the island's shade
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);   // a theme row never blends
+  // Match RGBA16F on browsers with native half floats. WebGL takes their bits through a Uint16 view.
+  const hdata = typeof Float16Array === 'undefined' ? new Float32Array(tw * th * 4) : new Float16Array(tw * th * 4);
   field = {
-    TW: tw, TH: th, hdata: new Float32Array(tw * th * 4), tex, tdata: new Uint8Array(tw * th * 4), th: ttex, V: [0, 0, 0, 0], fs: 0,
+    TW: tw, TH: th, hdata, upload: hdata instanceof Float32Array ? hdata : new Uint16Array(hdata.buffer),
+    tex, tdata: new Uint8Array(tw * th * 4), th: ttex, V: [0, 0, 0, 0], fs: 0,
     foam: target(gl, tw * FR, th * FR, gl.RG8, gl.RG, gl.UNSIGNED_BYTE),
     shadow: target(gl, tw * FR, th * FR, gl.R8, gl.RED, gl.UNSIGNED_BYTE),
   };
@@ -268,13 +273,13 @@ function heightsRect(F: Field, X: number, Y: number, c: number, r: number, w: nu
       if (wx - base > TS) { tx++; tile = getTile(tx, ty); base = tx * TS - 1; bg = biomeGrid(tile); tg = themeGrid(tile); }
       hdata[i] = tile.h[row + wx - base];
       biomeLerp(bg, wx - base - 1, ly, bq, 0);
-      hdata[i + 1] = bq[0] - bq[3]; hdata[i + 2] = bq[1]; hdata[i + 3] = bq[2];
+      hdata[i + 1] = Math.fround(bq[0] - bq[3]); hdata[i + 2] = Math.fround(bq[1]); hdata[i + 3] = Math.fround(bq[2]);
       themeLerp(tg, wx - base - 1, ly, tq);
       tdata[i] = tq[0]; tdata[i + 1] = Math.round(tq[1] * 255); tdata[i + 2] = Math.round(tq[2] * 255); tdata[i + 3] = 0;
     }
   }
   gl.bindTexture(gl.TEXTURE_2D, F.tex);
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, c, r, w, h, gl.RGBA, gl.FLOAT, hdata, 0);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, c, r, w, h, gl.RGBA, F.upload instanceof Uint16Array ? gl.HALF_FLOAT : gl.FLOAT, F.upload, 0);
   gl.bindTexture(gl.TEXTURE_2D, F.th);
   gl.texSubImage2D(gl.TEXTURE_2D, 0, c, r, w, h, gl.RGBA, gl.UNSIGNED_BYTE, tdata, 0);
 }
