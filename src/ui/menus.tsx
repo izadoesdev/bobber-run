@@ -63,7 +63,7 @@ function NewVoyageConfirm() {
   );
 }
 
-const titleBoat = boatPreview('skiff', PLAIN, .85);
+const titleBoat = boatPreview('skiff', PLAIN);   // the shipyard's three-quarter view, where her striped sail shows
 export function Title() {
   const saved = savedVoyage();
   return (
