@@ -41,7 +41,7 @@ const Rank = ({ i, r, value }: { i: number; r: { name: string; admin?: boolean; 
 
 function ThisWeek() {
   const { data, loading } = fetched<WeeklyBoard>('week', weeklyBoard);
-  if (!data) return <p class="muted">{loading ? 'Loading…' : 'The weekly boards could not be loaded. Try again in a moment.'}</p>;
+  if (!data) return <p class="muted">{loading ? 'Loading…' : 'Weekly scores unavailable. Try again soon.'}</p>;
   return (
     <>
       <p>These fish are running this week: they sell for a quarter more, and the heaviest catch of each tops its board. A new tide table comes in {tideEndsIn()}.</p>
@@ -58,15 +58,15 @@ export function Leaderboard() {
   const tab = G.leaderTab % BOARDS.length, b = BOARDS[tab], { data, loading } = b.by === 'week' ? { data: null, loading: false } : fetched<Leaders>(b.by, () => leaders(b.by as LeaderBy));
   return (
     <div class="screen paper doc leaders">
-      <header class="head"><h1>Leaderboard</h1><span class="muted">{b.what}</span></header>
+      <header class="head"><h1>Leaderboard</h1><span class="chip">{b.what}</span></header>
       <nav class="tabs">
         {BOARDS.map((x, i) => <button data-track={`leaders-${x.label}`} class={'tab' + (i === tab ? ' on' : '')} onClick={() => { G.leaderTab = i; }}>{x.label}</button>)}
       </nav>
-      <div class="body">
+      <div class="body panel">
         {!NET.on ? <p>The leaderboard needs an internet connection.</p>
           : b.by === 'week' ? <ThisWeek />
-          : !data ? <p class="muted">{loading ? 'Loading…' : 'The leaderboard could not be loaded. Try again in a moment.'}</p>
-          : data.rows.length === 0 ? <p class="muted">No captains on this board yet. Be the first.</p>
+          : !data ? <p class="muted">{loading ? 'Loading…' : 'Scores unavailable. Try again soon.'}</p>
+          : data.rows.length === 0 ? <p class="muted">No scores yet. Sail to post one.</p>
           : (
             <ol class="board">{data.rows.map((r, i) => <Rank i={i} r={r} value={show(b.by as LeaderBy, r.value)} />)}</ol>
           )}
@@ -74,6 +74,7 @@ export function Leaderboard() {
         {data && !(data.me && data.me.rank > 0) && NET.profile?.guest && <p class="muted small">Guests join the boards after sailing for 15 minutes. Sign in to keep your place.</p>}
       </div>
       <footer class="foot">
+        <button class="btn" onClick={() => G.pressed.add('Escape')}>Close</button>
         <span class="muted">Updated every 30 seconds</span>
         <span class="hints-inline"><Hint k="ArrowLeft" k2="ArrowRight" pad="D-pad">Board</Hint><Hint k="Escape" pad="B">Close</Hint></span>
       </footer>

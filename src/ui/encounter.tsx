@@ -14,7 +14,7 @@ export function EncounterDialog() {
   const icon = encounter.kind === 'light' ? 'lantern' : encounter.kind === 'village' ? 'anchor' : 'map';
   return (
     <div class="center dim-bg">
-      <div class="dialog paper encounter" role="dialog" aria-modal="true" aria-labelledby="encounter-title" ref={dialog}
+      <div class="dialog panel encounter" role="dialog" aria-modal="true" aria-labelledby="encounter-title" ref={dialog}
         onKeyDown={event => {
           if (event.key !== 'Tab') return;
           const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])')];
@@ -23,7 +23,7 @@ export function EncounterDialog() {
         }}>
         <header class="encounter-head">
           <Icon k={icon} size="l" />
-          <div><span class="caps small muted">A stop along the coast</span><h1 id="encounter-title">{encounter.name}</h1></div>
+          <div><span class="caps small muted">Shore visit</span><h1 id="encounter-title">{encounter.name}</h1></div>
         </header>
         <p class="encounter-about">{encounter.about}</p>
         <div class="encounter-actions">
@@ -36,7 +36,7 @@ export function EncounterDialog() {
             </section>
           ))}
         </div>
-        <footer class="foot"><span class="muted small">Your progress is saved after collecting.</span><button class="btn" onClick={closeEncounter}>Back to sea<Key k="Escape" pad="B" /></button></footer>
+        <footer class="foot"><span class="muted small">Collecting saves your progress.</span><button class="btn" onClick={closeEncounter}>Back to sea<Key k="Escape" pad="B" /></button></footer>
       </div>
     </div>
   );
