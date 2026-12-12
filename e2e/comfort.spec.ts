@@ -101,8 +101,12 @@ test('fishing assists can be changed during a paused fight without losing it @bo
   if (info.project.name === 'phone') await easy.tap(); else await easy.click();
   await expect.poll(() => page.evaluate(() => window.BR.SET.reelAssist)).toBe(true);
   expect(await pausedLine(page)).toEqual(before);
-  if (info.project.name === 'phone') await page.locator('.scroll .item').filter({ hasText: /^Back$/ }).tap();
-  else await page.keyboard.press('Escape');
+  if (info.project.name === 'phone') {
+    const back = page.getByRole('button', { name: 'Back', exact: true });
+    await expect(back).toBeInViewport({ ratio: 1 });
+    expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await back.tap();
+  } else await page.keyboard.press('Escape');
   await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('pause');
   const resume = page.getByRole('button', { name: 'RESUME', exact: true });
   if (info.project.name === 'phone') await resume.tap(); else await resume.click();

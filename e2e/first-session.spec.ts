@@ -14,11 +14,18 @@ test('the first catch always lands, and its card says what it is worth @both', a
   expect(r).toEqual({ caught: 1, card: true });
   await expect(page.locator('#ui')).toContainText('$');
 });
-test('the first minute has no words; Maren speaks after the first catch without stopping the boat @both', async ({ page }) => {
+test('the first cast has one action; Maren speaks after the first catch without stopping the boat @both', async ({ page }, info) => {
   await sail(page);
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => ({ speech: !!document.querySelector('.speech'), objective: !!document.querySelector('.chip.objective'), mode: window.BR.G.mode })))
     .toEqual({ speech: false, objective: false, mode: 'play' });
+  if (info.project.name === 'phone') {
+    await expect(page.getByRole('button', { name: 'Cast', exact: true })).toBeVisible();
+    await expect(page.locator('.first-hint')).toBeHidden();
+  } else {
+    await expect(page.locator('.first-hint')).toContainText('Cast');
+    await expect(page.locator('.first-hint .key')).toHaveText('Space');
+  }
   await landFish(page);
   // step game time past the welcome title and the catch animation (however slowly CI paints), skip the card's long
   // first look, then a second more for Maren's line to start
