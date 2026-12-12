@@ -808,16 +808,14 @@ interface Mount {
   crew: Vec3; cook: Vec3; pump: Vec3; flag: Vec3; lamp: Vec3; sonar: Vec3;
   /** rod holder; only the first point is used */
   rod: [Vec3, Vec3];
-  ice: Vec3; tackle: Vec3; net: Vec3 | null; ant: Vec3; anchor: Vec3;
-  crates: Vec3[]; pile: Vec3[];
+  ice: Vec3; tackle: Vec3; net: Vec3; ant: Vec3; anchor: Vec3;
 }
 /** Gear spots for a hull of half-length L and half-beam B with its deck at z: a reasonable layout for boats without their own. */
 function autoMount(L: number, B: number, z: number): Mount {
   const u = (k: number) => Math.round(L * k), v = (k: number) => Math.round(B * k);
   return {
     crew: [u(0.3), v(-0.4), z], cook: [u(-0.45), v(0.3), z], pump: [u(-0.35), v(0.45), z], flag: [u(-0.9), 0, z + 1], lamp: [u(-0.85), 0, z + 1], sonar: [u(0.4), v(-0.3), z],
-    rod: [[u(-0.6), v(0.6), z + 1], [u(-0.8), v(0.9), z + 8]], ice: [u(-0.5), v(-0.4), z], tackle: [u(-0.55), v(0.35), z], net: null, ant: [u(-0.75), v(0.5), z + 1], anchor: [u(0.85), v(0.3), z + 1],
-    crates: [[u(0.2), v(-0.5), z], [u(0.2), v(0.4), z], [u(-0.6), v(0.1), z]], pile: [[u(0.05), -1, z], [u(0.1), 1, z], [u(0.15), -1, z], [u(0.05), 1, z], [u(0.1), -2, z], [u(0.15), 2, z]],
+    rod: [[u(-0.6), v(0.6), z + 1], [u(-0.8), v(0.9), z + 8]], ice: [u(-0.5), v(-0.4), z], tackle: [u(-0.55), v(0.35), z], net: [u(-0.33), v(-0.65), z], ant: [u(-0.75), v(0.5), z + 1], anchor: [u(0.85), v(0.3), z + 1],
   };
 }
 const MOUNT: Record<BoatId, Mount> = {
@@ -825,21 +823,25 @@ const MOUNT: Record<BoatId, Mount> = {
   yacht: autoMount(30, 8, 4), icebreaker: autoMount(34, 11.5, 7), motoryacht: autoMount(38, 11, 5), superyacht: autoMount(52, 13, 6), liner: autoMount(70, 15, 8),
   cutter: autoMount(17, 6.2, 4), patrol: autoMount(26, 7.5, 5), gunboat: autoMount(22, 7, 5),
   dreadnought: autoMount(46, 11, 7), destroyer: autoMount(32, 6.5, 5), missile: autoMount(40, 9, 6), carrier: autoMount(58, 12, 10),
-  row: { crew: [7, 0, 5], cook: [-10, -2, 5], pump: [-6, 3, 2], flag: [-13, 0, 6], lamp: [-12, 0, 6], sonar: [7, -2, 5], rod: [[-8, 4, 6], [-13, 8, 13]], ice: [-8, -2, 2], tackle: [-9, 2, 5], net: [10, 0, 7], ant: [-11, 4, 6], anchor: [12, 3, 6],
-    crates: [[5, -3, 2], [3, -3, 2], [-10, 1, 5]], pile: [[3, -1, 2], [4, 1, 2], [5, -1, 2], [6, 1, 2], [3, 1, 2], [5, 1, 2]] },
-  skiff: { crew: [-3, -2, 5], cook: [-9, 2, 2], pump: [-5, 3, 2], flag: [4, 0, 30], lamp: [-14, 3, 6], sonar: [7, 2, 5], rod: [[-8, 4, 5], [-13, 8, 12]], ice: [-6, -3, 2], tackle: [-2, 2, 5], net: [-10, 0, 2], ant: [-14, -3, 6], anchor: [15, 3, 6],
-    crates: [[0, -3, 2], [0, 2, 2], [10, -2, 5]], pile: [[1, -1, 2], [2, 1, 2], [3, -1, 2], [1, 1, 2], [2, -2, 2], [3, 2, 2]] },
-  launch: { crew: [9, -2, 8], cook: [-12, 2, 5], pump: [-10, -4, 2], flag: [-15, 2, 7], lamp: [-15, 0, 7], sonar: [2, -2, 12], rod: [[-12, 5, 6], [-17, 9, 13]], ice: [-14, -3, 2], tackle: [-14, 2, 2], net: [-4, 0, 2], ant: [0, 3, 12], anchor: [12, 0, 8],
-    crates: [[8, -2, 8], [8, 2, 8], [10, 0, 8]], pile: [[-9, -2, 2], [-8, 1, 2], [-5, -2, 2], [-5, 2, 2], [-9, 2, 2], [-7, -1, 2]] },
-  trawler: { crew: [10, -4, 6], cook: [-3, 3, 6], pump: [-15, -6, 6], flag: [5, 0, 28], lamp: [-5, -4, 15], sonar: [-13, -4, 15], rod: [[-14, 7, 9], [-19, 11, 16]], ice: [16, 1, 6], tackle: [7, -5, 6], net: null, ant: [-8, -4, 15], anchor: [21, 4, 10],
-    crates: [[-2, 5, 6], [-2, -6, 6], [2, -6, 6]], pile: [[2, 3, 6], [3, -3, 6], [6, 2, 6], [7, -2, 6], [4, 4, 6], [8, 1, 6]] },
-  schooner: { crew: [5, -5, 7], cook: [-16, 3, 7], pump: [-11, 5, 7], flag: [-31, 3, 11], lamp: [-30, -4, 11], sonar: [-23, 1, 12], rod: [[-16, 8, 10], [-22, 12, 17]], ice: [-14, -6, 7], tackle: [-11, -6, 7], net: [22, 0, 7], ant: [-21, -3, 12], anchor: [30, 3, 12],
-    crates: [[16, 2, 7], [16, -4, 7], [0, 5, 7]], pile: [[-2, -2, 9], [-1, 0, 9], [0, 2, 9], [1, -1, 9], [2, 1, 9], [-2, 2, 9]] },
-  drifter: { crew: [7, -7, 8], cook: [-22, 4, 8], pump: [-8, 5, 8], flag: [-30, 0, 33], lamp: [22, 0, 35], sonar: [-15, -3, 17], rod: [[-24, 8, 11], [-30, 13, 18]], ice: [-26, -6, 8], tackle: [-21, -5, 8], net: null, ant: [-12, 3, 17], anchor: [32, 4, 13],
-    crates: [[23, 3, 8], [23, -4, 8], [-27, 4, 8]], pile: [[19, -3, 8], [19, 2, 8], [20, -1, 8], [20, 1, 8], [19, 4, 8], [19, -5, 8]] },
-  flagship: { crew: [-12, -4, 10], cook: [-5, 5, 10], pump: [-34, -9, 10], flag: [-39, 0, 30], lamp: [32, 0, 31], sonar: [23, 3, 27], rod: [[-30, 12, 13], [-36, 15, 21]], ice: [-7, -10, 10], tackle: [-14, -10, 10], net: null, ant: [17, -8, 27], anchor: [40, 6, 13],
-    crates: [[-2, -9, 10], [-2, 6, 10], [-12, 5, 10]], pile: [[-22, -2, 10], [-21, 1, 10], [-19, -4, 10], [-18, 3, 10], [-16, -1, 10], [-15, 2, 10]] },
+  row: { crew: [7, 0, 5], cook: [-10, -2, 5], pump: [-6, 3, 2], flag: [-13, 0, 6], lamp: [-12, 0, 6], sonar: [7, -2, 5], rod: [[-8, 4, 6], [-13, 8, 13]], ice: [-8, -2, 2], tackle: [-9, 2, 5], net: [10, 0, 7], ant: [-11, 4, 6], anchor: [12, 3, 6] },
+  skiff: { crew: [-3, -2, 5], cook: [-9, 2, 2], pump: [-5, 3, 2], flag: [4, 0, 30], lamp: [-14, 3, 6], sonar: [7, 2, 5], rod: [[-8, 4, 5], [-13, 8, 12]], ice: [-6, -3, 2], tackle: [-2, 2, 5], net: [-10, 0, 2], ant: [-14, -3, 6], anchor: [15, 3, 6] },
+  launch: { crew: [9, -2, 8], cook: [-12, 2, 5], pump: [-10, -4, 2], flag: [-15, 2, 7], lamp: [-15, 0, 7], sonar: [2, -2, 12], rod: [[-12, 5, 6], [-17, 9, 13]], ice: [-14, -3, 2], tackle: [-14, 2, 2], net: [-4, 0, 2], ant: [0, 3, 12], anchor: [12, 0, 8] },
+  trawler: { crew: [10, -4, 6], cook: [-3, 3, 6], pump: [-15, -6, 6], flag: [5, 0, 28], lamp: [-5, -4, 15], sonar: [-13, -4, 15], rod: [[-14, 7, 9], [-19, 11, 16]], ice: [16, 1, 6], tackle: [7, -5, 6], net: [1, -5, 6], ant: [-8, -4, 15], anchor: [21, 4, 10] },
+  schooner: { crew: [5, -5, 7], cook: [-16, 3, 7], pump: [-11, 5, 7], flag: [-31, 3, 11], lamp: [-30, -4, 11], sonar: [-23, 1, 12], rod: [[-16, 8, 10], [-22, 12, 17]], ice: [-14, -6, 7], tackle: [-11, -6, 7], net: [22, 0, 7], ant: [-21, -3, 12], anchor: [30, 3, 12] },
+  drifter: { crew: [7, -7, 8], cook: [-22, 4, 8], pump: [-8, 5, 8], flag: [-30, 0, 33], lamp: [22, 0, 35], sonar: [-15, -3, 17], rod: [[-24, 8, 11], [-30, 13, 18]], ice: [-26, -6, 8], tackle: [-21, -5, 8], net: [17, -5, 8], ant: [-12, 3, 17], anchor: [32, 4, 13] },
+  flagship: { crew: [-12, -4, 10], cook: [-5, 5, 10], pump: [-34, -9, 10], flag: [-39, 0, 30], lamp: [32, 0, 31], sonar: [23, 3, 27], rod: [[-30, 12, 13], [-36, 15, 21]], ice: [-7, -10, 10], tackle: [-14, -10, 10], net: [-15, 0, 12], ant: [17, -8, 27], anchor: [40, 6, 13] },
 };
+// A clear loading bay, independent of the rig. Hold crates stack vertically, pots
+// on the other side and fish in the centre tray. z is the first free deck layer.
+const BAY: Record<BoatId, Vec3> = {
+  row: [-7, 0, 4], skiff: [-7, 0, 3], boatdev: [-6, 0, 3], launch: [-9, 0, 4],
+  trawler: [-3, 0, 6], schooner: [-16, 0, 7], drifter: [-23, 0, 11], flagship: [-21, 0, 12],
+  speedboat: [-7, 0, 3], catamaran: [-9, 0, 9], yacht: [-15, 0, 3], research: [-8, 2, 9],
+  icebreaker: [-14, 3, 11], motoryacht: [-23, 0, 12], superyacht: [-20, 0, 17], liner: [-33, 0, 24],
+  cutter: [-10, 0, 4], patrol: [-10, 0, 5], gunboat: [-11, 0, 5], dreadnought: [-25, 0, 7],
+  destroyer: [-26, 0, 5], missile: [-26, 0, 6], carrier: [-24, 10, 10],
+};
+
 /** Every material that is sailcloth, for weather to hole (pirateships.ts adds its own). */
 export const SAIL_MATS = new Set<number>([M.sail, M.sailSeam, M.sailred, butter, BD.blue, M.sailblk, M.sailblkS]);
 // what a hull looks like burnt, and a shot hole in it
@@ -957,15 +959,35 @@ function recolour(id: BoatId, eq: Fit, V: Vox): void {
     V.d[i] = material;
   }
 }
+// Find the nearest clear patch of deck to a fitting's socket. Check the whole
+// footprint before placing it: a deckhouse or a stack must not swallow half a sailor.
+function berth(V: Vox, [u0, v0, z0]: Vec3, width: number, depth: number, height: number): Vec3 {
+  let best = Infinity, spot: Vec3 = [u0, v0, z0];
+  for (let u = u0 - 6; u <= u0 + 6; u++) for (let v = v0 - 5; v <= v0 + 5; v++) {
+    const distance = Math.abs(u - u0) + Math.abs(v - v0);
+    if (distance >= best || !V.inb(u, v, 0) || !V.inb(u + width - 1, v + depth - 1, 0)) continue;
+    for (let z = Math.max(2, z0 - 1); z <= V.nz - height; z++) {
+      const score = distance + Math.abs(z - z0) * 0.6;
+      if (score >= best || !V.get(u, v, z - 1)) continue;
+      let supported = 0, clear = true;
+      for (let a = 0; a < width && clear; a++) for (let b = 0; b < depth && clear; b++) {
+        if (V.get(u + a, v + b, z - 1)) supported++;
+        for (let h = 0; h < height; h++) if (V.get(u + a, v + b, z + h)) { clear = false; break; }
+      }
+      if (clear && supported * 2 >= width * depth) { best = score; spot = [u, v, z]; }
+    }
+  }
+  return spot;
+}
 function deckGear(V: Vox, m: Mount, eq: Fit): void {
   if (eq.lantern > 0) {
     const [u, v, z] = m.lamp;
-    V.box(u, u, v, v, z, z + 3, M.iron); V.set(u, v, z + 4, M.lamp);
+    V.box(u, u, v, v, z, z + 3, M.iron); V.box(u, u + 1, v, v + 1, z + 3, z + 4, M.lamp);
     if (eq.lantern >= 2) { V.set(u, v, z + 5, M.lamp); V.set(u, v, z + 6, M.iron); }
     if (eq.lantern >= 3) { V.set(u + 1, v, z + 4, M.lamp); V.set(u - 1, v, z + 4, M.lamp); }
   }
   if (eq.sonar > 0) {
-    const [u, v, z] = m.sonar;
+    const [u, v, z] = berth(V, m.sonar, 2, 2, 3);
     V.box(u, u + 1, v, v + 1, z, z, M.iron); V.set(u + 1, v, z, M.window);
     if (eq.sonar >= 2) V.box(u, u + 1, v, v + 1, z + 1, z + 1, M.white);
     if (eq.sonar >= 3) V.line([u, v, z + 2], [u, v, z + 6], M.iron);
@@ -981,30 +1003,42 @@ function deckGear(V: Vox, m: Mount, eq: Fit): void {
     V.set(B[0], B[1], B[2], M.iron);
   }
   if (eq.ice > 0) {
-    const [u, v, z] = m.ice;
-    V.box(u, u + 2, v, v + 2, z, z + 1, M.white); V.box(u, u + 2, v, v + 2, z + 1, z + 1, eq.ice >= 3 ? M.stripe : M.white); V.set(u + 1, v + 1, z + 1, M.stripe);
+    const [u, v, z] = berth(V, m.ice, 3, 3, 2);
+    V.box(u, u + 2, v, v + 2, z, z + 1, M.white); V.box(u, u + 2, v, v + 2, z + 1, z + 1, eq.ice >= 3 ? M.fishm : Y.chrome); V.set(u + 1, v + 1, z + 1, M.stripe);
   }
-  if (eq.tackle > 0) { const [u, v, z] = m.tackle; V.box(u, u + 1, v, v + 1, z, z, M.tackle); V.set(u, v, z, M.flag); }
-  if (eq.net > 0 && m.net) {
-    const [u, v, z] = m.net;
-    V.box(u, u, v - 3, v + 3, z, z, M.net);
-    if (eq.net >= 2) V.box(u - 1, u - 1, v - 2, v + 2, z, z, M.net);
+  if (eq.tackle > 0) { const [u, v, z] = berth(V, m.tackle, 2, 2, 1); V.box(u, u + 1, v, v + 1, z, z, M.tackle); V.set(u, v, z, M.flag); }
+  if (eq.net > 0) {
+    const [u, v, z] = berth(V, m.net, 4, 1, 4);
+    for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) {
+      const rim = a === 0 || a === 3 || b === 0 || b === 3;
+      if (rim) V.set(u + a, v, z + b, b === 3 && eq.net >= 2 ? M.orange : M.net);
+    }
   }
-  if (eq.radio > 0) { const [u, v, z] = m.ant; V.line([u, v, z], [u, v, z + 9], M.iron); V.set(u, v, z + 10, M.redp); }
+  if (eq.radio > 0) { const [u, v, z] = m.ant; const end = Math.min(z + 10, V.nz - 1); V.line([u, v, z], [u, v, end - 1], M.iron); V.set(u, v, end, M.redp); }
   if (eq.anchor > 0) {
     const [u, v, z] = m.anchor;
     V.line([u, v, z], [u, v, z - 3], M.iron); V.box(u - 1, u + 1, v, v, z - 3, z - 3, M.iron); V.set(u - 1, v, z - 2, M.iron); V.set(u + 1, v, z - 2, M.iron);
   }
 }
 // cargo crates for the hold upgrade and the catch piled on deck
-function cargo(m: Mount, eq: Fit, put: Put): void {
+function cargo([u, v, z]: Vec3, eq: Fit, put: Put): void {
   for (let k = 0; k < Math.min(3, eq.hold); k++) {
-    const [u, v, z] = m.crates[k];
-    for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) { put(u + a, v + b, z, M.crate); put(u + a, v + b, z + 1, (a + b) % 2 ? M.crate : M.band); }
+    const h = z + k * 2;
+    for (let a = 0; a < 2; a++) for (let b = 1; b <= 2; b++) {
+      put(u + a, v - b, h, M.crate);
+      put(u + a, v - b, h + 1, a === 0 ? M.band : M.buff);
+    }
   }
-  for (let k = 0; k < Math.min(m.pile.length, eq.pile * 2); k++) {
-    const [u, v, z] = m.pile[k];
-    put(u, v, z, M.fishm); put(u + 1, v, z, k % 3 ? M.fishm : M.stripe);
+  for (let k = 0; k < Math.min(3, eq.pots); k++) {
+    const h = z + k * 2;
+    for (let a = 0; a < 2; a++) for (let b = 2; b <= 3; b++) {
+      put(u + a, v + b, h, M.net);
+      put(u + a, v + b, h + 1, b === 3 ? M.launch : M.rope);
+    }
+  }
+  for (let k = 0; k < eq.pile; k++) for (let a = 0; a < 2; a++) {
+    put(u, v + a, z + k, M.fishm);
+    put(u + 1, v + a, z + k, a === k % 2 ? M.window : M.fishm);
   }
 }
 function crewAndFittings(V: Vox, m: Mount, eq: Fit, put: Put): void {
@@ -1013,32 +1047,25 @@ function crewAndFittings(V: Vox, m: Mount, eq: Fit, put: Put): void {
       put(u + a, v + b, z, coat); put(u + a, v + b, z + 1, coat); put(u + a, v + b, z + 2, M.skin); put(u + a, v + b, z + 3, hat);
     }
   };
-  if (eq.deckhand > 0) { const [u, v, z] = m.crew; figure(u, v, z, eq.deckhand >= 2 ? M.redp : M.stripe, M.hat); }
+  if (eq.deckhand > 0) { const [u, v, z] = berth(V, m.crew, 2, 2, 4); figure(u, v, z, eq.deckhand >= 2 ? M.redp : M.stripe, M.hat); }
   if (eq.cook > 0) {                               // in whites, with a tall hat
-    const [u, v, z] = m.cook;
+    const [u, v, z] = berth(V, m.cook, 2, 2, 5);
     figure(u, v, z, M.white, M.white); put(u, v, z + 4, M.white); put(u + 1, v + 1, z + 4, M.white);
   }
-  if (eq.quarter > 0) {                            // the quartermaster flies a pennant
-    const [u, v, z] = m.flag, cloth = eq.quarter >= 2 ? M.flag : M.redp;
+  if (eq.quarter > 0 && !eq.jolly) {                            // the quartermaster flies a pennant
+    const [u, v, base] = m.flag, z = Math.min(base, V.nz - 7), cloth = eq.quarter >= 2 ? M.flag : M.redp;
     V.line([u, v, z], [u, v, z + 6], M.iron);
-    for (let k = 0; k < 4; k++) { put(u - 1 - k, v, z + 6, cloth); if (k < 3) put(u - 1 - k, v, z + 5, cloth); }
+    for (let k = 0; k < 6; k++) V.box(u - 1 - k, u - 1 - k, v, v + 1, z + 4 + (k > 3 ? 1 : 0), z + 6, cloth);
   }
   if (eq.bilge > 0) {
-    const [u, v, z] = m.pump;
+    const [u, v, z] = berth(V, m.pump, 2, 2, 2);
     put(u, v, z, M.redp); put(u, v, z + 1, M.redp); put(u, v + 1, z, M.iron);
     if (eq.bilge >= 2) put(u + 1, v, z, M.redp);
   }
   if (eq.reel > 0) { const [[u0, v0, z0]] = m.rod; put(u0 - 1, v0, z0 + 1, M.gilt); }
 }
-// dry dock gear: a stack of crab pots, a bow harpoon gun, a brass diving bell
+// dry dock gear: a bow harpoon gun, a brass diving bell
 function dryDockGear(m: Mount, eq: Fit, put: Put): void {
-  if (eq.pots > 0) {
-    const [u, v, z] = m.crates[Math.min(2, m.crates.length - 1)];
-    for (let k = 0; k < Math.min(3, eq.pots); k++) {
-      const uu = u - k * 3;
-      for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) { put(uu + a, -v + c, z, M.net); put(uu + a, -v + c, z + 1, (a + c) % 2 ? M.net : M.post); }
-    }
-  }
   if (eq.harpoon > 0) {
     const [u, , z] = m.anchor;
     put(u - 3, 0, z + 1, M.iron); put(u - 3, 0, z + 2, M.iron);
@@ -1101,21 +1128,11 @@ function jollyRoger(m: Mount, put: Put, white: boolean): void {
 // the ship's cat curls up on a free deck spot toward the stern
 function shipsCat(V: Vox): void {
   const L = Math.floor(V.u0 + V.nu * 0.3);
-  const top = (u: number, v: number) => { for (let z = V.nz - 1; z >= 0; z--) if (V.get(u, v, z)) return z; return -1; };
-  // prefer a high, flat perch (a seat or cabin roof) so the cat shows above the gunwales
-  let spot: Vec3 | null = null, best = -1e9;
-  for (let du = -14; du <= 14; du++) for (const v of [0, -1, 1, -2, 2, -3]) {
-    const u = L + du, z = top(u, v) + 1;
-    const flat = [0, 1, 2].every(k => top(u + k, v) + 1 === z && top(u + k, v + 1) + 1 === z);
-    if (z < 2 || z > 13 || !flat || V.get(u - 1, v, z + 1)) continue;
-    const score = z - Math.abs(du) * 0.15 - Math.abs(v) * 0.3;
-    if (score > best) { best = score; spot = [u, v, z]; }
-  }
-  if (!spot) return;
+  const spot = berth(V, [L, 0, 9], 3, 2, 4);
   // a white cat with ginger patches, loafing: body 3x2, head up front, ears, tail
   const [u, v, z] = spot;
   V.box(u, u + 2, v, v + 1, z, z, M.cat); V.box(u, u + 1, v, v + 1, z + 1, z + 1, M.cat); V.set(u, v + 1, z + 1, M.catd);
-  V.box(u + 2, u + 2, v, v + 1, z + 1, z + 2, M.catd); V.set(u + 2, v, z + 3, M.catd); V.set(u + 2, v + 1, z + 3, M.catd);
+  V.box(u + 2, u + 2, v, v + 1, z + 1, z + 2, M.catd); V.set(u + 2, v, z + 2, M.cat); V.set(u + 2, v, z + 3, M.catd); V.set(u + 2, v + 1, z + 3, M.catd);
   V.set(u - 1, v, z, M.catd); V.set(u - 1, v, z + 1, M.catd);
 }
 /** The boat's voxel model with this fit-out applied (a fresh copy, finalized). */
@@ -1124,7 +1141,7 @@ export function decorate(id: BoatId, eq: Fit): Vox {
   const put: Put = (u, v, z, mt) => { if (!V.get(u, v, z)) V.set(u, v, z, mt); };   // only into empty space
   recolour(id, eq, V);
   deckGear(V, m, eq);
-  cargo(m, eq, put);
+  cargo(BAY[id], eq, put);
   crewAndFittings(V, m, eq, put);
   dryDockGear(m, eq, put);
   arms(V, WARSHIPS.has(id) ? { ...eq, cannon: 0 } : eq, put);
