@@ -296,9 +296,16 @@ function drawRegionNames(ctx: Ctx, w: number, h: number, wx0: number, wy0: numbe
     let x = sx / n, y = sy / n;
     if (avoid && x > avoid.x0 - 120 * u && x < avoid.x1 + 120 * u && y > avoid.y0 - 40 * u && y < avoid.y1 + 30 * u) { x = avoid.x1 + 130 * u; }   // out from under the card
     const open = regionOpen(r), name = r.name.toUpperCase().split('').join('\u200A');
-    ctx.font = `${Math.round(26 * u)}px Jersey, monospace`;
-    ctx.lineWidth = 5 * u; ctx.strokeStyle = 'rgba(244,234,210,0.55)'; ctx.strokeText(name, x, y);
-    ctx.fillStyle = open ? 'rgba(27,42,51,0.62)' : 'rgba(27,42,51,0.8)'; ctx.fillText(name, x, y);
+    ctx.font = `${Math.round(22 * u)}px Jersey, monospace`;
+    const half = ctx.measureText(name).width / 2 + 4 * u;
+    if (half * 2 <= w) x = clamp(x, half, w - half);
+    // A centred chart often puts the region name directly over the boat and her harbour label.
+    const bx = (G.boat.x - wx0) / wpp, by = (G.boat.y - wy0) / wpp;
+    if (Math.abs(x - bx) < half + 48 * u && Math.abs(y - by) < 44 * u) {
+      y = by > h * 0.55 ? by - 56 * u : by + 56 * u;
+    }
+    ctx.lineJoin = 'round'; ctx.lineWidth = 4 * u; ctx.strokeStyle = '#fff7dc'; ctx.strokeText(name, x, y);
+    ctx.fillStyle = open ? '#154456' : COL.ink; ctx.fillText(name, x, y);
     if (open) continue;
     const why = opensAfter(r) ?? '';
     font(ctx, 12, u);

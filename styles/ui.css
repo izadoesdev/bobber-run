@@ -217,10 +217,11 @@ h2, .title { font-size: var(--fs-xl); }
   .detail .boat-portrait { display: none; }
 }
 .list { flex: 1; min-width: 0; overflow-y: auto; padding: 0.4em; display: flex; flex-direction: column; gap: 0.15em; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+.list > * { flex-shrink: 0; }
 .list-head { padding: 0.6em 0.4em 0.2em; }
 .list-head:first-child { padding-top: 0.2em; }
 .col { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 0.5em; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
-.col.side { flex: 0 0 17em; }
+.col.side { flex: 0 0 min(17em, 30%); }
 .detail { flex: 0 0 min(23em, 50%); padding: 0.85em; display: flex; flex-direction: column; gap: 0.5em; overflow-y: auto; }
 .detail.paper { background: var(--stripe) top / 100% 0.23em no-repeat, var(--paper); }
 .detail h2 { color: var(--paper-ink); }
@@ -283,11 +284,14 @@ h2, .title { font-size: var(--fs-xl); }
 @media (orientation: portrait) {
   html.touch #ui .port .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   html.touch #ui .port .tab { flex: none; padding-inline: 0.6em; }
-  html.touch #ui .port .head .row { gap: 0.5em; }
+  html.touch #ui .port .head .row { gap: 0.5em; max-width: 100%; flex-wrap: wrap; }
+  html.touch #ui .forecast .caps { display: none; }
+  html.touch #ui .forecast { margin-right: 0; }
   html.touch #ui .port .body > .list { flex: 1 0 13em; }
   html.touch #ui .port .d-icon { display: none; }
 }
-.stat { display: grid; grid-template-columns: 4.6em 1fr 4.6em; align-items: center; gap: 0.5em; margin: 0.15em 0; }
+.stat { display: grid; grid-template-columns: 4em 1fr auto; align-items: center; gap: 0.4em; margin: 0.15em 0; }
+.stat .num { min-width: 4em; }
 .hold-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8em), 1fr)); gap: 0.35em; align-content: start; }
 .fcard { padding: 0.35em 1.2em 0.55em 0.4em; border-radius: var(--r); background: var(--deck-lo); border: 0.12em solid var(--edge); display: flex; gap: 0.5em; align-items: center; position: relative; min-height: 3.8em; }
 .fcard > .icon.l { width: 2.4em; height: 2.4em; }
@@ -353,7 +357,7 @@ html.touch .lcell { min-height: 44px; }
 .region-card .rc-stats { display: flex; gap: 0.9em; } .region-card .rc-stats b { color: var(--gold); }
 .region-card .rc-fish { display: flex; flex-wrap: wrap; gap: 0.15em 0.3em; align-items: center; }
 html.touch .region-card { display: none; }
-.chart-ctl .btn[disabled] { background: rgba(27,42,51,0.55); color: #8a949c; border-style: solid; }
+.chart-ctl .btn[disabled] { background: var(--deck-lo); color: var(--muted); }
 html.touch .chart-ctl .btn[aria-label] { display: none; }   /* the touch layer has its own Zoom button */
 
 /* ---------- menus and dialogs ---------- */
@@ -397,7 +401,8 @@ html.touch .chart-ctl .btn[aria-label] { display: none; }   /* the touch layer h
 .setrow:nth-child(even):not(:hover) { background: #ffffff06; }
 .dialog .scroll { padding-inline: 0.2em; }
 .dialog .list-head { color: var(--trim); }
-.dialog .foot .btn { flex: none; margin-left: auto; }
+.dialog .foot .btn { flex: none; }
+.dialog .foot .btn:only-of-type { margin-left: auto; }
 .value { display: inline-flex; align-items: center; gap: 0.3em; color: var(--gold); }
 .vol { display: flex; gap: 0.15em; } .vol i { width: 0.8em; height: 0.9em; background: var(--well); border-radius: 0.12em; } .vol i.on { background: linear-gradient(#ffdc86 50%, #f7a34e 50%); }
 .help { min-height: 2.8em; max-height: 22vh; overflow: auto; flex-shrink: 0; font-size: 0.9em; color: var(--muted); border-top: 1px solid var(--edge); padding-top: 0.4em; }
@@ -452,6 +457,7 @@ html.touch .chart-ctl .btn[aria-label] { display: none; }   /* the touch layer h
 .form-grid { display: grid; grid-template-columns: auto 1fr; gap: 0.5em 0.8em; align-items: center; margin: 0.6em 0; }
 #ui input { pointer-events: auto; font: inherit; color: var(--text); background: var(--well); border: 0.1em solid var(--edge); border-radius: var(--r); padding: 0.3em 0.5em; min-width: 0; flex: 1; }
 #ui input:focus { outline: 0.12em solid var(--focus); }
+#ui input::placeholder { color: var(--muted); opacity: 1; }
 .label-world.sailor { color: var(--sea); border-color: rgba(143,184,216,0.6); }
 .label-world.pirate { color: #f4d8cf; border-color: rgba(192,73,58,0.75); display: flex; flex-direction: column; align-items: center; gap: 0.15em; }
 .label-world.pirate.aimed { border-color: #f0cf6a; box-shadow: 0 0 0 0.1em rgba(240,207,106,0.5); }
@@ -501,7 +507,8 @@ html.touch .chart-ctl .btn[aria-label] { display: none; }   /* the touch layer h
 .tb.use { width: 64px; height: 64px; font-size: 12px; }
 .tb.main.down, .tb.use.down { background: var(--trim); box-shadow: inset 0 3px #118778; }
 #touch .tb.off { color: var(--muted); background: var(--deck-lo); border: 1px dashed var(--edge); box-shadow: none; }
-.tb .tl { overflow-wrap: anywhere; }
+.tact .tb:not(.main, .use) { width: auto; min-width: 50px; padding-inline: 4px; }
+.tb .tl { white-space: nowrap; }
 /* a new captain's first Cast pulses so there's no doubt what to press */
 .tb.main.pulse { animation: cast-pulse 1.1s ease-in-out infinite; }
 @keyframes cast-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(240,207,106,0.7); } 50% { box-shadow: 0 0 0 12px rgba(240,207,106,0); } }
@@ -517,10 +524,13 @@ html.touch .chart-ctl .btn[aria-label] { display: none; }   /* the touch layer h
 
 /* phone-sized text and tap targets: never smaller than 12px (scaled by Interface size), at least 44px to tap */
 html.touch #ui > .app { font-size: max(1em, calc(13px * var(--ui-k, 1))); --fs-s: max(0.86em, 12px); }
-html.touch #ui :is(.item:not(.static), .btn, .tab, .seg-btn) { min-height: 44px; }
+html.touch #ui :is(.item:not(.static), .btn, .tab, .seg-btn, input) { min-height: 44px; }
+html.touch #ui .value:has(.key + .key) .key { min-width: 44px; }
+html.touch #ui .help { font-size: max(12px, 0.9em); }
+html.touch #ui .foot a { display: grid; align-items: center; min-height: 44px; }
 html.touch #ui :is(.dialog, .card, .talk, .online, .cheats, .finale, .sunk-card, .emote-pick) { max-width: calc(100vw - 1.2em); }
 /* the on-screen buttons replace keyboard hints; keycaps inside prompts and buttons would only confuse */
-html.touch #ui :is(.hint, .tnum), html.touch #ui :is(.prompt, .prompt-world, .btn, .tabs) > .key { display: none; }
+html.touch #ui :is(.hint, .tnum, .title-screen .hints-inline), html.touch #ui :is(.prompt, .prompt-world, .btn, .tabs) > .key { display: none; }
 
 html.touch #ui .fishdial { bottom: 12px; }
 html.touch #ui .fishtip { bottom: calc(12px + 10.3em); max-width: calc(100vw - 2em); }
@@ -529,8 +539,11 @@ html.touch #ui :is(.fishdial .key, .bait-tag, .hints) { display: none; }
 html.touch #ui :is(.objective, .share-chip, .chip .go, .chip .x, .island-sign button) { min-height: 44px; }
 html.touch #ui :is(.chip .go, .chip .x) { min-width: 44px; }
 @media (max-height: 500px) and (orientation: landscape) {
+  html.touch .tbar { gap: 4px; }
+  html.touch .tbar .tb { width: clamp(44px, 5.3vw, 52px); }
+  html.touch .tact { gap: 5px; flex-wrap: wrap-reverse; justify-content: flex-end; max-width: 60vw; }
   html.touch #ui .fishdial { width: min(15em, 22vw); }
-  html.touch #ui .fishtip { bottom: 36vh; }
+  html.touch #ui .fishtip { bottom: calc(14px + min(8.2em, 12vw) + 2em); width: min(46em, 70vw); }
   html.touch #ui .hud-left { max-width: 32vw; }
   html.touch #ui .chip.objective { max-width: 100%; }
 }
@@ -554,7 +567,8 @@ html.touch #ui .screen.flush .foot { padding-right: 76px; }
 
 /* phones held upright: side-by-side panels stack, and the action buttons sit above the bar */
 @media (orientation: portrait) {
-  html.touch .tact { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 66px); max-width: calc(100vw - 20px); flex-wrap: wrap-reverse; justify-content: flex-end; }   /* a fight's extra buttons stack upward */
+  html.touch .tact { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 66px); max-width: calc(100vw - 20px); gap: 5px; flex-wrap: wrap-reverse; justify-content: flex-end; }   /* a fight's extra buttons stack upward */
+  html.touch #ui .crew-call { translate: 0 0 !important; top: 24%; left: 50%; }
   html.touch #ui .fishdial { bottom: 174px; }
   html.touch #ui .fishtip { bottom: calc(174px + 10.3em); }
   html.touch #ui .captions-stack { bottom: calc(174px + 14em); }
@@ -657,7 +671,6 @@ html.touch #ui .screen.flush .foot { padding-right: 76px; }
 /* a region's name as you sail into it */
 .region-title { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); font-family: var(--font-head); font-size: 2.1em; letter-spacing: 0.06em; color: #fff6dc; text-shadow: 0 0.06em 0 #2a1f17, 0 0.12em 0.4em #000a; pointer-events: none; white-space: nowrap; animation: region-in 0.9s ease-out; transition: opacity 0.9s; }
 .region-title:not(.welcome) { background: var(--chip); padding: 0.12em 0.55em 0.25em; border-radius: var(--r); text-align: center; max-width: 92vw; white-space: normal; }
-@media (orientation: portrait) { .region-title.welcome { top: 17%; } }
 .region-title.out { opacity: 0; }
 .region-title small { display: block; margin-top: 0.2em; font-family: var(--font-body, inherit); font-size: 0.42em; letter-spacing: 0.02em; text-align: center; color: #e6efec; white-space: normal; max-width: 26em; margin-inline: auto; }
 @keyframes region-in { from { opacity: 0; transform: translate(-50%, 0.3em); } }
@@ -687,7 +700,13 @@ html.touch .prompt-world.first-hint { display: none; }
 .item.helper .btn.on { border-color: var(--good); color: var(--good); }
 /* the island card: tall enough for its buildings, scrolling them rather than pushing the buttons off screen */
 .dialog.island { max-height: 92%; display: flex; flex-direction: column; }
-.dialog.island .isl-builds { overflow-y: auto; min-height: 6em; flex: 1 1 auto; margin: 0.5em 0; padding-right: 0.3em; }
+.dialog.island .scroll { flex: 1 1 auto; min-height: 6em; padding-block: 0.3em; }
+.dialog.island .isl-builds { margin: 0.5em 0; }
+.dialog.island .foot { border-top: 1px solid var(--edge); padding-top: 0.6em; }
+@media (orientation: portrait) {
+  .dialog.island .foot .grow { flex-basis: 100%; height: 0; }
+  .dialog.island .foot .btn { flex: 1 0 auto; justify-content: center; }
+}
 .dialog.island .isl-builds .caps { margin: 0 0 0.3em; color: var(--muted); }
 .dialog.island .isl-build { display: flex; align-items: center; gap: 0.6em; padding: 0.3em 0.45em; border-radius: var(--r); }
 .dialog.island .isl-build:nth-child(odd) { background: rgba(255, 246, 220, 0.04); }
@@ -739,6 +758,8 @@ html.touch #ui .speech { bottom: auto; top: 12%; }   /* phones are short: up whe
 .card .share { margin-top: 0.55em; }
 .card .stamp { font-size: max(12px, 0.7em); font-weight: 700; transform: none; }
 .region-title.welcome { font-size: min(4.6em, 14vw); top: 9%; }
+@media (orientation: portrait) { .region-title.welcome { top: 17%; } }
+#ui.plain .region-title.welcome { font-size: min(3.4em, 11vw); }
 /* the port market's notice board (not the leaderboards' .board): today's featured fish and world frenzy, then one dockside rumour, clipped to one line */
 .port-board { display: flex; align-items: center; gap: 0.7em; margin: -0.2em 0 0.5em; font-size: var(--fs-s); min-width: 0; }
 .chip.today { flex: none; max-width: 100%; white-space: nowrap; overflow: hidden; gap: 0.4em; }
@@ -763,7 +784,7 @@ html.touch #ui .speech { bottom: auto; top: 12%; }   /* phones are short: up whe
 @keyframes face-blink { 0% { opacity: 0; } 95% { opacity: 1; } 98% { opacity: 0; } }
 @keyframes face-talk { 0% { opacity: 1; } 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .face .blink, .face .mouth { animation: none; } }
-.stamp.grade { margin-left: 0.4em; } .stamp.grade.g1 { color: #c08a5a; border-color: #c08a5a; } .stamp.grade.g2 { color: #b8c0c6; border-color: #b8c0c6; } .stamp.grade.g3 { color: var(--gold); border-color: var(--gold); }   /* bronze, silver, gold */
+.stamp.grade { margin-left: 0.4em; } .stamp.grade.g1 { color: #854729; } .stamp.grade.g2 { color: #43586a; } .stamp.grade.g3 { color: var(--gold); }
 /* the admin panel (admins only, F9): a narrow panel down the left, over the game */
 .admin { position: absolute; left: 0.9em; top: 4.2em; z-index: 40; width: 23em; max-height: calc(100% - 6em); overflow: hidden; display: flex; flex-direction: column; gap: 0.45em; padding: 0.7em 0.8em; pointer-events: auto; font-size: var(--fs-s); }
 .admin-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 0.45em; }
@@ -797,6 +818,10 @@ html.touch .admin-chip-open { bottom: auto; top: 50%; }
 .encounter-action .btn { flex: 0 0 auto; min-height: 44px; }
 .encounter .foot { flex: 0 0 auto; gap: 1em; margin-top: 0.8em; }
 .encounter .foot .btn { min-height: 44px; white-space: nowrap; }
+@media (max-height: 500px) {
+  .encounter-action { padding-block: 0.4em; }
+  .encounter .foot { margin-top: 0.4em; }
+}
 @media (max-width: 500px) {
   .encounter { padding: 1em; font-size: max(1em, 14px); }
   .encounter .foot { flex-wrap: wrap; }

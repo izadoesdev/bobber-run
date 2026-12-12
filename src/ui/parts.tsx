@@ -157,11 +157,12 @@ const PROMPT_KEYS: Record<string, [string, string]> = { SPACE: [' ', 'A'], E: ['
 export function forTouch(s: string): string {
   if (typeof document === 'undefined' || !document.documentElement.classList.contains('touch')) return s;
   return s
+    .replace(/Press K \(or tap (\w+)\)/g, 'Tap $1')
     .replace(/press (?:\[SPACE\]|Space) to cast/gi, 'tap Cast').replace(/press (?:\[E\]|E) to dock/gi, 'tap Dock')
     .replace(/press (?:\[SPACE\]|Space) again/gi, 'tap again').replace(/press (?:\[\w+\]|Space|E)/gi, 'tap')
     .replace(/Hold \[SPACE\]/g, 'Hold the button').replace(/\s*\[[A-Z]+\]\s*/g, ' ').trim();
 }
-export const keyed = (s: string) => forTouch(s).split(/(\[[^\]]+\])/).map(part => {
+export const keyed = (s: string) => forTouch(s).replace(/Press K \(or tap \w+\)/g, 'Press [K]').split(/(\[[^\]]+\])/).map(part => {
   if (!part.startsWith('[')) return part;
   const name = part.slice(1, -1), [k, pad] = PROMPT_KEYS[name] || [name.toLowerCase()];
   return <Key k={k} pad={pad} />;

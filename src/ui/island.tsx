@@ -127,13 +127,15 @@ export function IslandDialog() {
           </div>
           {row?.url && <button data-track="island-visit" class="btn small-btn" onClick={() => visit(row.url!)}>Visit {host(row.url)} ↗</button>}
         </header>
-        {row?.mine && row.logoPending && <p class="muted small">Your new flag is waiting for review. Other sailors will see it once a moderator approves it.</p>}
-        {(!row || row.mine) && <IslandForm f={f} onPick={pick} />}
-        {!row && !admin && <p class="muted small">Islands are the end game: the bigger and the nearer Alderhaven, the dearer. Rule up to {MAX_ISLANDS}; build on them for an income and a title. Your name, flag and link show to every sailor.{left !== null && ` Earnings counted for you: ${money(left)}.`}</p>}
-        {own && <AtIsland islandKey={key} name={own.name} have={own.buildings} landed={realmDockAt(G.boat.x, G.boat.y)?.key === key} />}
-        {row && <Buildings have={mine?.buildings ?? row.buildings} income={islandIncome(i, j, mine?.buildings ?? row.buildings)} build={mine ? build : null} short={short} busy={f.busy} berth={berth(key)} />}
-        {!row && NET.profile?.guest && <p class="why left">Sign in to buy islands, so yours stay yours on any device.</p>}
-        {f.msg && <p class={f.msg.bad ? 'why left' : 'good'}>{f.msg.s}</p>}
+        <div class="scroll">
+          {row?.mine && row.logoPending && <p class="muted small">Your new flag is waiting for review. Other sailors will see it once a moderator approves it.</p>}
+          {(!row || row.mine) && <IslandForm f={f} onPick={pick} />}
+          {!row && !admin && <p class="muted small">Islands are the end game: the bigger and the nearer Alderhaven, the dearer. Rule up to {MAX_ISLANDS}; build on them for an income and a title. Your name, flag and link show to every sailor.{left !== null && ` Earnings counted for you: ${money(left)}.`}</p>}
+          {own && <AtIsland islandKey={key} name={own.name} have={own.buildings} landed={realmDockAt(G.boat.x, G.boat.y)?.key === key} />}
+          {row && <Buildings have={mine?.buildings ?? row.buildings} income={islandIncome(i, j, mine?.buildings ?? row.buildings)} build={mine ? build : null} short={short} busy={f.busy} berth={berth(key)} />}
+          {!row && NET.profile?.guest && <p class="why left">Sign in to buy islands, so yours stay yours on any device.</p>}
+          {f.msg && <p class={f.msg.bad ? 'why left' : 'good'}>{f.msg.s}</p>}
+        </div>
         <footer class="foot">
           <button data-track="island-waypoint" class="btn" onClick={waypoint}>Set waypoint</button>
           {G.islandBack !== 'port' && <button data-track="island-sail" class="btn" onClick={sail}>Sail there</button>}

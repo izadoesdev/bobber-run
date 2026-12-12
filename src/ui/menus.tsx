@@ -126,8 +126,9 @@ export function Settings() {
   // clicking the left part of a row steps the value down, the right part steps it up
   const stepByClick = (i: number) => (e: TargetedMouseEvent<HTMLDivElement>) => {
     G.setSel = i;
-    const b = e.currentTarget.getBoundingClientRect();
-    press(e.clientX < b.left + b.width * 0.7 ? 'ArrowLeft' : 'ArrowRight');
+    const value = e.currentTarget.querySelector('.value');
+    const b = (value ?? e.currentTarget).getBoundingClientRect();
+    press(e.clientX < b.left + b.width * (value ? 0.5 : 0.7) ? 'ArrowLeft' : 'ArrowRight');
   };
   return (
     <div class="center dim-bg">
@@ -175,7 +176,10 @@ export function Controls() {
           {/* Back retains its position in keyboard/pad navigation, but stays visible in the footer. */}
           <PickCell cls="item center-t" i={ACTIONS.length} sel={sel} set={set}>Reset to defaults</PickCell>
         </div>
-        <p class="help">{G.rebinding ? 'Press the new key, or Esc to cancel.' : CONTROLS_HELP}</p>
+        <p class="help">{G.rebinding ? 'Press the new key, or cancel to keep the old one.' :
+          document.documentElement.classList.contains('touch')
+            ? 'Tap the sea to steer. Tap Cast near a school, then Strike when the float dips. Menu pauses, even with a fish on the line. To rebind a key, tap a row and use a connected keyboard.'
+            : CONTROLS_HELP}</p>
         <footer class="foot">
           <span class="hints-inline"><Hint k="ArrowUp" k2="ArrowDown">Choose</Hint><Hint k="Enter">Change key</Hint></span>
           <button class={'btn' + (sel === ACTIONS.length + 1 ? ' sel' : '')} onClick={() => {

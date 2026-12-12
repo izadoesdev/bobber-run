@@ -246,7 +246,7 @@ function ChartedPerks() {
   const next = speed < 0.12 ? 'each new place adds 1% speed' : hold < 3 ? `${4 - lights % 4} more lighthouse${4 - lights % 4 === 1 ? '' : 's'} for another hold slot` : 'every perk earned';
   return (
     <span class="perks" title="Charting the coast makes you faster, and every 4 lighthouses add a slot to your hold">
-      <Icon k="map" size="s" />{places} places charted: <span class="gold">+{Math.round(speed * 100)}% speed{hold ? `, +${hold} hold` : ''}</span><span class="muted"> ({next})</span>
+      <Icon k="map" size="s" /><span>{places} {places === 1 ? 'place' : 'places'} charted: <span class="gold">+{Math.round(speed * 100)}% speed{hold ? `, +${hold} hold` : ''}</span> <span class="muted">({next})</span></span>
     </span>
   );
 }

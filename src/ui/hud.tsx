@@ -72,6 +72,21 @@ function Status() {
 // the minimap redraws whenever the boat has moved a tenth of a world unit or the clock a frame's worth (it used to step
 // at 10 Hz, which read as stutter: the whole map jumped a few pixels at a time), and when the waypoint moves
 const miniKey = (): string => { const b = G.boat; return `${Math.round(b.x * 10)},${Math.round(b.y * 10)},${Math.round(b.a * 100)},${Math.floor(G.t * 30)},${G.waypoint?.x},${G.waypoint?.y}`; };
+// The rose never turns. Keep these graduations out of the per-frame UI work.
+const rose = (
+  <svg viewBox="-50 -50 100 100">
+    <circle r="49" fill="var(--deck)" />
+    <circle r="38" fill="none" stroke="var(--edge)" />
+    <path d="M0-30 5-6 22-22 6-5 30 0 6 5 22 22 5 6 0 30-5 6-22 22-6 5-30 0-6-5-22-22-5-6Z" fill="var(--edge)" />
+    {Array.from({ length: 4 }, (_, i) => (
+      <g transform={`rotate(${90 * i})`} stroke="var(--gold)">
+        <path d="M37 0H46" stroke-width="2" />
+        <path d="M39 16l4 2 M30 30l3 3 M16 39l2 4" stroke-opacity="0.55" />
+      </g>
+    ))}
+    <text x="30" class="cpt">E</text><text y="30" class="cpt">S</text><text x="-30" class="cpt">W</text>
+  </svg>
+);
 /**
  * The compass, the default dial: north up, your heading, and on the rim a gold chevron toward the next step, the
  * white diamond of your waypoint and (with the sextant) a grey square toward the nearest uncharted place, the same
@@ -85,13 +100,7 @@ function CompassFace({ target, un, onClick }: { target: Point | null; un: Point 
   const turn = (a: string, mark: JSX.Element) => <svg class="turn" viewBox="-50 -50 100 100" style={{ rotate: a }}>{mark}</svg>;
   return (
     <div class="compass" role="img" aria-label="Compass: open the sea chart (M)" onClick={onClick} data-track="compass-open">
-      <svg viewBox="-50 -50 100 100">
-        <circle r="49" fill="var(--deck)" />
-        <circle r="38" fill="none" stroke="var(--edge)" />
-        <path d="M0-30 5-6 22-22 6-5 30 0 6 5 22 22 5 6 0 30-5 6-22 22-6 5-30 0-6-5-22-22-5-6Z" fill="var(--edge)" />
-        {Array.from({ length: 16 }, (_, i) => { const a = i * Math.PI / 8, r0 = i % 4 ? 42 : 37; return <line key={i} x1={Math.cos(a) * r0} y1={Math.sin(a) * r0} x2={Math.cos(a) * 46} y2={Math.sin(a) * 46} stroke="#f0d27a" stroke-opacity={i % 4 ? 0.35 : 0.8} stroke-width={i % 4 ? 1 : 2} />; })}
-        {([['E', 30, 0], ['S', 0, 30], ['W', -30, 0]] as const).map(([l, x, y]) => <text key={l} x={x} y={y} class="cpt">{l}</text>)}
-      </svg>
+      {rose}
       {turn(deg(b.a), <><path d="M21 0 -12 -9 -7 0 -12 9Z" fill="#ff895e" stroke="var(--well)" stroke-width="2" /><path d="M18 0 -10 -7 -6 0Z" fill="#ffe6ac" /></>)}
       {un && turn(at(un), <rect x="37" y="-3.5" width="7" height="7" fill="#b8c0c6" stroke="#1b2a33" stroke-width="1.5" />)}
       {G.waypoint && far(G.waypoint) && turn(at(G.waypoint), <path d="M41 -5.5 L46.5 0 L41 5.5 L35.5 0 Z" fill="#e6efec" stroke="#1b2a33" stroke-width="1.5" />)}
