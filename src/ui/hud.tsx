@@ -10,7 +10,7 @@ import { savePrefs } from '../prefs';
 import { currentQuest, questProgress } from '../story';
 import { guide, markerTarget, stepLine, tip, whereText, type Step } from '../game/guide';
 import type { CatchCard as CatchCardState, FishLine, Point, Toast } from '../types';
-import { drawChart, nearestUncharted, terrainCache } from './chart';
+import { drawChart, nearestUncharted, terrainCache } from './compass';
 import { fishIcon } from './icons';
 import { SeaLayer } from './overlay';
 import { GunDeck } from './combat';

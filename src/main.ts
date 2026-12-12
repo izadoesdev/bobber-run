@@ -37,7 +37,7 @@ import { RIG, windAngle } from './game/rules';
 import { PIRATES, spawnPirate, fireBroadside, fireMortar, fireLauncher, dropKeg, cycleShot, boardPrize, cannonTarget, stashOpen, raidCove, fleetOf, KINDS } from './game/pirates';
 import { buriedMap, beachSpot } from './game/treasure';
 import { biomeAt } from './biome';
-import { zoneStats } from './ui/chart';
+import { loadMinimap, zoneStats } from './ui/compass';
 import { baseScale, targetScale, easeScale, shipZoom } from './camera';
 
 // dev builds with ?stats: GPU and CPU time per frame (stats-gl), to find what makes laptops run hot. Never in production.
@@ -50,6 +50,7 @@ const uiRoot = document.getElementById('ui') as HTMLDivElement;
 // Preload fetches the bytes; decode them during terrain warm-up, before the first HUD layout.
 if (SET.font !== 'plain') void document.fonts.load('525 18px Onest').catch(() => {});
 if (SET.font === 'pixel') void document.fonts.load('16px Jersey').catch(() => {});
+if (SET.minimap) void loadMinimap();
 initAnalytics();
 initRender(screen); initUI(uiRoot); applySettings();
 initNet(G, SPECIES.map(s => s.id), toast);
