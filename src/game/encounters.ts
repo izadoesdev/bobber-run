@@ -116,7 +116,7 @@ export function encounterActions(e: SeaEncounter): EncounterAction[] {
     : e.kind === 'legend' ? 'Recover and record the find' : e.prop ? PROP_USES[e.prop].action : 'Gather a sample';
   const actions: EncounterAction[] = [{ id: isDaily ? 'supplies' : 'survey', label,
     detail: `${supplyText(suppliesFor(e))}. ${isDaily ? 'Once each game day.' : 'One-time reward.'}`,
-    why: claimed ? (isDaily ? 'Collected today. Return tomorrow.' : 'Already recorded in your voyage.') : undefined }];
+    why: claimed ? (isDaily ? 'Collected. Come back tomorrow.' : 'Already collected on this voyage.') : undefined }];
   actions.push({ id: 'fish', label: 'Mark nearby fishing grounds', detail: 'A waypoint to fish that bite now and fit your rod and boat. Learn their habitat on your chart.' });
   if (e.kind === 'light') actions.push({ id: 'wait', label: isNight() ? 'Wait until morning' : 'Wait until nightfall', detail: 'Change the time for day or night fishing. Your boat stays safely here.' });
   if (e.kind === 'village' || e.kind === 'legend') actions.push({ id: 'stories', label: 'Read local stories', detail: 'Open the journal. Starting a side story is always your choice.' });
@@ -135,7 +135,7 @@ export function performEncounterAction(id: string, actionId: EncounterActionId):
   if (actionId === 'wait') {
     const day = Math.floor(G.clock / DAYLEN), night = isNight();
     G.clock = (day + (night ? 1.1 : 0.7)) * DAYLEN;
-    toast(night ? 'Morning at the lighthouse. Day fish are stirring.' : 'Nightfall at the lighthouse. Look for Beaconfish below the light.', 'good');
+    toast(night ? 'Dawn. Day fish are biting.' : 'Dark now. Look for Beaconfish under the light.', 'good');
   } else {
     const supplies = suppliesFor(encounter);
     G.visits[id] = dayNum();
@@ -151,10 +151,10 @@ export function performEncounterAction(id: string, actionId: EncounterActionId):
 function markFishingGrounds(): void {
   const schools = schoolsNear(G.boat.x, G.boat.y, 1000).filter(s => schoolActive(s) && canLand(s.sp) && !lockedAt(s.x, s.y));
   const school = schools.sort((a, b) => boatDist(a) - boatDist(b))[0];
-  if (!school) { toast('No suitable fish are biting nearby. Try another time of day.'); return; }
+  if (!school) { toast('No bites nearby. Try later.'); return; }
   const species = SPECIES[school.sp];
   if (species.w > 0 && !species.legend) G.zones[species.id] = true;
   setWaypoint(school.x, school.y);
-  toast(`${species.name} fishing grounds marked on your chart`, 'good');
+  toast(`${species.name} marked on the chart.`, 'good');
   saveGame();
 }

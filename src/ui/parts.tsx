@@ -148,7 +148,7 @@ export const Hint = ({ k, k2, pad, children }: { k: string; k2?: string; pad?: s
 );
 
 // prompt tokens -> [default key, pad button]: "[E] Dock at X" -> keycap + text
-const PROMPT_KEYS: Record<string, [string, string]> = { SPACE: [' ', 'A'], E: ['e', 'X'], Q: ['q', 'R3'] };
+const PROMPT_KEYS: Record<string, [string, string]> = { SPACE: [' ', 'A'], E: ['e', 'X'], Q: ['q', 'R3'], B: ['b', 'RB'] };
 /**
  * On touch screens the controls are buttons, not keys: "[SPACE] Cast for Perch" reads "Cast for Perch", "Hold [SPACE]
  * to reel" reads "Hold the button to reel", and "press Space to cast" in dialogue reads "tap Cast".
@@ -156,12 +156,15 @@ const PROMPT_KEYS: Record<string, [string, string]> = { SPACE: [' ', 'A'], E: ['
 export function forTouch(s: string): string {
   if (typeof document === 'undefined' || !document.documentElement.classList.contains('touch')) return s;
   return s
-    .replace(/Press K \(or tap (\w+)\)/g, 'Tap $1')
+    .replace(/\[K\] (Sprint|Boost|Heli|Horn|Ping):/g, 'Tap $1:')
+    .replace('[SPACE] Start or stop reeling.', 'Tap Reel to start. Tap Stop to pause.')
+    .replace('[H] hides sailing controls.', 'Hide the sailing HUD.')
+    .replace('[H] to show it.', 'Use Settings to show it.')
     .replace(/press (?:\[SPACE\]|Space) to cast/gi, 'tap Cast').replace(/press (?:\[E\]|E) to dock/gi, 'tap Dock')
     .replace(/press (?:\[SPACE\]|Space) again/gi, 'tap again').replace(/press (?:\[\w+\]|Space|E)/gi, 'tap')
     .replace(/Hold \[SPACE\]/g, 'Hold the button').replace(/\s*\[[A-Z]+\]\s*/g, ' ').trim();
 }
-export const keyed = (s: string) => forTouch(s).replace(/Press K \(or tap \w+\)/g, 'Press [K]').split(/(\[[^\]]+\])/).map(part => {
+export const keyed = (s: string) => forTouch(s).split(/(\[[^\]]+\])/).map(part => {
   if (!part.startsWith('[')) return part;
   const name = part.slice(1, -1), [k, pad] = PROMPT_KEYS[name] || [name.toLowerCase()];
   return <Key k={k} pad={pad} />;

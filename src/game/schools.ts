@@ -107,10 +107,10 @@ function scare(s: School): void {
   sfx('splash', 0.35);
   if (s.heat >= DIVE_HEAT) {
     s.spooked = G.t + DIVE_S; s.heat = 0;
-    toast(`The ${name} swam deep. Go slower near fish`, 'bad');
+    toast(`${name} dived. Slow down near fish.`, 'bad');
   } else if (G.spookCd <= 0) {
     G.spookCd = 30;
-    toast(`Your engine scared the ${name}. Slow down`);
+    toast(`Engine scared the ${name}. Slow down.`);
   }
 }
 

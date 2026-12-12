@@ -15,8 +15,8 @@ export const grade = (n: number): number => GRADES.filter(g => n >= g.at).length
 const entries = (): LogEntry[] => Object.values(G.log);
 /** Collections across the logbook, and the paint each earns. */
 export const COLLECTIONS: { paint: string; what: string; want: number; have: () => number }[] = [
-  { paint: 'pearl', what: 'Catch 5 kinds of variant', want: 5, have: () => new Set(entries().flatMap(e => e.vars ?? [])).size },
-  { paint: 'trophyred', what: 'Land a trophy of 10 species', want: 10, have: () => entries().filter(e => e.trophy).length },
+  { paint: 'pearl', what: 'Catch 5 different variants', want: 5, have: () => new Set(entries().flatMap(e => e.vars ?? [])).size },
+  { paint: 'trophyred', what: 'Land trophies from 10 species', want: 10, have: () => entries().filter(e => e.trophy).length },
   { paint: 'kingfisher', what: 'Reach Gold mastery with 10 species', want: 10, have: () => entries().filter(e => grade(e.n) === 3).length },
 ];
 
@@ -27,6 +27,6 @@ export function masteryAfterCatch(spIdx: number, before: number): void {
   for (const c of COLLECTIONS) {
     if (G.paints.includes(c.paint) || c.have() < c.want) continue;
     G.paints.push(c.paint);
-    toast(`You earned the ${PAINTS.find(p => p.id === c.paint)?.name ?? c.paint} paint: ${c.what.toLowerCase()}`, 'good');
+    toast(`Paint earned: ${PAINTS.find(p => p.id === c.paint)?.name ?? c.paint}`, 'good');
   }
 }

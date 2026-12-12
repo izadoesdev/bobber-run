@@ -11,7 +11,7 @@ import { NET, EMOTES, HAD_ACCOUNT_KEY, account, deleteAccount, onlineCount, sign
 import { voyageStarted } from '../telemetry';
 import { PEOPLE, currentQuest } from '../story';
 import type { NetForm, Talk as TalkState } from '../types';
-import { Cell, Heading, Hint, Icon, Key, byPointer, keyLabel, forTouch, Canvas, boatPreview } from './parts';
+import { Cell, Heading, Hint, Icon, Key, byPointer, keyLabel, keyed, forTouch, Canvas, boatPreview } from './parts';
 import { Face } from './faces';
 import { track } from '../analytics';
 import { money } from '../config';
@@ -155,7 +155,7 @@ export function Settings() {
               </Cell>
             ))}
         </div>
-        <p class="help">{cur?.help || ' '}</p>
+        <p class="help">{keyed(cur?.help || ' ')}</p>
         <footer class="foot">
           <span class="hints-inline"><Hint k="ArrowUp" k2="ArrowDown" pad="D-pad">Choose</Hint><Hint k="ArrowLeft" k2="ArrowRight">Change</Hint></span>
           <a class="small" href="/privacy.html" target="_blank" rel="noopener">Privacy</a>

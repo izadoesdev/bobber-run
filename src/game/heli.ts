@@ -61,7 +61,7 @@ export function stepHeli(dt: number): void {
   const keep = landing ? 1 : 1 - rise;                                                // keeping station over the moving deck
   h.x += G.boat.vx * dt * keep; h.y += G.boat.vy * dt * keep;
   h.z += ((landing ? pad.z + d * 0.25 : HELI.alt) - h.z) * Math.min(1, dt * (landing ? 3 : 1.2));
-  if (h.back && d < 2) { HELI_STATE.flight = null; sfx('rotor', 0.6); toast('The helicopter is back aboard'); }
+  if (h.back && d < 2) { HELI_STATE.flight = null; sfx('rotor', 0.6); toast('Helicopter back aboard.'); }
 }
 
 export const resetHeli = (): void => { HELI_STATE.flight = null; };

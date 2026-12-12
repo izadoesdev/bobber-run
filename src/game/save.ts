@@ -177,11 +177,11 @@ export function loadGame(): void {
     fleetWhileAway(s.savedAt);                                     // the fleet kept fishing while the game was closed
     realmWhileAway(s.savedAt);                                     // and your islands kept earning
     if (!G.explored) seedExplored();
-    if (moved) toast('The coast has changed while you were away. Your boat, coins and logbook are safe, but your chart starts fresh');
+    if (moved) toast('New coastline. Chart reset. Boat, coins and logbook kept.');
     // retired upgrades (bilge pumps went into Plating): give back what they cost, once
     const refund = retiredRefund(G.up), boats = retiredBoatRefund(d);
-    if (refund > 0) { G.coins += refund; G.coinsShown = G.coins; G.up.bilge = 0; toast(`Bilge pumps now come with Plating: refunded $${refund}`, 'good'); }
-    if (boats > 0) { G.coins += boats; G.coinsShown = G.coins; toast(`Boats you owned were folded into others: refunded $${boats}`, 'good'); }
+    if (refund > 0) { G.coins += refund; G.coinsShown = G.coins; G.up.bilge = 0; toast(`Pumps now come with Plating. Refund: $${refund}`, 'good'); }
+    if (boats > 0) { G.coins += boats; G.coinsShown = G.coins; toast(`Fleet merged. Refund: $${boats}`, 'good'); }
     G.boat.hp = clamp(s.hp ?? hpMax(), 1, hpMax());
     // older saves stored destination names in capitals, and could ask for more fish than the hold carries
     for (const c of [...G.active, ...Object.values(G.offers).flat()]) if (c && c.to) { c.toName = portById(c.to).name; c.n = Math.min(c.n, cap()); }

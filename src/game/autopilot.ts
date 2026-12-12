@@ -174,12 +174,12 @@ export function steerCourse(): void {
   nearSolids();
 
   // on the path? (drifting well off it, or a blocked way ahead, asks for a new plan)
-  if (track(c) > roomFor() + 30 && !replan(c)) { dropCourse(); toast('No clear way there'); return; }
+  if (track(c) > roomFor() + 30 && !replan(c)) { dropCourse(); toast('No clear route. Try another point.'); return; }
   const left = pathLeft(c);
   if (left < c.best - 2) { c.best = left; c.bestT = G.t; }
   else if (G.t - c.bestT > 6 + 0.2 * bd.L) {                        // a long hull takes longer to come round
     dropCourse();
-    if (dEnd > bd.L + 30) toast('No clear way there');                // stuck just short of a spot by the shore: as close as it gets
+    if (dEnd > bd.L + 30) toast('No clear route. Try another point.');                // stuck just short of a spot by the shore: as close as it gets
     return;
   }
 

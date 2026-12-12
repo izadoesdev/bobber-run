@@ -42,7 +42,7 @@ test('a real first catch leads from a lasting sale receipt to an optional Hold u
   // Let transient feedback expire while staying in port: the receipt is not another timed toast.
   await page.evaluate(() => { for (let i = 0; i < 120; i++) window.BR.sim(1 / 30); });
   await expect(page.locator('.sale-receipt')).toContainText('Sold 1 fish for');
-  await expect(page.locator('.detail')).not.toContainText('Nothing in the hold yet');
+  await expect(page.locator('.detail')).not.toContainText('Cast in the ripples to fill your hold');
   await expect(page.locator('.detail')).toContainText('4 fish to 6 fish');
   await expect(page.locator('.toasts')).not.toContainText('Sold 1 fish');
   await page.screenshot({ path: info.outputPath('first-sale.png'), animations: 'disabled' });
@@ -83,7 +83,7 @@ test('an existing hull tip and incidental discoveries stay out of a fishing figh
     G.stats.caught = 1; G.boat.hp = 50; G.story = { i: 99, base: { ...G.stats }, shown: true };
     sim(1 / 30);
   });
-  await expect(page.locator('.hud-left')).toContainText('Rocks scrape your hull');
+  await expect(page.locator('.hud-left')).toContainText('Scraped the hull?');
   await page.evaluate(() => {
     const { G, GAME } = window.BR;
     const school = GAME.castTargets().find(s => GAME.canLand(s.sp));
@@ -93,7 +93,7 @@ test('an existing hull tip and incidental discoveries stay out of a fishing figh
     GAME.toast('Important line warning', 'bad');
   });
   await expect.poll(() => page.evaluate(() => !!window.BR.G.fish)).toBe(true);
-  await expect(page.locator('.hud-left')).not.toContainText('Rocks scrape your hull');
+  await expect(page.locator('.hud-left')).not.toContainText('Scraped the hull?');
   await expect(page.locator('.chip.objective')).toHaveCount(0);
   await expect(page.locator('.toasts')).not.toContainText('A distant discovery');
   await expect(page.locator('.toasts')).toContainText('Important line warning');

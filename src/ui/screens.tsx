@@ -22,7 +22,7 @@ import { Face } from './faces';
 import { ADMIN, teleport } from './admin';
 import type { UpgradeKey } from '../types';
 import { drawChart, compassRose, zoneKnown, chartAt, drawn, type Legend } from './chart';
-import { Canvas, Cell, Fish, Heading, Hint, HullStat, Icon, Key, Pips, Stat, forTouch, type DrawFn } from './parts';
+import { Canvas, Cell, Fish, Heading, Hint, HullStat, Icon, Key, Pips, Stat, keyed, forTouch, type DrawFn } from './parts';
 import { BoatPortrait } from './boats';
 import type { ComponentChildren } from 'preact';
 
@@ -286,7 +286,7 @@ function Variants({ sp, got }: { sp: number; got: readonly string[] }) {
 const VARIANT_IDS = Object.keys(VARIANTS) as VariantId[];
 /** A non-interactive list row: icon, name over a line of detail, then whatever goes on the right. */
 const Item = ({ k, face, name, sub, cls = '', children }: { k: string; face?: { name: string; role: string }; name: string; sub: string; cls?: string; children?: ComponentChildren }) =>
-  <div class={'item static' + cls}>{face ? <Face name={face.name} role={face.role} size="s" /> : <Icon k={k} />}<div class="grow"><div>{name}</div><div class="sub">{sub}</div></div>{children}</div>;
+  <div class={'item static' + cls}>{face ? <Face name={face.name} role={face.role} size="s" /> : <Icon k={k} />}<div class="grow"><div>{name}</div><div class="sub">{keyed(sub)}</div></div>{children}</div>;
 // a golden fish (always a trophy too) gets a small gold coin badge in place of the trophy star
 const GOLD_DOT = { display: 'inline-block', width: '0.75em', height: '0.75em', borderRadius: '50%', background: 'radial-gradient(circle at 35% 35%, #fff6d6, #f0cf6a 45%, #b0832a)', boxShadow: '0 0 0 0.1em #1b2a33', verticalAlign: 'middle' } as const;
 const BAITS = ['shrimp', 'glow', 'chum'] as const;
@@ -311,7 +311,7 @@ export function Ship() {
       <div class="body panel">
         <div class="col side">
           <BoatPortrait id={bd.id} fit={equipment()} />
-          <div class="sub">{PAINTS.find(p => p.id === G.paint)?.name} paint. {bd.what}.</div>
+          <div class="sub">{PAINTS.find(p => p.id === G.paint)?.name} paint. {keyed(bd.what)}.</div>
           <Stat label="Speed" k={speedMul() / 3.1}>{Math.round(speedMul() * 100)}%</Stat>
           <HullStat />
           <Stat label="Hold" k={G.hold.length / cp} tone="gold">{G.hold.length}/{cp}</Stat>
@@ -402,7 +402,7 @@ export function Journal() {
             <JournalNextStep />
             <div class="row"><Face who={cur.by} name={PEOPLE[cur.by].name} role={PEOPLE[cur.by].role} size="s" /><span class="muted small">{PEOPLE[cur.by].name}, {PEOPLE[cur.by].role}</span></div>
             {cur.intro.map(([, line]) => <p>{forTouch(line)}</p>)}
-            {cur.hint && <p class="muted">{forTouch(cur.hint)}</p>}
+            {cur.hint && <p class="muted">{keyed(cur.hint)}</p>}
           </aside>
         )}
       </div>

@@ -43,7 +43,7 @@ export function Toasts({ low }: { low: boolean }) {
         const ic = TOAST_ICON[t.kind];
         return (
           <div key={toastIds.get(t)} class={`toast chip ${t.kind}` + (t.t < 0.4 ? ' fade' : '')}>
-            {ic && <Icon k={ic} size="s" />}<span>{t.s}</span>
+            {ic && <Icon k={ic} size="s" />}<span>{/\[[A-Z]+\]/.test(t.s) ? keyed(t.s) : t.s}</span>
           </div>
         );
       })}

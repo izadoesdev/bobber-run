@@ -71,7 +71,7 @@ export function useSpecial(): void {
   }
   if (sp === 'boost' || sp === 'sprint') {
     SPECIAL.boostT = BURST[sp].time; SPECIAL.cool = BURST[sp].cool;
-    if (sp === 'boost') { sfx('throttle'); toast('Full throttle!'); } else { sfx('oar'); toast('Pull together!'); }
+    if (sp === 'boost') { sfx('throttle'); toast('Full throttle!'); } else { sfx('oar'); toast('Crew sprint!'); }
   } else if (sp === 'spinnaker') {
     SPECIAL.spinUp = !SPECIAL.spinUp;
     sfx(SPECIAL.spinUp ? 'fill' : 'move');
@@ -114,7 +114,7 @@ function blowOut(): void {
   const b = G.boat;
   Object.assign(SPECIAL, { spinUp: false, strainT: 0, cool: SPIN.mend, blownT: G.t, blownA: b.a }); RIG.spin = 0;
   sfx('rip');
-  toast(`The spinnaker blew out! The crew will have a new one bent on in ${SPIN.mend}s`, 'bad');
+  toast(`Torn spinnaker. Ready in ${SPIN.mend}s.`, 'bad');
 }
 
 export function stepSpecial(dt: number): void {
@@ -126,7 +126,7 @@ export function stepSpecial(dt: number): void {
   if (sp !== 'spinnaker' || G.mode !== 'play') { SPECIAL.spinUp = false; RIG.spin = 0; SPECIAL.strainT = 0; return; }
   RIG.spin = Math.max(0, Math.min(1, RIG.spin + (SPECIAL.spinUp ? dt / SPIN.hoist : -dt / 0.6)));
   if (RIG.spin > 0.9 && WX.wind > SPIN.strain) {
-    if (SPECIAL.strainT === 0) toast('The spinnaker is straining in this wind. Douse it [K] before it blows out', 'bad');
+    if (SPECIAL.strainT === 0) toast('[K] Douse spinnaker before it tears!', 'bad');
     SPECIAL.strainT += dt;
     if (SPECIAL.strainT > SPIN.blowS) blowOut();
   } else SPECIAL.strainT = 0;

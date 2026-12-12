@@ -171,7 +171,7 @@ test('a buried chest is dug up with the use key while the boat waits off the bea
     return { coins: G.coins, near: !!G.nearTreasure?.buried, id: m.id };
   });
   expect(setup?.near).toBe(true);
-  await expect(page.locator('body')).toContainText('dig up the treasure');
+  await expect(page.locator('body')).toContainText('Send crew to dig');
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => !!window.BR.G.dig)).toBe(true);
   const after = await page.evaluate(() => { const { G, sim } = window.BR; for (let i = 0; i < 4 * 30; i++) sim(1 / 30); return { coins: G.coins, maps: G.maps.map((m: { id: string }) => m.id), dug: G.stats.dug }; });

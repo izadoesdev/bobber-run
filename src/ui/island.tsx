@@ -80,7 +80,7 @@ export function IslandDialog() {
   };
   // a fortune: the first press asks, the second buys; the coins come out of the save once the server agrees
   const buy = () => {
-    if (!f.buying && !admin) { f.buying = true; say(`Buy this island for ${money(price)}? Press Buy again to pay`, false); return; }
+    if (!f.buying && !admin) { f.buying = true; say(`Buy this island for ${money(price)}? Choose Pay to confirm.`, false); return; }
     void run(async () => {
       const r = await buyIsland(key, f.name.trim(), G.stats.caught, G.earned);
       if (!r.ok) return r;
@@ -115,7 +115,7 @@ export function IslandDialog() {
   const landing = () => { const c = claimableAt(key); return c && islandLanding(c, G.boat.x, G.boat.y, (x, y) => heightAt(x, y) < -0.1); };
   const waypoint = () => { const p = landing(); if (p) { setWaypoint(p.x, p.y); closeIsland(); } };
   const sail = () => { const p = landing(); if (!p) return; setWaypoint(p.x, p.y); sailToWaypoint(); closeIsland(); G.mode = 'play'; };
-  const named = f.name.trim().length >= 2, mine = own, why = !row ? (full && !admin ? `You rule ${MAX_ISLANDS} islands already` : short(price)) : null;
+  const named = f.name.trim().length >= 2, mine = own, why = !row ? (full && !admin ? `Limit reached: ${MAX_ISLANDS} islands.` : short(price)) : null;
   return (
     <div class="center dim-bg">
       <div class="panel rivets dialog island">

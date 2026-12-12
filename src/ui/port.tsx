@@ -10,7 +10,7 @@ import type { BoatDef, BoatId, Fish as FishT, NeedStatus, Port as PortT, PortIte
 import type { Fit } from '../models';
 import { BoatPortrait } from './boats';
 import { drawChart } from './chart';
-import { Canvas, Cell, Fish, Heading, Hint, HullStat, Icon, Key, Pips, WX_ICON, boatThumb, cap1, clockText, flashing } from './parts';
+import { Canvas, Cell, Fish, Heading, Hint, keyed, HullStat, Icon, Key, Pips, WX_ICON, boatThumb, cap1, clockText, flashing } from './parts';
 import { useEffect, useRef } from 'preact/hooks';
 import { dirTo, money } from '../config';
 import { today, FEATURED_PRICE } from '../today';
@@ -36,7 +36,7 @@ function Row({ it, i }: { it: PortRow; i: number }) {
   return (
     <Cell cls={'item' + (it.ok ? '' : ' off') + (flashing(it.key) ? ' flash' : '')} sel={G.menu.sel === i} onClick={onClick}>
       <RowVisual it={it} />
-      <div class="grow"><div>{it.label}</div>{it.pips ? <div class="meta"><Pips n={it.pips[0]} of={it.pips[1]} />{it.sub && <span class="sub">{it.sub}</span>}</div> : it.sub && <div class="sub">{it.sub}</div>}</div>
+      <div class="grow"><div>{it.label}</div>{it.pips ? <div class="meta"><Pips n={it.pips[0]} of={it.pips[1]} />{it.kind === 'upgrade' && <span class="sub">Level {it.pips[0] + 1}</span>}{it.sub && <span class="sub">{it.sub}</span>}</div> : it.sub && <div class="sub">{it.sub}</div>}</div>
       {!it.ok && it.why && it.action === 'Buy' && <Icon k="lock" size="s" />}
       <span class={'price' + (it.cost != null && G.coins < it.cost ? ' short' : '')}>{it.right}</span>
     </Cell>
@@ -148,7 +148,7 @@ function BoatCompare({ b }: { b: BoatDef }) {
   const giants = SPECIES.filter(s => s.deck > 0 && s.deck <= (b.deck ?? 0)).map(s => s.name);   // sea giants this deck can land
   return (
     <>
-      <p>{sentence(b.what)}</p>
+      <p>{keyed(sentence(b.what))}</p>
       <div class="ledger">
         {STAT_ROWS.map(([n, get, fmt, rel]) => (
           <div class="row"><span class="caps grow">{n}</span>
@@ -170,9 +170,9 @@ function UpgradeDetail({ k, lvl, max, next }: { k: UpgradeKey; lvl: number; max:
         <span class="caps">{stat}</span>
         <div class="row wrap"><span>{now}</span>{after && after !== now && <><span class="muted">to</span><span class="good">{after}</span></>}</div>
       </div>
-      {next && <p><span class="caps">Next</span> {k === 'rod' ? `Level ${lvl + 2} rod. New fish: ${SPECIES.filter(s => s.rod === lvl + 1 && s.w > 0).map(s => s.name).join(', ')}` : next}.</p>}
+      {next && <p><span class="caps">Next</span> {k === 'rod' ? `Level ${lvl + 2} rod. New fish: ${SPECIES.filter(s => s.rod === lvl + 1 && s.w > 0).map(s => s.name).join(', ')}` : keyed(next)}.</p>}
       {b > lvl && <p class="warn small">Your {boatDef().name} already has level {b} built in, so levels up to {b} only help on boats without it.</p>}
-      {BOAT_PARTS.includes(k) && <p class="muted small">{k === 'prop' ? '100% is a plain rowboat. Speed upgrades stay with this boat.' : `Fitted to your ${boatDef().name}, so it stays with this boat.`}</p>}
+      {BOAT_PARTS.includes(k) && <p class="muted small">{k === 'prop' ? '100% is rowboat speed. Speed upgrades stay with this boat.' : `Fitted to your ${boatDef().name}, so it stays with this boat.`}</p>}
     </>
   );
 }
@@ -193,7 +193,7 @@ function DetailBody({ it }: { it: PortRow }) {
     case 'supply': case 'ferry':
       return (
         <>
-          <p>{sentence(it.what)}</p><p class="muted">{sentence(it.sub)}</p>
+          <p>{keyed(sentence(it.what))}</p><p class="muted">{sentence(it.sub)}</p>
           {it.repeat && <p class="muted small">Hold to buy more.</p>}
         </>
       );
