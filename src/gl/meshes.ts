@@ -11,7 +11,7 @@ import { hash01 } from '../noise';
 import { hex, toHex } from '../config';
 import type { BoatId, FishShape } from '../types';
 
-/** Vertex layout: position xyz, normal xyz, colour rgb (pre-multiplied by AO), glowable flag; 10 floats, 40 bytes. */
+/** Vertex layout: position xyz, normal xyz, colour rgb (pre-multiplied by AO), glow (2 for window glass); 10 floats, 40 bytes. */
 const VERT = 10;
 /** Instance layout (12 floats, 48 bytes), shared by every mesh: x, y, yaw, scale | z, pitch, roll, glow | r, g, b, clear. */
 export const INST = 12;
@@ -27,7 +27,7 @@ const FACES: Vec3[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], 
 function voxGeometry(V: Vox, noBottom = false): Geometry {
   const out: number[] = [], idx: number[] = [], solid = (u: number, v: number, z: number) => V.get(u, v, z) ? 1 : 0;
   V.each((u, v, z, m) => {
-    const rgb = RGB[m][1], em = EMISSIVE.has(m) ? 1 : 0;
+    const rgb = RGB[m][1], em = m === LK.lit ? 2 : EMISSIVE.has(m) ? 1 : 0;
     for (const n of FACES) {
       if (solid(u + n[0], v + n[1], z + n[2]) || (noBottom && n[2] < 0)) continue;
       const t1 = n[0] ? [0, 1, 0] : [1, 0, 0], t2 = n[2] ? [0, 1, 0] : [0, 0, 1];

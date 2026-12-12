@@ -7,14 +7,18 @@ import { M } from './models';
 import type { Poi } from './types';
 
 export const L = {
-  roofD: mat(['#5a2420', '#7e302a', '#a03e34']), slate: mat(['#2a3440', '#3c4a58', '#566676']), slateD: mat(['#222b35', '#323e4a', '#485666']),
-  ochre: mat(['#8a6a3a', '#b8904e', '#d8b06a']), ochreD: mat(['#7a5c30', '#a07c42', '#c09a5a']), thatch: mat(['#7a6436', '#a88a4a', '#ccae66']),
-  thatchD: mat(['#6a5630', '#927840', '#b49858']), wall2: mat(['#7c8a8e', '#a8b6b8', '#cfdadb']), timber: mat(['#3a2818', '#54402a', '#6e5638']),
-  stone2: mat(['#4e5862', '#76808a', '#9ea8ae']), moss: mat(['#3a5230', '#527040', '#6e8c50']), sand: mat(['#a8946a', '#cdb88a', '#e6d6aa']),
-  verd: mat(['#2e6a5a', '#3f8a74', '#62b098']), brass: mat(['#8a6a1e', '#c49a32', '#f0cf6a']), awnW: mat(['#b8b0a0', '#e6e0d2', '#fbf8ee']),
-  awnR: mat(['#7e2c25', '#b0423a', '#d0594c']), awnB: mat(['#22405e', '#30587e', '#4a7aa4']), flower: mat(['#9a3a5a', '#d05a7a', '#f08aa4']),
-  flower2: mat(['#a88a1e', '#e0be3a', '#fae07a']), hay: mat(['#8a7436', '#b89a4a', '#d8be6a']), smoke: mat(['#5a5e62', '#7e8488', '#a2a8ac']),
-  lit: mat(['#a8742a', '#e0a84a', '#f6d27a'], true), navyS: mat(['#14243a', '#203a5a', '#345a84']), rust: mat(['#5e3020', '#84442a', '#a8603c']), funnel: mat(['#14191c', '#22282c', '#3a4248']),
+  roof: mat(['#a33250', '#ff604d', '#ff9d78']), roofD: mat(['#82264c', '#c63750', '#ff604d']),
+  slate: mat(['#363277', '#597beb', '#8edeff']), slateD: mat(['#292345', '#3b4da2', '#597beb']),
+  ochre: mat(['#b36044', '#ffc876', '#ffe29b']), ochreD: mat(['#834754', '#e99450', '#ffcb76']),
+  thatch: mat(['#ae666c', '#ffcb76', '#fff0b7']), thatchD: mat(['#834754', '#e99450', '#ffcb76']),
+  wall2: mat(['#8c9ed0', '#cde7ff', '#fffefc']), timber: mat(['#432347', '#834754', '#e99450']),
+  stone2: mat(['#53496d', '#8178a1', '#b8b3cc']), moss: mat(['#19755e', '#66ca41', '#bbe851']), sand: mat(['#f7b77f', '#ffe29b', '#fff0b7']),
+  verd: mat(['#156365', '#30c69d', '#93f2cc']), brass: mat(['#c16b22', '#ffb728', '#ffe777']),
+  awnW: mat(['#b6cbfa', '#fffefc', '#ffffff']), awnR: mat(['#a33250', '#ff604d', '#ff9d78']), awnB: mat(['#26407c', '#2c88cc', '#8edeff']),
+  flower: mat(['#a33250', '#ff7a9a', '#ffc0c8']), flower2: mat(['#c16b22', '#ffd957', '#fff0b7']),
+  hay: mat(['#ae666c', '#ffb275', '#ffe29b']), smoke: mat(['#8178a1', '#b8b3cc', '#efedff']),
+  lit: mat(['#4076b7', '#8ee6ff', '#fff986'], true), core: mat(['#ffbe4b', '#fff986', '#fffff0'], true),
+  navyS: mat(['#292345', '#43458d', '#777dce']), rust: mat(['#834754', '#ca6854', '#ffb275']), funnel: mat(['#17162d', '#292345', '#53496d']),
 };
 const h = (a: number, b: number, s: number): number => hash01(a + 101, b + 37, s);
 
@@ -22,15 +26,15 @@ const h = (a: number, b: number, s: number): number => hash01(a + 101, b + 37, s
 /** A gable roof over the box u0..u1 x v0..v1 with its ridge along u, in shingle rows, starting at height z. */
 export function gable(V: Vox, u0: number, u1: number, v0: number, v1: number, z: number, a: number, b: number, ridge = a): void {
   for (let k = 0; v0 + k <= v1 - k; k++) {
-    const lo = v0 + k, hi = v1 - k, m = k % 2 ? b : a;
-    V.box(u0, u1, lo, hi, z + k, z + k, lo >= hi - 1 ? ridge : m);
+    const lo = v0 + k, hi = v1 - k, m = k === 0 || k % 4 === 3 ? b : a;
+    V.box(u0, u1, lo, hi, z + k, z + k, lo >= hi - 2 ? ridge : m);
   }
 }
 /** The same with its ridge along v. */
 function gableV(V: Vox, u0: number, u1: number, v0: number, v1: number, z: number, a: number, b: number, ridge = a): void {
   for (let k = 0; u0 + k <= u1 - k; k++) {
-    const lo = u0 + k, hi = u1 - k, m = k % 2 ? b : a;
-    V.box(lo, hi, v0, v1, z + k, z + k, lo >= hi - 1 ? ridge : m);
+    const lo = u0 + k, hi = u1 - k, m = k === 0 || k % 4 === 3 ? b : a;
+    V.box(lo, hi, v0, v1, z + k, z + k, lo >= hi - 2 ? ridge : m);
   }
 }
 /** Walls of a house from z0 up to z1 with dark corner posts, hollow inside (only the shell shows). */
@@ -65,15 +69,20 @@ function rocks(V: Vox, cu: number, cv: number, r: number, zmax: number, seed: nu
 }
 /** A short pier of planks along +u from u0 to u1 at deck height z, on posts every few planks, with bollards. */
 function pier(V: Vox, u0: number, u1: number, w: number, z: number): void {
-  for (let u = u0; u <= u1; u++) for (let v = -w; v <= w; v++) V.set(u, v, z, (u >> 1) % 2 ? M.plank : M.plank2);
-  for (let u = u0 + 2; u <= u1; u += 7) for (const v of [-w - 1, w + 1]) V.box(u, u, v, v, 0, z + 1, M.post);
-  for (const v of [-w - 1, w + 1]) V.box(u1, u1, v, v, 0, z + 1, M.post);
+  for (let u = u0; u <= u1; u++) {
+    V.box(u, u, -w, w, z - 1, z - 1, L.timber);
+    V.box(u, u, -w, w, z, z, (u - u0) % 3 ? L.thatch : L.ochreD);
+  }
+  for (let u = u1; u >= u0; u -= 7) for (const v of [-w - 1, w + 1]) {
+    V.box(u - 1, u, v, v, 0, z + 1, L.timber);
+    V.box(u - 1, u, v, v, z + 2, z + 2, L.thatch);
+  }
   for (const u of [u0 + 9, u0 + 18]) if (u < u1) bollard(V, u, -w, z + 1);
   // All three trading piers share the same signal: a dipping line of pennants and striped pile caps.
   const v = -w - 1;
   for (const u of [u1 - 21, u1 - 3]) {
     V.box(u, u, v, v, 0, z + 11, M.post);
-    V.set(u, v, z + 11, L.lit);
+    V.set(u, v, z + 11, L.core);
   }
   for (let i = 0; i <= 18; i++) {
     const u = u1 - 21 + i, h = z + 10 - Math.round(Math.sin(i * Math.PI / 18) * 2);
@@ -121,8 +130,8 @@ function harbourVillage(): Vox {
   lampPost(P, 27, 2, 4, 4); P.set(27, 3, 8, M.iron);
   // the fish hall: white walls, timber corners, red roof, a chimney, the door toward the pier
   walls(P, -21, -9, -7, 5, 1, 7, M.white);
-  P.box(-9, -9, -2, 0, 1, 5, M.door); for (const v of [-5, 3]) P.box(-9, -9, v, v, 4, 5, L.lit); for (const u of [-18, -14]) P.box(u, u + 1, 5, 5, 4, 5, L.lit);
-  gable(P, -22, -8, -8, 6, 8, M.roof, L.roofD, M.redp);
+  P.box(-9, -9, -2, 0, 1, 5, M.door); for (const v of [-5, 3]) P.box(-9, -9, v - 1, v + 1, 3, 5, L.lit); for (const u of [-18, -14]) P.box(u, u + 2, 5, 5, 3, 5, L.lit);
+  gable(P, -22, -8, -8, 6, 8, L.roof, L.roofD, L.roof);
   P.box(-12, -11, 2, 3, 8, 15, M.stone); P.box(-12, -11, 2, 3, 16, 16, M.iron);
   // a net loft with a blue door, slate roof
   walls(P, -21, -15, 8, 13, 1, 6, L.wall2);
@@ -130,7 +139,11 @@ function harbourVillage(): Vox {
   gableV(P, -22, -14, 7, 14, 7, L.slate, L.slateD, M.iron);
   // a market stall with a striped awning by the quay
   for (const [u, v] of [[-6, 8], [-2, 8], [-6, 12], [-2, 12]]) P.box(u, u, v, v, 1, 5, M.post);
-  P.box(-6, -2, 8, 12, 2, 2, M.plank); for (let u = -6; u <= -2; u++) for (let v = 8; v <= 12; v++) P.set(u, v, 6, (u + 40) % 2 ? L.awnR : L.awnW);
+  P.box(-6, -2, 8, 12, 2, 2, M.plank);
+  for (let u = -7; u <= -1; u++) {
+    const stripe = ((u + 7) >> 1) % 2 ? L.awnW : L.awnR;
+    P.box(u, u, 7, 13, 6, 6, stripe); P.box(u, u, 9, 11, 7, 7, stripe); P.set(u, 13, 5, stripe);
+  }
   basket(P, -5, 9, 3); basket(P, -3, 10, 3); P.set(-4, 11, 3, M.fishm);
   // the quay's clutter: barrels, crates, a coil of rope, nets drying, flower boxes under the hall windows
   barrel(P, -7, -6, 4); barrel(P, -5, -6, 4); barrel(P, -6, -4, 4); crate(P, -3, -7, 4, 3); crate(P, -3, -7, 7);
@@ -165,7 +178,7 @@ function harbourQuay(): Vox {
   coil(P, 14, -1, 4); bollard(P, 26, 2, 4);
   // a harbourmaster's office with a red roof and a flag
   walls(P, -22, -16, 9, 13, 1, 6, M.white); P.box(-16, -16, 10, 11, 1, 4, M.door); P.box(-19, -18, 9, 9, 4, 5, L.lit);
-  gableV(P, -23, -15, 8, 14, 7, M.roof, L.roofD, M.redp);
+  gableV(P, -23, -15, 8, 14, 7, L.roof, L.roofD, L.roof);
   flagpole(P, -14, 13, 1, L.awnB, L.awnW);
   return P.finalize();
 }
@@ -180,13 +193,15 @@ function harbourStilts(): Vox {
     P.box(u0, u0 + 6, v0, v1, 4, 4, M.plank2);
     walls(P, u0 + 1, u0 + 5, v0 + 1, v1 - 1, 5, 8, wall);
     P.box(u0 + 3, u0 + 3, v0 + 1, v0 + 1, 5, 7, M.door);
+    P.box(u0 + 2, u0 + 4, v1 - 1, v1 - 1, 6, 7, L.lit);
     gable(P, u0, u0 + 6, v0, v1, 9, L.thatch, L.thatchD, L.thatchD);
   };
   shack(6, 4, 10, L.wall2); shack(15, -10, -4, M.white);
   P.box(9, 9, 3, 3, 3, 4, M.plank2); P.box(18, 18, -3, -3, 3, 4, M.plank2);   // gangways to the pier
   // the smokehouse ashore, a stone chimney trailing smoke
   walls(P, -20, -12, -6, 3, 1, 6, M.stone); P.box(-12, -12, -2, -1, 1, 4, M.door);
-  gable(P, -21, -11, -7, 4, 7, M.roof, L.roofD, M.redp);
+  for (const v of [-5, 1]) P.box(-12, -12, v, v + 1, 3, 5, L.lit);
+  gable(P, -21, -11, -7, 4, 7, L.roof, L.roofD, L.roof);
   P.box(-17, -16, -1, 0, 7, 14, L.stone2); P.set(-17, -1, 15, L.smoke); P.set(-16, 0, 16, L.smoke); P.set(-17, 0, 17, L.smoke);
   // fish drying on racks, a boat on the sand, baskets
   for (const v of [5, 9]) { P.box(-9, -9, v, v, 1, 5, M.post); P.box(-3, -3, v, v, 1, 5, M.post); P.box(-9, -3, v, v, 5, 5, M.post); for (let u = -8; u <= -4; u += 2) P.set(u, v, 4, M.fishm); }
@@ -247,18 +262,21 @@ function tower(V: Vox, z0: number, z1: number, r0: number, r1: number, paint: (z
 function lantern(V: Vox, z: number, rail: number, dome: number, domeB: number): number {
   for (let u = -6; u <= 6; u++) for (let v = -6; v <= 6; v++) { const d = Math.hypot(u, v); if (d <= 5.6) V.set(u, v, z, rail); if (d > 4.8 && d <= 5.8 && (u + v) % 2 === 0) V.set(u, v, z + 1, rail); }
   for (let k = 1; k <= 4; k++) for (let u = -3; u <= 3; u++) for (let v = -3; v <= 3; v++) {
-    const d = Math.hypot(u, v); if (d > 2.7) continue;
-    V.set(u, v, z + k, (u === 0 || v === 0) && d > 2 ? rail : d < 1.2 ? M.lamp : M.glass);
+    const d = Math.hypot(u, v); if (d > 3.55) continue;
+    const mullion = (u === 0 || v === 0) && d >= 3;
+    V.set(u, v, z + k, mullion ? rail : k === 1 ? L.brass : L.core);
   }
   const top = z + 5;
-  for (const [k, r] of [[0, 3.5], [1, 2.6], [2, 1.6]] as const) for (let u = -4; u <= 4; u++) for (let v = -4; v <= 4; v++) if (Math.hypot(u, v) <= r) V.set(u, v, top + k, k === 1 ? domeB : dome);
+  for (const [k, r] of [[0, 4.7], [1, 3.9], [2, 2.5]] as const) for (let u = -4; u <= 4; u++) for (let v = -4; v <= 4; v++)
+    if (Math.hypot(u, v) <= r) V.set(u, v, top + k, k === 0 ? domeB : dome);
+  V.box(-2, -1, -1, -1, top + 2, top + 2, L.awnW);
   V.set(0, 0, top + 3, rail); V.set(0, 0, top + 4, L.brass);
   return top + 4;
 }
 /** A keeper's cottage beside the tower, door facing +v. */
 export function cottage(V: Vox, u0: number, v0: number, wall: number, roofA: number, roofB: number): void {
   walls(V, u0, u0 + 7, v0, v0 + 5, 1, 5, wall);
-  V.box(u0 + 3, u0 + 4, v0 + 5, v0 + 5, 1, 3, M.door); V.box(u0 + 1, u0 + 1, v0 + 5, v0 + 5, 3, 4, L.lit); V.box(u0 + 6, u0 + 6, v0 + 5, v0 + 5, 3, 4, L.lit);
+  V.box(u0 + 3, u0 + 4, v0 + 5, v0 + 5, 1, 3, M.door); for (const du of [1, 5]) V.box(u0 + du, u0 + du + 1, v0 + 5, v0 + 5, 3, 4, L.lit);
   gable(V, u0 - 1, u0 + 8, v0 - 1, v0 + 6, 6, roofA, roofB);
   V.box(u0 + 6, u0 + 6, v0 + 1, v0 + 1, 6, 11, M.stone);
 }
@@ -272,9 +290,12 @@ function lightClassic(): Vox {
   rocks(V, 0, 0, 9, 2, 3); rocks(V, -10, 7, 3, 2, 5);
   for (let u = -6; u <= 6; u++) for (let v = -6; v <= 6; v++) if (Math.hypot(u, v) <= 6.2) V.box(u, u, v, v, 2, 3, Math.hypot(u, v) > 5.2 && (Math.round(Math.atan2(v, u) * 3) & 1) ? L.stone2 : M.stone);
   V.box(-1, 1, 6, 8, 2, 2, M.stone); V.box(-1, 1, 6, 7, 3, 3, M.stone);        // steps up to the door
-  tower(V, 4, 27, 4.9, 3.7, z => Math.floor((z - 4) / 4) % 2 ? M.redp : M.white);
-  V.box(-1, 1, 4, 4, 4, 7, M.door); for (const z of [13, 20]) V.box(0, 0, 4, 4, z, z + 1, L.lit);
-  lantern(V, LANTERN_Z[0], M.iron, M.roof, L.roofD);
+  tower(V, 4, 27, 5.5, 3.8, z => Math.floor((z - 4) / 6) % 2 ? L.roof : L.awnW);
+  V.box(-1, 1, 4, 4, 4, 7, M.door); for (const z of [13, 20]) {
+    V.box(-1, 1, 4, 4, z - 1, z + 2, L.navyS);
+    V.box(0, 0, 4, 4, z, z + 1, L.lit);
+  }
+  lantern(V, LANTERN_Z[0], L.funnel, L.roof, L.roofD);
   cottage(V, 6, -12, M.white, L.slate, L.slateD);
   picket(V, 4, 15, -14, -5); for (let u = 7; u <= 13; u += 2) { V.set(u, -6, 2, L.flower); V.set(u + 1, -6, 2, L.flower2); }
   barrel(V, -7, -5, 3); crate(V, -8, -8, 3);
@@ -304,7 +325,7 @@ function lightSpiral(): Vox {
   lantern(V, LANTERN_Z[2], L.navyS, L.navyS, M.iron);
   // the boat shed with a dinghy run out on the sand
   walls(V, 5, 13, 4, 10, 1, 5, L.wall2); V.box(13, 13, 5, 9, 1, 4, M.door);
-  gable(V, 4, 14, 3, 11, 6, M.roof, L.roofD, M.redp);
+  gable(V, 4, 14, 3, 11, 6, L.roof, L.roofD, L.roof);
   skiff(V, 3, -10, M.redp);
   barrel(V, -8, 4, 1); basket(V, -9, 7, 1); coil(V, -6, -8, 1);
   for (let u = -12; u <= -6; u++) { V.set(u, 10, 1, M.post); if (u % 2 === 0) V.set(u, 10, 2, M.post); }

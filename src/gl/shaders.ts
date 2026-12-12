@@ -340,7 +340,8 @@ void main(){
   vec3 light = uAmb + uSunC*face + stL(pointLights(vW,n,false,0.0),3.0)*.60;
   vec3 col = vC.rgb*light;
   float glow = clamp(vC.a*vG,0.0,1.0), sub = 0.0;
-  col = mix(col,vC.rgb*(1.06 + uNight*.45),glow);
+  vec3 core = vC.a > 1.5 ? mix(vC.rgb, vec3(1,.87,.38), smoothstep(.0,.65,uNight)) : vC.rgb;
+  col = mix(col,core*(1.0 + uNight*.32),glow);
   if (vW.z < 0.9){                                  // below the waterline: fade into the water colour, darker with depth
     float h = texture(uH, (vW.xy - uHT.xy)/uHT.zw).r;
     if (h < 0.0){
