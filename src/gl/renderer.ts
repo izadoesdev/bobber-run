@@ -562,11 +562,11 @@ const WHALE_K = 26 / MS.WHALE.len;                 // a humpback is ~26 units lo
 function drawWhale(w: Whale): void {
   const s = w.size * WHALE_K, ca = Math.cos(w.a), sa = Math.sin(w.a);
   const zAxis = w.z - 1.6 * s, under = w.z < 2;    // z: 0 = the back just breaking the surface
-  inst(MS.whaleMesh(), w.x, w.y, w.a, s, zAxis, w.pitch, w.roll, under, 1, 0, 0.6);
+  inst(MS.whaleMesh(), w.x, w.y, w.a, s, zAxis, w.pitch, w.roll, under, 1, 0, -.53);
   // the tail stock hinges at the end of the body: it beats while swimming and lifts the fluke clear to dive or slap
   const jx = MS.WHALE.joint * s * Math.cos(w.pitch), jz = MS.WHALE.joint * s * Math.sin(w.pitch);
   const beat = Math.sin(G.t * 1.7 + w.t) * 0.22 * (1 - w.tail);
-  inst(MS.flukeMesh(), w.x + ca * jx, w.y + sa * jx, w.a, s, zAxis + jz, w.pitch - w.tail * 1.35 + beat, w.roll, under, 1, 0, 0.6);
+  inst(MS.flukeMesh(), w.x + ca * jx, w.y + sa * jx, w.a, s, zAxis + jz, w.pitch - w.tail * 1.35 + beat, w.roll, under, 1, 0, -.53);
 }
 // eels undulate: a chain of segments, each swinging a little more than the one ahead
 function drawEel(g: Giant): void {
@@ -574,14 +574,14 @@ function drawEel(g: Giant): void {
   let x = g.x, y = g.y;
   for (let i = 0; i < N; i++) {
     const yaw = g.a + Math.sin(g.ph * 2 - i * 0.75) * 0.45 * (0.25 + i / N), c = Math.cos(yaw), sn = Math.sin(yaw);
-    inst(MS.eelMesh(i === 0 ? 'head' : i === N - 1 ? 'tail' : 'seg'), x - c * segL * 0.35, y - sn * segL * 0.35, yaw, s, g.z, 0, 0, true, 1, g.glow);
+    inst(MS.eelMesh(i === 0 ? 'head' : i === N - 1 ? 'tail' : 'seg'), x - c * segL * 0.35, y - sn * segL * 0.35, yaw, s, g.z, 0, 0, true, 1, g.glow, -.52);
     x -= c * segL; y -= sn * segL;
   }
 }
 function drawGiant(g: Giant): void {
   const { z, len, ph, glow, a } = g;
-  if (g.kind === 'ray') inst(MS.mantaMesh(ph), g.x, g.y, a, len / MS.MANTA_LEN, z, Math.sin(ph) * 0.05, Math.sin(ph * 0.5) * 0.12, true, 1, glow);
-  else if (g.kind === 'squid') inst(MS.squidMesh(), g.x, g.y, a + Math.sin(ph * 0.7) * 0.05, len / MS.SQUID_LEN * (1 + Math.sin(ph * 2) * 0.04), z, 0, Math.sin(ph) * 0.15, true, 1, glow);
+  if (g.kind === 'ray') inst(MS.mantaMesh(ph), g.x, g.y, a, len / MS.MANTA_LEN, z, Math.sin(ph) * 0.05, Math.sin(ph * 0.5) * 0.12, true, 1, glow, -.52);
+  else if (g.kind === 'squid') inst(MS.squidMesh(), g.x, g.y, a + Math.sin(ph * 0.7) * 0.05, len / MS.SQUID_LEN * (1 + Math.sin(ph * 2) * 0.04), z, 0, Math.sin(ph) * 0.15, true, 1, glow, -.52);
   else if (g.kind === 'eel') drawEel(g);
   else inst(MS.shadowFishMesh(), g.x, g.y, a + Math.sin(ph) * 0.07, len / MS.SHADOW_LEN, z, 0, 0, true, 1, 0);
 }
@@ -649,20 +649,20 @@ function drawSchool(s: School, night: boolean, lit: boolean): void {
     // crabs walk sideways; swimmers' tails beat faster at speed
     const yaw = role === 'crawler' ? head + Math.PI / 2 : head + Math.sin(G.t * (6 + speed) + k) * 0.05 * Math.min(1, speed / 3);
     // bottom fish and crabs come up off the seabed at night
-    const sz = look.size * (0.7 + 0.3 * p) * pose.scale, z = look.z + (night && look.bottom ? 1.8 : 0) - back * sz - (1 - p) * 5 + pose.z - dip * 1.2;
+    const sz = look.size * (0.7 + 0.3 * p) * pose.scale * (role === 'bait' ? .72 : role === 'shoal' ? .86 : 1), z = look.z + (night && look.bottom ? 1.8 : 0) - back * sz - (1 - p) * 5 + pose.z - dip * 1.2;
     if (age < 0.45 && dive < 0.1) schoolFx.push(f.x, f.y, FX_RING);          // scattering fish ruffle the surface
-    const gold = s.gold && k === 0, shimmer = sp.legend ? 1 + 0.3 * Math.sin(G.t * 2.5 + k * 2) : 1;
+    const gold = s.gold && k === 0, shimmer = sp.legend && !SET.calm ? 1 + 0.3 * Math.sin(G.t * 2.5 + k * 2) : 1;
     // bait fish flash silver as they turn in the ball
-    const flash = role === 'bait' ? Math.pow(Math.max(0, Math.sin(G.t * (2.3 + burst * 9) + k * 2.39 + s.ph)), 24 - burst * 16) * (0.9 + burst * 0.5) : 0;
+    const flash = role === 'bait' && !SET.calm ? Math.pow(Math.max(0, Math.sin(G.t * (2.3 + burst * 9) + k * 2.39 + s.ph)), 24 - burst * 16) * (.32 + burst * .25) : 0;
     if (burst > 0.3 && k % 7 === 0 && dive < 0.1) schoolFx.push(f.x, f.y, FX_SPRAY);   // bait breaking the surface as it flees
-    let tint: number | readonly number[] = (look.bottom ? 0.82 : 1.18) * (lit ? 1 : 0.56) * shimmer * (1 + flash);
+    let tint: number | readonly number[] = (look.bottom ? .89 : 1.05) * (lit ? 1 : 0.56) * shimmer * (1 + flash);
     if (gold) { tint = GOLD_TINT; if (dive < 0.1) schoolFx.push(f.x, f.y, FX_GOLD); }
     else if (sp.legend) { tint3[0] = shimmer * 0.95; tint3[1] = shimmer; tint3[2] = shimmer * 1.15; tint = tint3; }
     const mesh = gold ? MS.fishMesh(s.sp, true) : m, glow = look.glow ? (night ? 0.4 : 0.15) * (1 - dive) : 0;
     if (glow && night && dive < 0.1) schoolFx.push(f.x, f.y, FX_GLOW);
     if (k === 0 && leap < 1) {                            // a jumper breaks the surface now and then
       const side = Math.cos(yaw) > 0 ? 0 : Math.PI;
-      inst(mesh, f.x, f.y, side, look.size, look.z + Math.sin(Math.PI * leap) * (5 + look.size * 6), (0.5 - leap) * (side ? -1.6 : 1.6), 0, true, tint, glow, look.fade);
+      inst(mesh, f.x, f.y, side, look.size, look.z + Math.sin(Math.PI * leap) * (5 + look.size * 6), (0.5 - leap) * (side ? -1.6 : 1.6), 0, true, tint, glow, -look.fade);
       if (leap < 0.15 || leap > 0.85) schoolFx.push(f.x, f.y, FX_SPRAY);
       continue;
     }
@@ -671,7 +671,7 @@ function drawSchool(s: School, night: boolean, lit: boolean): void {
       schoolFx.push(f.x, f.y, FX_FIN, f.x - c * r * 1.6 - sn * r * 0.7, f.y - sn * r * 1.6 + c * r * 0.7, FX_FIN, f.x - c * r * 1.6 + sn * r * 0.7, f.y - sn * r * 1.6 - c * r * 0.7, FX_FIN);
     }
     const roll = sp.shape === 'ray' ? Math.sin(G.t * 1.4 + k) * 0.22 : 0;   // a manta's slow wingbeat
-    inst(mesh, f.x, f.y, yaw, sz, z, pose.pitch, roll, true, tint, glow, Math.min(1.2, look.fade * 0.76 + dive * 0.84 + (1 - p) * 0.5));
+    inst(mesh, f.x, f.y, yaw, sz, z, pose.pitch, roll, true, tint, glow, -Math.min(1.2, look.fade * 0.76 + dive * 0.84 + (1 - p) * 0.5));
   }
 }
 /** The fish on the line: a shadow closing in on the bait, under the bobber as it bites, then fighting where the line runs. */
@@ -690,7 +690,7 @@ function drawHookedFish(f: FishLine, bx: number, by: number): void {
   } else return;
   const gold = !!f.gold && f.st !== 'wait';
   if (gold) tint = GOLD_TINT;
-  inst(MS.fishMesh(f.s.sp, gold), x, y, yaw + Math.sin(G.t * 9) * 0.1, look.size * 1.1, z - MS.fishBack(f.s.sp) * look.size * 1.1, 0, 0, true, tint, look.glow && isNight() ? 1 : 0, fade);
+  inst(MS.fishMesh(f.s.sp, gold), x, y, yaw + Math.sin(G.t * 9) * 0.1, look.size * 1.1, z - MS.fishBack(f.s.sp) * look.size * 1.1, 0, 0, true, tint, look.glow && isNight() ? 1 : 0, -fade);
 }
 
 // ---------- scene ----------
@@ -1042,7 +1042,7 @@ function buildScene(bs: BoatPose, pois: Poi[], camX: number, camY: number): void
       const dive = s.submergence ?? (schoolShown(s) ? 0 : 1);
       if (s.stock > 0 && dive < 1) {
         const a = G.t * 0.35, pose = divePose(dive, schoolShown(s));
-        inst(MS.leviMesh(), s.x + Math.cos(a) * 18, s.y + Math.sin(a) * 12, a + Math.PI / 2, pose.scale, -5.5 + pose.z, pose.pitch, 0, true, 1);
+        inst(MS.leviMesh(), s.x + Math.cos(a) * 18, s.y + Math.sin(a) * 12, a + Math.PI / 2, pose.scale, -5.5 + pose.z, pose.pitch, 0, true, 1, 1, -.49);
       }
       continue;
     }
@@ -1081,8 +1081,8 @@ function buildScene(bs: BoatPose, pois: Poi[], camX: number, camY: number): void
   for (const p of LIFE.pods) for (const m of p.m) {          // each dolphin leaps in turn, then runs just under
     if (!creatureShown(m)) continue;
     const ph = frac(p.t * 0.9 + m.ph);
-    if (ph < 0.38) { const k = ph / 0.38; inst(MS.dolphinMesh(), m.x, m.y, m.a, 1, Math.sin(Math.PI * k) * 7 - 1.2, (0.5 - k) * 1.4); }
-    else inst(MS.dolphinMesh(), m.x, m.y, m.a, 1, -2.6, 0, 0, true);
+    if (ph < 0.38) { const k = ph / 0.38; inst(MS.dolphinMesh(), m.x, m.y, m.a, 1, Math.sin(Math.PI * k) * 7 - 1.2, (0.5 - k) * 1.4, 0, false, 1, 1, -.6); }
+    else inst(MS.dolphinMesh(), m.x, m.y, m.a, 1, -2.6, 0, 0, true, 1, 1, -.55);
   }
   if (G.frenzy) for (let k = 0; k < 8; k++) {                 // gulls wheel over a feeding frenzy
     const a = G.t * (0.8 + k * 0.11) * (k % 2 ? 1 : -1) + k * 1.3, r = 10 + (k % 4) * 6;
@@ -1202,7 +1202,7 @@ function drawPlayerBoat(bs: BoatPose): void {
       MS.dynBox(linePrev, lineNext, 0.22, LINE_RGB, 1);
       linePrev[0] = lineNext[0]; linePrev[1] = lineNext[1]; linePrev[2] = lineNext[2];
     }
-    inst(MS.bobberMesh(), bob[0], bob[1], 0, 1, bob[2] - 0.6 + Math.sin(G.t * 3) * 0.15);
+    inst(MS.bobberMesh(), bob[0], bob[1], 0, 1, bob[2] - 0.6 + Math.sin(G.t * 3) * 0.15, 0, 0, false, 1, 1, -1);
     if (f.jump) {
       const k = Math.min(1, f.jump.t / 0.75), size = Math.max(0.6, schoolLook(f.s.sp).size);
       inst(MS.fishMesh(f.s.sp, !!f.gold), (f.fx ?? f.tx) + f.jump.dir * (k - 0.5) * 14, f.fy ?? f.ty, f.jump.dir > 0 ? 0 : Math.PI, size, Math.sin(Math.PI * k) * 16 - 1, (0.5 - k) * 1.6, 0, false, f.gold ? GOLD_TINT : 1, isNight() ? 1 : 0.2);
@@ -1548,7 +1548,7 @@ function partPoints(): void {
     for (let j = 0; j < n; j++) { const a = j / n * Math.PI * 2; point(ping.x + Math.cos(a) * R, ping.y + Math.sin(a) * R, 0.2, 3, 0.5, 1.8, 2.2, 1 - k, 2); }
   }
   for (let i = 0; i < schoolFx.length; i += 3) if (schoolFx[i + 2] === FX_GLOW) {   // glowing fish light the water around them
-    point(schoolFx[i], schoolFx[i + 1], -0.5, 3.2, 1.6, 1.4, 0.7, 0.35 + 0.15 * Math.sin(G.t * 3 + i), 2);
+    point(schoolFx[i], schoolFx[i + 1], -0.5, 3.2, 1.6, 1.4, 0.7, SET.calm ? .35 : .35 + .15 * Math.sin(G.t * 3 + i), 2);
   }
   glowN = pN - blendN;
 }
