@@ -90,6 +90,18 @@ export const bucket = (n: number): string =>
 
 let started = false, profiled = false;
 export function initAnalytics(): void {
+  if (!ON) return;
+  // The SDK queues calls (including global properties) until the tracker arrives. Keep the
+  // original call order, including voyage_started, without competing with the terrain workers.
+  setGlobalProperties({ build: __BUILD__ });
+  setTimeout(loadTracker, 5000); // also cover a failed launch that never draws a frame
+}
+export function afterFirstFrame(): void {
+  if (!ON || started) return;
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(loadTracker, { timeout: 500 });
+  else setTimeout(loadTracker, 0);
+}
+function loadTracker(): void {
   if (!ON || started || typeof document === 'undefined' || isScriptInjected()) return;
   started = true;
   document.head.appendChild(createScript({
@@ -103,7 +115,6 @@ export function initAnalytics(): void {
   replay.src = 'https://cdn.databuddy.cc/replay.js?v=2';
   replay.dataset.clientId = CLIENT_ID;
   document.head.appendChild(replay);
-  setGlobalProperties({ build: __BUILD__ });
 }
 
 export function track<K extends keyof Events>(name: K, props: Events[K]): void {
@@ -111,7 +122,7 @@ export function track<K extends keyof Events>(name: K, props: Events[K]): void {
 }
 /** A game failure worth seeing in Databuddy's error view; `kind` is a fixed label, never a raw message with user data. */
 export function trackFailure(kind: string, props: Record<string, string | number | boolean> = {}): void {
-  if (ON) dbTrackError(kind, props);
+  if (ON) { loadTracker(); dbTrackError(kind, props); }
 }
 /** Properties every later event carries (merged into what is already set). */
 export function setContext(ctx: { online: boolean; account: 'guest' | 'email' | 'offline'; pixel_style: string; boat: string }): void {
@@ -131,5 +142,5 @@ export function forgetAccount(): void {
 }
 /** Send anything queued now (before the page goes away). */
 export function flushAnalytics(): void {
-  if (ON) void flush();
+  if (ON) { loadTracker(); void flush(); }
 }
