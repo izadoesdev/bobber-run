@@ -46,9 +46,9 @@ export interface RenderOptions {
   /** the GPU's ms per frame over the last adaptation window, where it can be timed (Smooth style on auto) */
   gpuMs?: number;
   /** post effect strengths, 0..1 */
-  fx: { bloom: number; tilt: number; grade: number; ink?: number };
+  fx: { bloom: number; tilt: number; ink?: number };
 }
-export const R: RenderOptions = { S0: 1, S: 1, scale: 1, quality: 'auto', fx: { bloom: 1, tilt: 1, grade: 1 } };
+export const R: RenderOptions = { S0: 1, S: 1, scale: 1, quality: 'auto', fx: { bloom: 1, tilt: 1 } };
 
 type GL = WebGL2RenderingContext;
 let gl: GL, cv: HTMLCanvasElement, hdr = false;
@@ -434,7 +434,7 @@ function tileTrees(t: HeightTile): number[] {
     if (!kind) return;
     if (kind === 'pine' || kind === 'round' || kind === 'snowpine') { if (hash01(gx, gy, 44) < 0.3) kind += 'B'; }   // big variant
     // Give overlapping crowns room to read. Thin decorative trees only, never sites or solid sea props.
-    if (!kind.startsWith('rock') && kind !== 'boulders' && hash01(gx, gy, 72) > .40 + .30 * grove(px, py)) return;
+    if (kind !== 'rock' && kind !== 'boulders' && hash01(gx, gy, 72) > .40 + .30 * grove(px, py)) return;
     const k = KI[kind];                                                     // (tests/themes.test.ts checks every theme's kinds exist)
     if (k !== undefined) L.push(px + 0.5, py + 0.5, k, 0.85 + hash01(gx, gy, 46) * 0.35, hash01(gx, gy, 47) * 6.283, tint);
   });
@@ -621,6 +621,7 @@ const shipDef = (id: string) => BOATS.find(b => b.id === id) || BOATS[0];
 // Surface effects found while placing the fish are kept in `schoolFx` (x, y, kind) for foam and particles.
 const FX_RING = 0, FX_GOLD = 1, FX_GLOW = 2, FX_SPRAY = 3, FX_FIN = 4;
 const schoolFx: number[] = [];
+const schoolRims: number[] = [];
 const shownCount = new WeakMap<School, number>();   // eased number of fish on show, so they come and go smoothly
 const shownGeneration = new WeakMap<School, number>();
 /** How far from the view's centre things must be gathered so none appear on screen: its half-diagonal plus `pad` for their size. */
@@ -644,12 +645,15 @@ function drawSchool(s: School, night: boolean, lit: boolean): void {
   const leapCycle = 6 + frac(s.ph) * 3, leap = sp.fight === 'jumper' && !dip && !dive ? frac(G.t / leapCycle + s.ph) * leapCycle / 0.8 : 9;
   const atk = attackK(s), burst = atk >= 0 && s.hunter ? Math.sin(Math.PI * atk) : 0;
   const back = MS.fishBack(s.sp), role = look.role, finny = role === 'giant' && sp.shape !== 'round' && sp.shape !== 'squid' && sp.shape !== 'eel';
+  const size = look.size * (role === 'bait' ? .69 : role === 'shoal' ? .78 : 1);
+  let centreX = 0, centreY = 0;
   for (let k = 0; k < cnt; k++) {
     const f = fish[k], p = clamp(n - k, 0, 1), speed = Math.hypot(f.vx, f.vy), head = f.h;
+    centreX += f.x; centreY += f.y;
     // crabs walk sideways; swimmers' tails beat faster at speed
     const yaw = role === 'crawler' ? head + Math.PI / 2 : head + Math.sin(G.t * (6 + speed) + k) * 0.05 * Math.min(1, speed / 3);
     // bottom fish and crabs come up off the seabed at night
-    const sz = look.size * (0.7 + 0.3 * p) * pose.scale * (role === 'bait' ? .72 : role === 'shoal' ? .86 : 1), z = look.z + (night && look.bottom ? 1.8 : 0) - back * sz - (1 - p) * 5 + pose.z - dip * 1.2;
+    const sz = size * (0.7 + 0.3 * p) * pose.scale, z = look.z + (night && look.bottom ? 1.8 : 0) - back * sz - (1 - p) * 5 + pose.z - dip * 1.2;
     if (age < 0.45 && dive < 0.1) schoolFx.push(f.x, f.y, FX_RING);          // scattering fish ruffle the surface
     const gold = s.gold && k === 0, shimmer = sp.legend && !SET.calm ? 1 + 0.3 * Math.sin(G.t * 2.5 + k * 2) : 1;
     // bait fish flash silver as they turn in the ball
@@ -672,6 +676,13 @@ function drawSchool(s: School, night: boolean, lit: boolean): void {
     }
     const roll = sp.shape === 'ray' ? Math.sin(G.t * 1.4 + k) * 0.22 : 0;   // a manta's slow wingbeat
     inst(mesh, f.x, f.y, yaw, sz, z, pose.pitch, roll, true, tint, glow, -Math.min(1.2, look.fade * 0.76 + dive * 0.84 + (1 - p) * 0.5));
+  }
+  // Follow only visible swimmers. Keep the cast target distinct from distant, submerged or scattering schools.
+  if (cnt && lit && !G.fish && !dip && !dive) {
+    const selected = s === G.nearSchool && Math.hypot(G.boat.vx, G.boat.vy) < 10;
+    if (selected || (cnt > 2 && !look.bottom)) {
+      schoolRims.push(centreX / cnt, centreY / cnt, clamp(look.radius * 2.6, 29, 44), selected ? 1.16 : .52);
+    }
   }
 }
 /** The fish on the line: a shadow closing in on the bait, under the bobber as it bites, then fighting where the line runs. */
@@ -873,14 +884,14 @@ function signFoam(): void {
   }
 }
 function signPoints(glow: boolean): void {
-  const q = Math.floor(G.t * 6), night = nightK;
+  const q = SET.calm ? 0 : Math.floor(G.t * 6), night = nightK;
   for (const h of signs) {
     const k = h.surf, sd = (spotSeed(h) * 997) | 0;
     if (glow) {
       if (!h.rare) continue;
       // a rare fish: a soft gold glow under the spot by night, and from afar a gold glint that winks on the water
       if (night > 0.05) point(h.x, h.y, -0.5, 9 * signFar, 1.4, 1.1, 0.4, 0.22 * k * night * (0.8 + 0.2 * Math.sin(G.t * 2.4)), 2);
-      const wink = Math.pow(Math.max(0, Math.sin(G.t * 2.2 + sd)), 6);
+      const wink = SET.calm ? .4 : Math.pow(Math.max(0, Math.sin(G.t * 2.2 + sd)), 6);
       if (farK > 0) point(h.x + Math.sin(G.t * 0.5 + sd) * 4, h.y, 0.4, (1.6 + wink * 1.6) * signFar, 2.4, 1.9, 0.7, k * farK * (0.35 + 0.65 * wink), 2);
       continue;
     }
@@ -894,7 +905,7 @@ function signPoints(glow: boolean): void {
         point(ball[0] + Math.sin(G.t * 0.9 + i * 2.1) * 2.5, ball[1] + Math.cos(G.t * 0.7 + i * 2.1) * 1.8, -0.8, 11, 0.03, 0.08, 0.12, 0.22 * k);
       for (let i = 0; i < 16; i++) {
         const a = G.t * (1.3 + (i % 3) * 0.45) * (i % 2 ? 1 : -1) + i * 2.4, r = 1.5 + (i % 5) * 1.4 + Math.sin(G.t * 2.1 + i) * 0.8;
-        point(ball[0] + Math.cos(a) * r, ball[1] + Math.sin(a) * r * 0.7, -0.6, (2.6 + (i % 3) * 0.9) * Math.sqrt(signFar), 0.04, 0.09, 0.14, 0.55 * k);
+        point(ball[0] + Math.cos(a) * r, ball[1] + Math.sin(a) * r * 0.7, -0.6, (2.6 + (i % 3) * 0.9) * Math.sqrt(signFar), .08, .18, .43, .34 * k);
       }
       for (let i = 0; i < 4; i++) if (hash01(q, i, sd) < 0.12)   // the odd silver flick as a fish turns
         point(ball[0] + (hash01(q, i, sd + 3) - 0.5) * 11, ball[1] + (hash01(q, i, sd + 4) - 0.5) * 8, 0.1, 1.1, 1.7, 1.8, 1.9, 0.95 * k);
@@ -1034,7 +1045,7 @@ function buildScene(bs: BoatPose, pois: Poi[], camX: number, camY: number): void
   drawPirates(cx, cy);
   // fish schools swim under the surface; at night glowing fish and the ones in your light show clearly, others as dim shapes nearby
   const night = isNight(), lr = lightR() + 14;
-  schoolFx.length = 0;
+  schoolFx.length = schoolRims.length = 0;
   const step = clamp(G.t - sceneT, 0, 0.1); sceneT = G.t;
   schoolEase = 1 - Math.exp(-2.5 * step);
   for (const s of schoolsNear(cx, cy, schoolDrawR(), sceneSchools)) {
@@ -1060,7 +1071,7 @@ function buildScene(bs: BoatPose, pois: Poi[], camX: number, camY: number): void
   for (const g of LIFE.giants) if (creatureShown(g) && near(g, cx, cy, mx + g.len, my + g.len)) drawGiant(g);
   for (const j of LIFE.jellies) if (creatureShown(j) && near(j, cx, cy, mx, my)) {
     const pulse = Math.sin(j.ph), sz = 0.55 * j.size;
-    inst(MS.jellyMesh(pulse > 0.35), j.x, j.y, j.ph * 0.15, sz * (1 + pulse * 0.06), j.z, 0, 0, true, j.col, j.glow * (0.8 + 0.2 * pulse), 0.6);
+    inst(MS.jellyMesh(pulse > 0.35), j.x, j.y, j.ph * 0.15, sz * (1 + pulse * 0.06), j.z, 0, 0, true, j.col, j.glow * (SET.calm ? .8 : .8 + .2 * pulse), -.32);
   }
 
   for (let i = 0; i < fleet.length; i++) {
@@ -1447,17 +1458,12 @@ function foamPoints(bs: BoatPose): number {
     if (w.tail > 0.25) foam(w.x + Math.cos(w.a) * (MS.WHALE.joint - 5) * s, w.y + Math.sin(w.a) * (MS.WHALE.joint - 5) * s, 10 * s, w.tail * 0.5, 0, w.a + Math.PI / 2, 0.5);
   }
   signFoam();
+  for (let i = 0; i < schoolRims.length; i += 4) {
+    foam(schoolRims[i], schoolRims[i + 1], schoolRims[i + 2], schoolRims[i + 3], 3, .16, .80);
+  }
   const tgt = G.nearSchool;
-  if (tgt && !G.fish && Math.hypot(G.boat.vx, G.boat.vy) < 10) {   // the school a cast would go to: a slow ring on the water
-    const look = schoolLook(tgt.sp);
-    // Centre the broken rim on the visible shoal as it mills around its fixed cast point.
-    let x = 0, y = 0, n = 0;
-    for (const f of tgt.swim ?? []) {
-      if (n >= look.count) break;
-      x += f.x; y += f.y; n++;
-    }
-    const cx = n ? x / n : tgt.x, cy = n ? y / n : tgt.y;
-    foam(cx, cy, Math.max(31, look.radius * 2.6), 1.4, 3, 0, .80);
+  if (tgt && (tgt.wildlife || tgt.boss) && !G.fish && Math.hypot(b.vx, b.vy) < 10) {
+    foam(tgt.x, tgt.y, 11 + (tgt.reach ?? 6) * 2, .87, 3, .16, .82);
   }
   for (let i = 0; i < schoolFx.length; i += 3) {          // darting and leaping fish ruffle the surface
     const kind = schoolFx[i + 2];

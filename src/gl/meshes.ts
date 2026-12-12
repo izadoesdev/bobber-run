@@ -211,7 +211,7 @@ function pine(big: boolean, snowy: boolean): Vox {
   return V.finalize();
 }
 function round(big: boolean): Vox {
-  const r = big ? 3.7 : 3, V = new Vox(-6, 6, -6, 6, 16), cz = big ? 8 : 6;
+  const r = big ? 4 : 3.45, V = new Vox(-6, 6, -6, 6, 16), cz = big ? 7 : 5;
   V.box(0, 0, 0, 0, 0, cz, TM.trunk);
   blob(V, -2, 0, cz, r, r * .82, TM.leaf, TM.leaf2, 3);
   blob(V, 2, 1, cz - 1, r, r * .85, TM.leaf, TM.leaf2, 4);
@@ -1373,7 +1373,9 @@ const fishBuild = (gold: boolean) => (spIdx: number) => () => {
       if (z === zc && Math.abs(v) >= hw * .8 && t > .12 && t < .81 && ch === 'M') {
         put(V, u, v, z, 'B'); continue;
       }
-      put(V, u, v, z, ch, back && ch !== 'G' ? markAt(mark, t, i, Math.abs(v) - hw * 0.6, hash01(i * 7 + 3, v * 13 + 5, z * 17 + 11)) : null);
+      const flank = ch === 'T' && v !== 0 && t > .14 && t < .88;
+      const pigment = back && ch !== 'G' ? markAt(mark, t, i, Math.abs(v) - hw * .6, hash01(i * 7 + 3, v * 13 + 5, z * 17 + 11)) : null;
+      put(V, u, v, z, flank ? (t > .60 && t < .82 ? 'B' : 'M') : ch, pigment);
     }
     // fins: those above the body run along the back; those at the tail end spread flat into a fluke
     for (let j = 0; j < h; j++) if (rows[j][i] === 'F') {

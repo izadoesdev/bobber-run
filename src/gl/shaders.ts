@@ -22,7 +22,7 @@ vec3 pointLights(vec3 p, vec3 n, bool water, float drift){
       float y = -d.y, x = abs(d.x + drift);
       float cut = step(0.0,y)*step(y,16.0)*step(mod(y,3.0),1.25)*step(x,4.0 - y*.18);
       vec3 outer = mix(tint, vec3(.98,.44,.40), step(tint.b,tint.r)*.72);
-      acc += L.w*(outer*.085 + tint*(.16*step(r,.49) + cut*.65));
+      acc += L.w*(outer*.073 + tint*(.18*step(r,.49) + cut*.74));
     } else {
       float k = 1.0 - r;
       acc += tint*L.w*k*k*(.55 + .45*max(dot(n,normalize(d)),0.0));
@@ -70,7 +70,7 @@ float glint(vec2 p, float pw){
   if (id < (uChunky ? .68 : .42)) return 0.0;
   vec2 pos = (tile + .16 + .68*vec2(hash(tile+7.0),hash(tile+17.0)))*28.0;
   vec2 d = abs(p - pos);
-  float peak = uCalm ? .72 : smoothstep(.3,1.0,sin(uT*1.75+id*48.0));
+  float peak = smoothstep(.18,1.0,sin(uT*1.75+id*48.0));
   float radius = (.8 + peak*1.65)*min(1.0,1.5/pw);
   float line = min(d.x,d.y) - max(.24,pw*.47);
   float star = min(length(d)-.62,max(line,max(d.x,d.y)-radius));
@@ -189,7 +189,7 @@ void main(){
     vec2 a = abs(at);
     float roll = hash(tile+11.);
     bool tuft = (a.x == 0. && a.y <= 1.) || (a.x == 1. && at.y == 1.) || (a.x == 2. && at.y == 0.);
-    bool star = a.x+a.y <= 1. || (a.x == 1. && at.y == 1.);
+    bool star = a.x+a.y <= 1. || (a.x == 1. && at.y == 1.) || (a.x == 2. && at.y == 0.);
     if (meadow > .0 && tuft && roll > .45) col *= vec3(.79,.92,.84);
     if (shelf < -.018 && h > .021 && roll < .12 && frost < .4 && star) col = vec3(1,.47,.34);
     if (shelf < -.018 && h > .021 && roll > .57 && a.x <= 1. && a.y == .0) col = mix(col,snow,.46);
@@ -203,8 +203,11 @@ void main(){
     col = mix(col, peak, st(smoothstep(mix(0.88, 0.74, snowK), mix(0.92, 0.78, snowK), hh), 2.0));
     col = mix(col, snow, st(snowK*smoothstep(snowLo, snowLo + 0.16, hh)*smoothstep(0.75, 0.95, n.z)*0.85, 2.0));
     float cliff = (1.-smoothstep(.70,.87,n.z))*step(.05,hh);
-    float cut = fract(hh*(uChunky ? 6. : 9.) + det*.28);
-    col = mix(col,cut < .18 ? seam : cut < .65 ? cliffA : cliffB, st(cliff,2.));
+    // Break the hills into sunward and shaded facets. Only layered rock gets repeated ledges.
+    float facing = dot(n.xy,uSun.xy) + (det-.5)*.17;
+    float ledge = step(.71,fract(hh*4.0 + det*.24))*strata;
+    vec3 face = facing < -.34 ? seam : facing < .16 ? cliffA : cliffB;
+    col = mix(col,mix(face,cliffB,ledge),st(cliff,uChunky ? 1. : 2.));
     float diff = st(clamp(dot(n,uSun)/uSun.z,0.,1.),uChunky ? 2. : 3.);
     float tsh = st(terrainShadow(p,h),2.);
     vec3 light = uAmb + uSunC*(.68+.32*diff)*sunVis;
@@ -224,13 +227,13 @@ void main(){
     // Bend the terraces, not the shore. The depth and all collisions stay in the heightfield.
     vec2 q = uChunky ? floor(p/2.0)*2.0 : p;
     float bend = noise(q*vec2(.029,.058)) + .28*noise(q*.135) - .64;
-    float vd = seaDepth(q,depth) + bend*.065*smoothstep(.0,.15,depth);
+    float vd = seaDepth(q,depth) + bend*.086*smoothstep(.0,.15,depth);
     float aa = clamp(pw*.009,.001,.018);
     vec3 wc = mix(vec3(160,245,211),vec3(99,234,203),band(vd,.035,aa));
     wc = mix(wc,vec3(35,207,233),band(vd,.09,aa));
     wc = mix(wc,vec3(36,170,242),band(vd,.18,aa));
     wc = mix(wc,vec3(33,133,236),band(vd,.32,aa));
-    wc = mix(wc,vec3(36,109,225),band(vd,.50,aa));
+    wc = mix(wc,vec3(36,109,225),band(vd,.54,aa));
     wc = mix(wc,vec3(49,93,214),band(vd,.78,aa))/255.0;
     float ice = smoothstep(.3,.8,cd), clarity = 1.0;
     vec3 tint = vec3(-.02,.085,-.04)*wm + vec3(.14,.04,.03)*ice
@@ -248,9 +251,11 @@ void main(){
     float roll = sin(dot(p-drift,vec2(.094,.19))+uWT*.72);
     float crossWave = sin(dot(p,vec2(-.065,.21))-uWT*.95);
     vec2 swell = vec2(roll,crossWave);
-    float sky = noise((q - drift)*vec2(.018,.043) + swell*.16);
+    vec2 slant = vec2(q.x,q.y+q.x*.28);
+    float sky = noise((slant - drift)*vec2(.014,.06) + swell*.16);
     float stroke = noise(q*vec2(.095,.52) + vec2(sky*2.0,uWT*.32));
-    float skyPatch = band(sky + stroke*.18,.83,.06);
+    float brush = noise(slant*vec2(.07,.44)-drift*.05);
+    float skyPatch = band(sky + brush*.35,.89,.06);
     float cuts = band(stroke + sky*.17,1.0-uWind*.07,.05);
     float clear = clarity*(1.0-max(mg,max(bm.y,bm.z)))*(1.0-uNight)*(1.0-uRain);
     if (!uChunky && clear > .48 && vd < .18){
@@ -274,7 +279,7 @@ void main(){
     if (vd > .11 && !uCalm && uRain < .6) col = mix(col,gleam,glint(p,pw)*sunVis);
     col = mix(col,shadow*daylight,shade);
     vec3 pool = pointLights(vec3(p,0),vec3(0,0,1),true,roll*1.7);
-    col += pool;
+    col = col*(1.0-min(.65,pool.r)*vec3(.05,.46,.95)) + pool;
     // Convert depth to distance in world units near the actual edge, including steep coasts.
     float foam = smoothstep(.075,.73,fo.r);
     if (depth < .20){
@@ -282,7 +287,7 @@ void main(){
       float dist = depth/max(.004,length(slope));
       float edge = 1.0-band(dist,(uChunky ? 1.45 : .93)+.24*roll,pw*.5);
       float arc = abs(dist-4.2-roll*.67-crossWave*.42);
-      float broken = (1.0-band(arc,uChunky ? .75 : .39,pw*.5))*band(stroke*.30+sky,.57,.1);
+      float broken = (1.0-band(arc,uChunky ? .75 : .39,pw*.5))*band(stroke*.40+sky,.54,.1);
       foam = max(foam,max(edge,broken*.91));
       if (ice > .0){
         float shelf = depth + (noise(p*.07)-.5)*.05;
@@ -395,9 +400,9 @@ void main(){
   float a = vQ.x > .5 ? 1.0-smoothstep(0.0,.16,abs(d-.84)) : 1.0-smoothstep(.1,1.0,d);
   if (vQ.x > 2.5){                         // school: alternating long arcs with a thin echo
     float gap = abs(q.x*q.y);
-    if (gap < .052 || (q.x > .46 && q.x < .60 && q.y > .0)) discard;
-    a = 1.0-smoothstep(.018,.075,abs(d-.84));
-    if (q.x*q.y > .12) a += .70*(1.0-smoothstep(.0,.043,abs(d-.95)));
+    if (gap < .082 || (q.x > .46 && q.x < .60 && q.y > .0)) discard;
+    a = 1.0-smoothstep(.006,.055,abs(d-.84));
+    if (q.x*q.y > .16) a += .75*(1.0-smoothstep(.0,.040,abs(d-.94)));
   } else if (vQ.x > 1.5 && q.x > 0.0) discard;   // blade: just the trailing half
   o = vec4(a*vA*vQ.w, a*vA*(vQ.x > 0.5 ? 0.9 : 0.4), 0.0, 1.0); }`;
 
