@@ -151,7 +151,7 @@ h2, .title { font-size: var(--fs-xl); }
 .fishdial .hub { fill: var(--gold); stroke: var(--well); stroke-width: 1.4; } .fishdial .hub-in { fill: var(--well); }
 .fishdial.alert .bezel { fill: #d9a040; } .fishdial.q3 .bezel { fill: #f0cf6a; filter: drop-shadow(0 0 3px #f0cf6a); }
 .fishdial.bite .bezel { animation: bite-pulse 0.45s ease-in-out infinite alternate; } @keyframes bite-pulse { to { fill: #f0cf6a; } }
-.fishdial .plaque { position: relative; margin: -0.15em auto 0; width: 100%; height: 2em; display: flex; align-items: center; gap: 0.3em; padding: 0 0.5em; white-space: nowrap; overflow: hidden;
+.fishdial .plaque { position: relative; left: 50%; translate: -50% 0; margin: -0.15em 0 0; width: max-content; min-width: 100%; max-width: min(24em, 92vw); height: 2em;   /* grows past the dial before it cuts "Casting…" short */ display: flex; align-items: center; gap: 0.3em; padding: 0 0.5em; white-space: nowrap; overflow: hidden;
   font-size: var(--fs-s); color: var(--text); background: var(--deck-lo); border: 1px solid var(--edge); border-radius: 0.3em; }
 .fishdial .plaque .ic { width: 1.5em; height: 1.4em; display: inline-flex; align-items: center; justify-content: center; flex: none; } .fishdial .plaque .ic > * { max-height: 1.3em; width: auto; }
 .fishdial .plaque .title { font-size: inherit; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

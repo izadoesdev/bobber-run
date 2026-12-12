@@ -295,9 +295,12 @@ function drawRegionNames(ctx: Ctx, w: number, h: number, wx0: number, wy0: numbe
     if (n < 4) continue;                                     // a sliver at the edge: named when you look its way
     let x = sx / n, y = sy / n;
     if (avoid && x > avoid.x0 - 120 * u && x < avoid.x1 + 120 * u && y > avoid.y0 - 40 * u && y < avoid.y1 + 30 * u) { x = avoid.x1 + 130 * u; }   // out from under the card
-    const open = regionOpen(r), name = r.name.toUpperCase().split('').join('\u200A');
+    const open = regionOpen(r), name = r.name.toUpperCase().split('').join('\u200A'), why = open ? '' : opensAfter(r) ?? '';
+    font(ctx, 12, u);
+    const tw = ctx.measureText(why).width;
     ctx.font = `${Math.round(22 * u)}px Jersey, monospace`;
-    const half = ctx.measureText(name).width / 2 + 4 * u;
+    // keep the name, and the padlock note under a closed region, whole on the chart
+    const half = Math.max(ctx.measureText(name).width / 2 + 4 * u, why ? tw / 2 + 8 * u : 0);
     if (half * 2 <= w) x = clamp(x, half, w - half);
     // A centred chart often puts the region name directly over the boat and her harbour label.
     const bx = (G.boat.x - wx0) / wpp, by = (G.boat.y - wy0) / wpp;
@@ -307,9 +310,8 @@ function drawRegionNames(ctx: Ctx, w: number, h: number, wx0: number, wy0: numbe
     ctx.lineJoin = 'round'; ctx.lineWidth = 4 * u; ctx.strokeStyle = '#fff7dc'; ctx.strokeText(name, x, y);
     ctx.fillStyle = open ? '#154456' : COL.ink; ctx.fillText(name, x, y);
     if (open) continue;
-    const why = opensAfter(r) ?? '';
     font(ctx, 12, u);
-    const tw = ctx.measureText(why).width, py = y + 20 * u;
+    const py = y + 20 * u;
     padlock(ctx, x - tw / 2 - 3 * u, py, u);
     inked(ctx, why, x + 6 * u, py, u, '#f4ead2');
   }
