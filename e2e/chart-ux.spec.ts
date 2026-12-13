@@ -233,19 +233,21 @@ test('the minimap keeps its colours and charted sea after the chart was open, fr
   // Keep all 90 rendered frames even when CI's software renderer cannot finish them within the default minute.
   test.setTimeout(120_000);
   await openChart(page);
-  await page.evaluate(() => { window.BR.SET.minimap = true; });
-  await page.keyboard.press('m');                                  // back to sailing, the shared GPU canvas now chart-sized
-  await expect.poll(() => page.evaluate(() => window.BR.G.mode === 'play' && !!document.querySelector('.mini canvas')), { timeout: 15_000 }).toBe(true);
-  // out to open water well past home's charted sea, seen there (stepped through the game's tick), and its tiles drawn
+  // Wait for the full chart to actually draw, then move before the first minimap paint.
+  // Otherwise the previous harbour picture can pass the readiness check before the new tiles arrive.
+  await expect(page.locator('.chartwrap canvas')).toHaveAttribute('width', /\d+/, { timeout: 15_000 });
   await page.evaluate(() => {
-    const { G, hAt, sim } = window.BR, b = G.boat;
+    const { G, hAt, SET } = window.BR, b = G.boat;
+    SET.minimap = true;
     let x = b.x + 3000;
     while (hAt(x, b.y) > -0.3) x += 40;
     Object.assign(b, { x, px: x, vx: 0, vy: 0 });
-    sim(0.3); sim(0.3);
   });
+  await page.keyboard.press('m');
+  await expect(page.locator('.mini canvas')).toBeVisible({ timeout: 15_000 });
   // round the boat on the minimap: the share of pixels showing the wrong texture (black, or the fog's red) and fog
   await page.evaluate(() => {
+    window.BR.sim(0.3); window.BR.sim(0.3); // reveal the new water through the game's exploration tick
     window.miniRead = () => {
       const c = document.querySelector('.mini canvas') as HTMLCanvasElement, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data, r = (c.width / 2 - 4) * 0.3;
       let k = 0, wrong = 0, fog = 0;
@@ -259,7 +261,11 @@ test('the minimap keeps its colours and charted sea after the chart was open, fr
     };
   });
   type Read = { wrong: number; fog: number };
-  await expect.poll(() => page.evaluate(() => window.miniRead().fog), { timeout: 20_000 }).toBeLessThan(0.2);
+  // A blank canvas also has zero fog, but every sample reads black.
+  await expect.poll(() => page.evaluate(() => {
+    const { wrong, fog } = window.miniRead();
+    return Math.max(wrong, fog);
+  }), { timeout: 20_000 }).toBeLessThan(0.2);
   // then sail on a little each frame, slower than the boat reveals sea round it, so every reveal uploads new fog
   // while the sea round the boat stays charted; every frame is read
   const worst = await page.evaluate(() => new Promise<Read>(done => {
