@@ -1,15 +1,26 @@
 // Click (or tap) another sailor's boat for a small card: wave, chat to them, follow them, or mute them.
 // Following keeps re-aiming the autopilot at a spot just behind their boat; steering yourself, setting your own
 // course, or a fish on the line ends it.
-import { G } from '../game';
+import { G, toast } from '../game';
 import { BOATS } from '../econ';
 import { ONLINE, isMuted, toggleMute } from '../online';
-import { sendEmote } from '../net';
+import { NET, sendEmote } from '../net';
 import { setCourse, dropCourse, courseTarget } from '../game/autopilot';
 import { onBoatClick } from './touch';
 import { track } from '../analytics';
+import { loadChat } from './chatLoader';
 
-const openChatWith = (text: string) => void import('./chat').then(m => m.openChatWith(text));
+async function chatWith(uid: string): Promise<void> {
+  try {
+    const chat = await loadChat(), s = sailor(uid);
+    if (cardUid !== uid || !s || G.mode !== 'play') return;
+    if (!NET.authed) { toast('Reconnect to chat.', 'bad'); return; }
+    chat.openChatWith(`@${s.name} `);
+    cardUid = null;
+  } catch {
+    if (cardUid === uid) toast('Chat didn’t load. Select Chat to retry.', 'bad');
+  }
+}
 
 const BEHIND = 28, LEAD_S = 1.2, FOLLOW_EVERY_MS = 300;
 let cardUid: string | null = null, following: string | null = null, aim: { x: number; y: number } | null = null, timer = 0;
@@ -56,7 +67,7 @@ export function SailorCard() {
         <button data-track="sailor-close" class="btn small-btn" aria-label="Close" onClick={() => { cardUid = null; }}>×</button></header>
       <div class="row">
         <button data-track="sailor-wave" class="btn" onClick={() => { sendEmote(0); cardUid = null; }}>Wave</button>
-        <button data-track="sailor-chat" class="btn" onClick={() => { openChatWith(`@${s.name} `); cardUid = null; }}>Chat</button>
+        <button data-track="sailor-chat" class="btn" onClick={() => void chatWith(s.uid)}>Chat</button>
         <button data-track="sailor-follow" class="btn" onClick={() => { if (isFollowed) stopFollowing(); else follow(s.uid); cardUid = null; }}>{isFollowed ? 'Stop following' : 'Follow'}</button>
         <button data-track="sailor-mute" class="btn" onClick={() => { toggleMute(s.name); }}>{muted ? 'Unmute' : 'Mute'}</button>
       </div>

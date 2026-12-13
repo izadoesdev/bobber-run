@@ -95,12 +95,20 @@ export function AccountCta({ from }: { from: 'title' | 'play' }) {
     ? <button data-track="sign-in-title" class="btn primary cta" onClick={go}>Sign in or join<span class="cta-sub">Take your save to any device.</span></button>
     : <button data-track="sign-in-dock" class="dock-btn cta-link" title="Sign in to keep this voyage across devices." onClick={go}>Sign in</button>;
 }
-/** Online players with a generated name are sent to pick their own before sailing on (once per session if they skip offline). */
+let nextNameLoad = 0;
+/** Never enter a mandatory screen until its form is available. Recheck eligibility after the download. */
 export function forceName(): void {
   const p = NET.profile;
   // a new captain fishes first: the name is asked once the first catch's card and Maren's welcome are done
   if (G.stats.caught < 1 || G.card) return;
   if (G.mode !== 'play' || G.needName || !NET.authed || !p || p.chosen || p.admin || NET.busy) return;
+  if (!Online.ready()) {
+    if (performance.now() >= nextNameLoad) {
+      nextNameLoad = Infinity;
+      Online.preload().catch(() => { nextNameLoad = performance.now() + 30_000; });
+    }
+    return;
+  }
   G.needName = true; G.accountBack = 'play'; G.mode = 'account';
 }
 
