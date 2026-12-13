@@ -1,10 +1,14 @@
 /* Sailing lanes. The sea layer moves only through pin() transforms. */
-.hud-left { position: absolute; left: calc(var(--left) + var(--inset)); top: calc(var(--top) + var(--inset)); display: flex; flex-direction: column; gap: 12px;
+.hud-left { position: absolute; left: calc(var(--left) + var(--inset)); top: calc(var(--top) + var(--inset)); display: flex; flex-direction: column; gap: 8px;
   align-items: flex-start; width: max-content; max-width: min(42%, 540px); }
-.hud-bar { display: flex; gap: 9px; flex-wrap: wrap; }
+/* coins, hold and hull read as one connected sticker, split by hairlines, rather than three loose pills. Each segment
+   draws the hairline on its left and the bar clips sideways the one at the start of a row, so a narrow bar that wraps
+   starts each row clean (the coin floater rises into the counter from just under it, inside the segment) */
+.hud-bar { display: flex; flex-wrap: wrap; overflow-x: clip; background: var(--milk); border: var(--line); border-radius: 26px; box-shadow: var(--lift); }
+.hud-bar .seg { background: none; border: 0; border-left: 2px solid var(--divider); margin-left: -2px; border-radius: 0; box-shadow: none; }
 .seg { display: flex; position: relative; align-items: center; gap: 8px; font: var(--verb); min-height: 51px; padding: 4px 14px; }
 .seg .coins { min-width: 1.35em; }
-.floater { position: absolute; left: 100%; top: 0; background: var(--golden); padding: 4px; border-radius: 12px; z-index: 2; color: var(--ink); animation: rise 1.4s ease-out forwards; }
+.floater { position: absolute; right: 0; top: 100%; background: var(--golden); padding: 4px; border-radius: 12px; z-index: 2; color: var(--ink); animation: rise 1.4s ease-out forwards; }
 @keyframes rise { to { transform: translateY(-1em); opacity: 0; } }
 .mini-bar { display: flex; gap: 3px; transform: skew(-8deg); }
 .mini-bar i { width: 11px; height: 18px; border-radius: 3px; border: 1.5px solid var(--ink); background: linear-gradient(to right,var(--fill) var(--hp),var(--divider) var(--hp)); }
@@ -39,9 +43,10 @@
 .toast { border-radius: 20px; overflow-wrap: anywhere; max-width: 100%; transition: opacity 400ms; animation: open 150ms; }
 .toast.good { color: var(--good); } .toast.bad { color: var(--bad); }
 .sail-tip { transition: opacity .35s; }
-.speech { position: absolute; left: 50%; bottom: calc(var(--tray) + 24px); transform: translateX(-50%); border-radius: 24px; width: min(640px,94vw); padding: 12px; font-weight: 525; line-height: 1.4; }
+.speech { position: absolute; z-index: 4; left: 50%; bottom: calc(var(--tray) + 24px); transform: translateX(-50%); border-radius: 24px; width: min(640px,94vw); padding: 12px; font-weight: 525; line-height: 1.4; }   /* over the names pinned to the sea */
 .speech b { color: var(--ink); margin-right: 6px; }
-.speech .x { align-self: flex-start; }
+.speech .x { align-self: flex-start; order: 1; }   /* first in the markup so a narrow screen can float it top right */
+.speech .saved { display: inline-flex; vertical-align: -3px; margin-right: 6px; opacity: .7; }
 /* the route on the sea: dots that ripple toward the waypoint, and a buoy at it */
 /* pinned to the sea: placed by the translate property (parts.tsx pin), each on its own layer, so following the camera
    every frame is a compositor move, not a layout and a repaint of the whole UI */
@@ -69,12 +74,16 @@
 .prompt-world, .crew-call, .threat-pip, .fishtip > span, .caption, .bubble { background: var(--milk); border: var(--line); border-radius: 20px; box-shadow: var(--lift); padding: 8px 14px; font-weight: 750; line-height: 1.25; }
 .prompt-world { background: var(--lime); width: max-content; max-width: min(72vw, 520px); transform: translate(-50%,min(12vh,108px)); text-align: center; border-radius: 28px; }
 .prompt-world::before { content: ''; position: absolute; left: 50%; top: 0; width: 16px; height: 16px; background: inherit; border: var(--line); border-right: none; border-bottom: none; transform: translate(-50%,-61%) rotate(45deg); }
+/* above the boat while something covers the spot under it (overlay.tsx promptUp), the notch pointing down at the boat */
+.prompt-world.up { transform: translate(-50%, calc(-100% - min(12vh,108px))); }
+.prompt-world.up::before { top: 100%; transform: translate(-50%,-39%) rotate(225deg); }
 .prompt-world.first-hint { font: var(--verb); display: flex; align-items: center; gap: 8px; padding: 10px 16px; }
 .bait-tag, .bait-tag span { display: inline-flex; gap: 4px; align-items: center; vertical-align: middle; font: 700 var(--fs-s)/1.2 var(--font-body); }
 .bait-tag { margin-left: 8px; }
 .bubble, .label-world { transform: translate(-50%, -100%); font-size: var(--fs-s); max-width: min(24rem,70vw); width: max-content; overflow-wrap: anywhere; }
 .bubble.mine { background: var(--sky); }
 .label-world .tag { background: var(--golden); padding: 3px 6px; border-radius: 8px; }
+.label-world.port-sign.goal { background: var(--lime); opacity: 1 !important; }   /* where the guide is sending you (overlay.tsx) */
 .label-world.pirate { flex-direction: column; gap: 0; padding: 5px 10px; border-radius: 16px; font-size: .875rem; }
 .pirate .pstatus { color: var(--bad); } .pirate .pclass { color: var(--muted); }
 .pirate.aimed { outline: 3px solid var(--golden); }
@@ -188,7 +197,7 @@
 .touch .prompt-world.first-hint { display: none; }
 .touch #ui { --tray: calc(93px + max(23px,var(--bottom))); }
 @media (max-width: 750px), (max-height: 550px) {
-  .hud-bar { gap: 5px; }
+
   .seg { font-size: calc(1.125rem * var(--display)); padding: 4px 8px; min-height: 38px; gap: 6px; }
   .seg .icon { width: 21px; height: 21px; }
   .mini-bar { gap: 2px; }
@@ -206,7 +215,11 @@
   .region-title { top: 19%; }
   .toasts { top: calc(var(--top) + 144px); max-width: 90%; }
   .toasts.low { top: calc(var(--top) + 10px); }
-  .speech { bottom: calc(var(--tray) + 100px); max-height: 26vh; overflow-y: auto; }
+  .speech { bottom: calc(var(--tray) + 100px); max-height: 30vh; overflow-y: auto; }
+  /* on a narrow screen the words flow round a smaller face and the close button, not in a thin column beside them */
+  .speech.chip { display: block; }
+  .speech .face { float: left; width: 2.2em; height: 2.2em; margin: 0 8px 2px 0; }
+  .speech .x { float: right; margin: 0 0 2px 6px; }
   .touch .plaque { max-width: var(--dial-w); padding: 4px 8px; gap: 4px; }
   .touch .plaque .grow { display: none; }
   .touch .plaque .right { margin-left: auto; }
@@ -227,11 +240,11 @@
   .app:has(.objective) .toasts:not(.low) { top: calc(var(--top) + 186px); }
   .touch .hud-left > .chip { max-width: min(62vw, 330px); }
   .touch .hud-left > .sail-tip { font-size: .875rem; }
-  .touch .floater { left: auto; right: 0; top: 100%; font: 750 .875rem/1.2 var(--font-body); }
-  .touch .mini .pct { right: 90%; max-width: 70px; padding: 4px; }
+  .touch .floater { font: 750 .875rem/1.2 var(--font-body); }
+  /* the vane's rim colour already says how well the sails draw; the number beside it ran into the status bar */
+  .mini .wind .pct { display: none; }
   .touch .tbar { left: 50%; transform: translateX(-50%); }
   .touch .tbar .tl { font-size: min(.875rem, 3.6vw); }
-  .hud-left:has(+ .mini .pct) .hud-bar { max-width: calc(100% - 52px); }
 }
 @media (orientation: landscape) and (max-height: 550px) {
   .hud-left { max-width: 36vw; }
@@ -250,4 +263,5 @@
   .card { bottom: 24%; max-height: 64vh; width: min(460px,68vw); }
   .touch .prompt-world { transform: translate(-50%,48px); max-width: 46vw; padding: 6px 10px; }
   .touch .prompt-world.battle { transform: translate(-50%,20px); }
+  .touch .prompt-world.up { transform: translate(-50%, calc(-100% - 48px)); }
 }

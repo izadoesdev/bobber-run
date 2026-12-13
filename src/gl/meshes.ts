@@ -15,35 +15,55 @@ import type { BoatId, FishShape } from '../types';
 const VERT = 10;
 /** Instance layout (12 floats, 48 bytes), shared by every mesh: x, y, yaw, scale | z, pitch, roll, glow | r, g, b, clear. */
 export const INST = 12;
-/** Voxel models are indexed (4 vertices per face, shared by its two triangles); the per-frame dynamic mesh is not. */
-export interface Mesh { vao: WebGLVertexArrayObject; vbo: WebGLBuffer; ibo: WebGLBuffer | null; count: number; itype: GLenum }
+/** Voxel models are indexed; the per-frame dynamic mesh is not. */
+export interface Mesh {
+  vao: WebGLVertexArrayObject; vbo: WebGLBuffer; ibo: WebGLBuffer | null; count: number; itype: GLenum;
+  /** Origin-centred bounding sphere (before instance scale), and instance offset currently in the VAO. */
+  radius: number; first: number;
+}
 interface Geometry { verts: Float32Array; idx: Uint16Array | Uint32Array }
 
 let gl: WebGL2RenderingContext, instBuf: WebGLBuffer;
 const AOL = [0.68, 0.80, 0.92, 1.0];              // brightness by number of open neighbours at a corner
-const FACES: Vec3[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const X: Vec3 = [1, 0, 0], Y: Vec3 = [0, 1, 0], Z: Vec3 = [0, 0, 1];
+const FACES: Vec3[] = [X, [-1, 0, 0], Y, [0, -1, 0], Z, [0, 0, -1]];
+const CORNER_SIGNS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 // noBottom: skip downward faces, which the camera (looking down from the south) never sees on a model that only
 // turns about the vertical, and which never catch the sun for its shadow
 function voxGeometry(V: Vox, noBottom = false): Geometry {
   const out: number[] = [], idx: number[] = [], solid = (u: number, v: number, z: number) => V.get(u, v, z) ? 1 : 0;
+  const light = [0, 0, 0, 0], vi = [0, 0, 0, 0];
+  // Vox.each walks rows in +u. Adjacent coplanar faces of the same material share both
+  // vertices on their common edge: their two empty front cells leave the same AO neighbours.
+  const edges = FACES.map(() => ({ u: 0, v: 0, z: 0, material: 0, lo: 0, hi: 0, loAO: 0, hiAO: 0 }));
   V.each((u, v, z, m) => {
     const rgb = RGB[m][1], em = m === LK.lit ? 2 : EMISSIVE.has(m) ? 1 : 0;
-    for (const n of FACES) {
+    for (let f = 0; f < FACES.length; f++) {
+      const n = FACES[f];
       if (solid(u + n[0], v + n[1], z + n[2]) || (noBottom && n[2] < 0)) continue;
-      const t1 = n[0] ? [0, 1, 0] : [1, 0, 0], t2 = n[2] ? [0, 1, 0] : [0, 0, 1];
-      const cx = u + n[0] * 0.5, cy = v + n[1] * 0.5, cz = z + 0.5 + n[2] * 0.5, cs: number[][] = [];
-      for (const [s1, s2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const t1 = n[0] ? Y : X, t2 = n[2] ? Y : Z;
+      const edge = edges[f], share = !n[0] && edge.material === m && edge.u === u - 1 && edge.v === v && edge.z === z;
+      for (let i = 0; i < 4; i++) {
+        const [s1, s2] = CORNER_SIGNS[i];
+        if (share && s1 < 0) {
+          vi[i] = i === 0 ? edge.lo : edge.hi;
+          light[i] = i === 0 ? edge.loAO : edge.hiAO;
+          continue;
+        }
         // ambient occlusion from the two edge neighbours and the corner neighbour in front of this face
         const a = solid(u + n[0] + s1 * t1[0], v + n[1] + s1 * t1[1], z + n[2] + s1 * t1[2]);
         const b = solid(u + n[0] + s2 * t2[0], v + n[1] + s2 * t2[1], z + n[2] + s2 * t2[2]);
         const c = solid(u + n[0] + s1 * t1[0] + s2 * t2[0], v + n[1] + s1 * t1[1] + s2 * t2[1], z + n[2] + s1 * t1[2] + s2 * t2[2]);
-        const ao = em ? 3 : a && b ? 0 : 3 - a - b - c;
-        cs.push([cx + (s1 * t1[0] + s2 * t2[0]) * 0.5, cy + (s1 * t1[1] + s2 * t2[1]) * 0.5, cz + (s1 * t1[2] + s2 * t2[2]) * 0.5, AOL[ao]]);
+        const ao = light[i] = AOL[em ? 3 : a && b ? 0 : 3 - a - b - c];
+        vi[i] = out.length / VERT;
+        out.push(u + (n[0] + s1 * t1[0]) * 0.5, v + (n[1] + s1 * t1[1] + s2 * t2[1]) * 0.5, z + (1 + n[2] + s2 * t2[2]) * 0.5,
+          n[0], n[1], n[2], rgb[0] / 255 * ao, rgb[1] / 255 * ao, rgb[2] / 255 * ao, em);
       }
+      edge.u = u; edge.v = v; edge.z = z; edge.material = m;
+      edge.lo = vi[1]; edge.hi = vi[2]; edge.loAO = light[1]; edge.hiAO = light[2];
       // split the quad along the diagonal that keeps the AO gradient smooth
-      const tri = cs[0][3] + cs[2][3] > cs[1][3] + cs[3][3] ? [0, 1, 2, 0, 2, 3] : [1, 2, 3, 1, 3, 0], base = out.length / VERT;
-      for (const c of cs) out.push(c[0], c[1], c[2], n[0], n[1], n[2], rgb[0] / 255 * c[3], rgb[1] / 255 * c[3], rgb[2] / 255 * c[3], em);
-      for (const i of tri) idx.push(base + i);
+      if (light[0] + light[2] > light[1] + light[3]) idx.push(vi[0], vi[1], vi[2], vi[0], vi[2], vi[3]);
+      else idx.push(vi[1], vi[2], vi[3], vi[1], vi[3], vi[0]);
     }
   });
   return { verts: new Float32Array(out), idx: out.length / VERT > 65535 ? new Uint32Array(idx) : new Uint16Array(idx) };
@@ -68,7 +88,10 @@ function upload(data: Float32Array, idx: Uint16Array | Uint32Array | null, dynam
     gl.vertexAttribDivisor(3 + k, 1);
   }
   gl.bindVertexArray(null);
-  return { vao, vbo, ibo, count: idx ? idx.length : data.length / VERT, itype: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+  let r2 = 0;
+  if (!dynamic) for (let i = 0; i < data.length; i += VERT) r2 = Math.max(r2, data[i] ** 2 + data[i + 1] ** 2 + data[i + 2] ** 2);
+  return { vao, vbo, ibo, count: idx ? idx.length : data.length / VERT, itype: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
+    radius: Math.sqrt(r2), first: 0 };
 }
 // replace a dynamic mesh's vertices with the first n floats of data
 function refill(mesh: Mesh, data: Float32Array, n: number): void {
@@ -86,11 +109,13 @@ export function uploadInstances(inst: Float32Array, n: number): void {
 export function drawInstances(mesh: Mesh, first: number, n: number): void {
   if (!n || !mesh.count) return;
   gl.bindVertexArray(mesh.vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
-  for (let k = 0; k < 3; k++) gl.vertexAttribPointer(3 + k, 4, gl.FLOAT, false, INST * 4, (first * INST + k * 4) * 4);
+  if (mesh.first !== first) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+    for (let k = 0; k < 3; k++) gl.vertexAttribPointer(3 + k, 4, gl.FLOAT, false, INST * 4, (first * INST + k * 4) * 4);
+    mesh.first = first;
+  }
   if (mesh.ibo) gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, mesh.itype, 0, n);
   else gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.count, n);
-  gl.bindVertexArray(null);
 }
 const cache = new Map<string, Mesh>();
 let gen = 0;                                      // bumped when a lost GL context comes back and every mesh must rebuild
@@ -1728,7 +1753,6 @@ let dyn: Mesh | null = null, dynReady = false;   // uploaded since the last dynB
 const corner = new Float64Array(24);              // the box's 8 corners, xyz each
 // faces as corner indices, with the axis (1 = e1, 2 = e2, 3 = e3) and sign of their normal
 const BOX_FACES = [[0, 1, 2, 3, -1], [4, 5, 6, 7, 1], [0, 1, 5, 4, -3], [3, 2, 6, 7, 3], [0, 3, 7, 4, -2], [1, 2, 6, 5, 2]];
-const CORNER_SIGNS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 const QUAD_TRIS = [0, 1, 2, 0, 2, 3];               // a face's two triangles, as positions in its corner list
 export function dynBegin(): void { dynN = 0; dynReady = false; }
 /** A box of width w from a to b (world space), coloured rgb (0..255); em = 1 makes it glowable. */

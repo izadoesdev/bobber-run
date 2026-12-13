@@ -6,7 +6,7 @@ import { track } from '../../analytics';
 import { BOAT_MODELS } from '../../models';
 import type { BaitKind, BoatDef, Paint, Port, PortRow, UpgradeKey } from '../../types';
 import { G } from '../state';
-import { boatDef, boatStats, cap, gearLvl, hpMax, projDone } from '../rules';
+import { boatDef, cap, gearLvl, hpMax, projDone } from '../rules';
 import { celebrate, markBought, toast } from '../feedback';
 import { saveGame } from '../save';
 import { dirTo, money } from '../../config';
@@ -123,8 +123,8 @@ export function outfitterItems(items: Rows): void {
   }
 }
 function boatRow(p: Port, bd: BoatDef): PortRow {
-  const own = G.owned.includes(bd.id), on = G.boatId === bd.id, st = boatStats(bd);
-  const base = { kind: 'boat', key: bd.id, boat: bd, label: bd.name, sub: `${st.hold} fish · ${Math.round(st.speed * 100)}% speed · ${st.hp} hull` } as const;
+  const own = G.owned.includes(bd.id), on = G.boatId === bd.id;
+  const base = { kind: 'boat', key: bd.id, boat: bd, label: bd.name, sub: '' } as const;
   if (!own && bd.req && !projDone(bd.req)) {
     const pr = PROJECTS.find(q => q.id === bd.req);
     return { ...base, sub: `Fund "${pr?.name}" at Alderhaven to unlock`, cost: null, right: 'Locked', ok: false, why: `Fund "${pr?.name}" at Alderhaven’s harbour first.`, action: 'Buy', act: deny };

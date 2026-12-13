@@ -1,4 +1,5 @@
 import type { JSX } from 'preact';
+import { useMemo } from 'preact/hooks';
 import { clamp, money, dirTo, W, H } from '../config';
 import { G, cap, hpMax, boatDef, isNight, dayNum, dayFrac, windAngle, sailEfficiency, lineMax, fishValue } from '../game';
 import { SPECIES, fmtKg } from '../econ';
@@ -7,21 +8,21 @@ import { featuredToday } from '../today';
 import { WX } from '../weather';
 import { SET } from '../settings';
 import { savePrefs } from '../prefs';
-import { currentQuest, questProgress } from '../story';
+import { currentQuest, questProgress, speech } from '../story';
 import { guide, markerTarget, stepLine, tip, whereText, type Step } from '../game/guide';
 import type { CatchCard as CatchCardState, FishLine, Point, Toast } from '../types';
-import { drawChart, nearestUncharted, terrainCache } from './chart';
+import { drawChart, nearestUncharted, terrainCache } from './compass';
 import { fishIcon } from './icons';
 import { SeaLayer } from './overlay';
 import { GunDeck } from './combat';
-import { ShareButton, ShareChip } from './share';
+import { ShareButton } from './share';
 import { clearWaypoint, sailToWaypoint, waypointMetres } from '../waypoint';
 import { courseTarget } from '../game/autopilot';
 import { hailer, threat } from '../game/pirates';
 import { openChart } from '../game/chart';
 import { SPOOL } from '../game/fishing';
 import { CARD_HOLD } from '../game/sailing';
-import { BaitTag, Canvas, Fish, Hint, Icon, Key, WX_ICON, cap1, clockText, keyed, type DrawFn } from './parts';
+import { BaitTag, Canvas, Fish, Icon, Key, WX_ICON, cap1, clockText, keyed, type DrawFn } from './parts';
 
 // stable keys so a toast keeps its element (and its fade) as older ones leave
 const toastIds = new WeakMap<Toast, number>();
@@ -31,11 +32,14 @@ const TOAST_ICON: Partial<Record<Toast['kind'], string>> = { good: 'star', bad: 
 const READING_SCREENS = new Set(['journal', 'map', 'log', 'ship']);
 
 export function Toasts({ low }: { low: boolean }) {
-  const reading = READING_SCREENS.has(G.mode);
+  // warnings show at once; other notices one at a time, oldest first (feedback.ts gives a later one time to wait), and
+  // none over the reading screens or a story line, which says more than a toast would
+  const reading = READING_SCREENS.has(G.mode), talking = G.mode === 'play' && !!speech();
+  let one = false;
   const shown = G.toasts.filter(t => {
     if (t.kind === 'bad') return true;
-    if (reading) return false;
-    return t.scope !== 'sailing' || (!low && !G.fish && !G.card);
+    if (one || reading || talking || (t.scope === 'sailing' && (low || !!G.fish || !!G.card))) return false;
+    return one = true;
   }).slice(-2);
   return (
     <div class={'toasts' + (low ? ' low' : '')} role="status" aria-live="polite">
@@ -60,15 +64,16 @@ function Captions() {
 // with the cast prompt by a school and on the fishing dial, not here.
 const segments = [0, 1, 2, 3, 4];
 function Status() {
-  const b = G.boat, cp = cap(), k = clamp(b.hp / hpMax(), 0, 1), full = G.hold.length >= cp;
-  return (
+  const cp = cap(), k = clamp(G.boat.hp / hpMax(), 0, 1), held = G.hold.length, gold = G.hold.some(f => f.gold);
+  const coins = Math.round(G.coinsShown);
+  return useMemo(() => (
     <div class="hud-bar">
-      <span class="seg"><Icon k="coin" size="s" /><span class="coins num">{money(G.coinsShown)}</span>
+      <span class="seg"><Icon k="coin" size="s" /><span class="coins num">{money(coins)}</span>
         {G.floaters.map((f, i) => <span key={i} class={'floater ' + f.kind}>{f.s}</span>)}</span>
-      <span class={'seg' + (full ? ' bad' : '')} title="Fish in your hold"><Icon k="hold" size="s" /><span class="num hold">{G.hold.length}/{cp}</span>{G.hold.some(f => f.gold) && <span class="gold">★</span>}</span>
+      <span class={'seg' + (held >= cp ? ' bad' : '')} title="Fish in your hold"><Icon k="hold" size="s" /><span class="num hold">{held}/{cp}</span>{gold && <span class="gold">★</span>}</span>
       <span class="seg" title={`Hull · ${Math.ceil(k * 100)}%`}><Icon k="hull" size="s" /><span class="mini-bar" role="img" aria-label={`Hull ${Math.ceil(k * 100)}%`}>{segments.map(i => <i style={{ '--hp': `${clamp(k * 5 - i, 0, 1) * 100}%`, '--fill': k > .5 ? '#32c6a0' : k > .25 ? 'var(--golden)' : 'var(--coral)' }} />)}</span></span>
     </div>
-  );
+  ), [cp, k, held, gold, coins, G.floaters.length, G.floaters.at(-1)]);
 }
 
 // the minimap redraws whenever the boat has moved a tenth of a world unit or the clock a frame's worth (it used to step
@@ -83,26 +88,28 @@ const rose = (
     <text x="40" class="cpt">E</text><text y="38" class="cpt">S</text><text x="-40" class="cpt">W</text>
   </svg>
 );
+const openDial = () => { if (G.mode === 'play') openChart(); };
 /**
  * The compass, the default dial: north up, your heading, and on the rim a lime pointer toward the next step, the
  * white diamond of your waypoint and (with the sextant) a grey square toward the nearest uncharted place, the same
  * marks as the chart. The minimap setting swaps in the map.
  */
-function CompassFace({ target, un, onClick }: { target: Point | null; un: Point | null; onClick: () => void }) {
+function CompassFace({ target, un }: { target: Point | null; un: Point | null }) {
   // the face is drawn once; the heading and each rim mark are their own layer turned by CSS (see .compass .turn), so
   // a turning boat only moves layers (it redrew the compass, ring and shadow included, every degree it turned)
   const deg = (a: number) => `${Math.round(a * 180 / Math.PI)}deg`;
   const b = G.boat, at = (p: Point) => deg(Math.atan2(p.y - b.y, p.x - b.x)), far = (p: Point) => Math.hypot(p.x - b.x, p.y - b.y) > 20;
   const turn = (a: string, mark: JSX.Element) => <svg class="turn" viewBox="-50 -50 100 100" style={{ rotate: a }}>{mark}</svg>;
-  return (
-    <div class="compass" role="img" aria-label="Compass: open chart" onClick={onClick} data-track="compass-open">
+  const heading = deg(b.a), unknown = un && at(un), waypoint = G.waypoint && far(G.waypoint) && at(G.waypoint), next = target && far(target) && at(target);
+  return useMemo(() => (
+    <div class="compass" role="img" aria-label="Compass: open chart" onClick={openDial} data-track="compass-open">
       {rose}
-      {turn(deg(b.a), <><path d="M28 0 -16 -12 -10 0 -16 12Z" fill="#ff604d" stroke="var(--ink)" stroke-linejoin="round" stroke-width="2.6" /><path d="M20 0 -11 -8 -7 0Z" fill="#ffaa7e" /></>)}
-      {un && turn(at(un), <rect x="48" y="-3.5" width="7" height="7" fill="#b8c0c6" stroke="#292345" stroke-width="1.5" />)}
-      {G.waypoint && far(G.waypoint) && turn(at(G.waypoint), <path d="M52 -5.5 L57.5 0 L52 5.5 L46.5 0 Z" fill="#fffefc" stroke="#292345" stroke-width="1.5" />)}
-      {target && far(target) && turn(at(target), <path d="M58 0 L48 -7 L48 7 Z" fill="#d3f85a" stroke="#292345" stroke-width="1.8" stroke-linejoin="round" />)}
+      {turn(heading, <><path d="M28 0 -16 -12 -10 0 -16 12Z" fill="#ff604d" stroke="var(--ink)" stroke-linejoin="round" stroke-width="2.6" /><path d="M20 0 -11 -8 -7 0Z" fill="#ffaa7e" /></>)}
+      {unknown && turn(unknown, <rect x="48" y="-3.5" width="7" height="7" fill="#b8c0c6" stroke="#292345" stroke-width="1.5" />)}
+      {waypoint && turn(waypoint, <path d="M52 -5.5 L57.5 0 L52 5.5 L46.5 0 Z" fill="#fffefc" stroke="#292345" stroke-width="1.5" />)}
+      {next && turn(next, <path d="M58 0 L48 -7 L48 7 Z" fill="#d3f85a" stroke="#292345" stroke-width="1.8" stroke-linejoin="round" />)}
     </div>
-  );
+  ), [heading, unknown, waypoint, next]);
 }
 /**
  * World units across the minimap: three times the sea in view (it was a fixed 300, less than the view itself), so it
@@ -123,7 +130,6 @@ function Minimap({ step }: { step: Step }) {
     ctx.fillStyle = '#292345'; ctx.fillRect(x - s - dpr, y - s - dpr, 2 * (s + dpr), 2 * (s + dpr));
     ctx.fillStyle = '#b8c0c6'; ctx.fillRect(x - s, y - s, 2 * s, 2 * s);
   };
-  const open = () => { if (G.mode === 'play') openChart(); };
   const night = isNight(), c = dayFrac();
   const sail = boatDef().prop === 'SAIL', eff = sail ? sailEfficiency() : 0;
   const wxIcon = WX.state === 'clear' && night ? 'moon' : WX_ICON[WX.state];
@@ -131,7 +137,7 @@ function Minimap({ step }: { step: Step }) {
   return (
     <div class="mini">
       <div class="ring">
-        {SET.minimap ? <Canvas draw={draw} when={miniKey} live onClick={open} title="Open chart" data-track="minimap-open" /> : <CompassFace target={target} un={un?.p ?? null} onClick={open} />}
+        {SET.minimap ? <Canvas draw={draw} when={miniKey} live onClick={openDial} title="Open chart" data-track="minimap-open" /> : <CompassFace target={target} un={un?.p ?? null} />}
         <span class="n">N</span>
         <div class={'wind' + (sail ? '' : ' quiet')} title={`${windWord()}${sail ? `, sails at ${Math.round(eff * 100)}%` : ''}`}>
           <WindVane sail={sail} eff={eff} />
@@ -151,18 +157,19 @@ function WindVane({ sail, eff }: { sail: boolean; eff: number }) {
   // in whole degrees and quarter units: the wind eases forever, and every hair it moved redrew the vane each frame
   const rel = Math.round((windAngle() - G.boat.a) * 180 / Math.PI), len = Math.round((7 + 6 * (0.35 + 0.65 * WX.wind)) * 4) / 4;
   const rim = !sail ? '#c7bdff' : eff > 0.9 ? '#87e9ca' : eff > 0.6 ? '#ffd957' : '#ff604d';
-  return (
-    <div class="vane" role="img" aria-label={`Wind ${windWord().toLowerCase()}${sail ? `, sails at ${Math.round(eff * 100)}%` : ''}`}>
+  const label = `Wind ${windWord().toLowerCase()}${sail ? `, sails at ${Math.round(eff * 100)}%` : ''}`, streaks = WX.wind > 0.35;
+  return useMemo(() => (
+    <div class="vane" role="img" aria-label={label}>
       <svg viewBox="-20 -20 40 40">
         <circle r="18" fill={rim} stroke="#292345" stroke-width="2.4" />
       </svg>
       <svg class="turn" viewBox="-20 -20 40 40" style={{ rotate: `${rel}deg` }}>
-        {[-5, 5].slice(0, WX.wind > 0.35 ? 2 : 0).map(o => <line x1={o} y1={len - 2} x2={o} y2={-len + 6} stroke="#292345" stroke-width="1" />)}
+        {streaks && [-5, 5].map(o => <line x1={o} y1={len - 2} x2={o} y2={-len + 6} stroke="#292345" stroke-width="1" />)}
         <line x1="0" y1={len} x2="0" y2={-len + 2} stroke="#292345" stroke-width="1.8" stroke-linecap="round" />
         <path d={`M0 ${-len - 2} L4 ${-len + 4} L-4 ${-len + 4} Z`} fill="#292345" />
       </svg>
     </div>
-  );
+  ), [label, rim, rel, len, streaks]);
 }
 
 // line tension: colour plus position, tick marks, a pattern and a word, so it reads without colour
@@ -280,7 +287,7 @@ function CatchCard({ c }: { c: CatchCardState }) {
         <div class={'title' + (sp.legend ? ' gold' : '')}>{vr && <span class="gold">{vr} </span>}{sp.name}{c.stars && <span class="stars" title={`${c.stars} of 3 stars`}> {'★'.repeat(c.stars)}<span class="off">{'★'.repeat(3 - c.stars)}</span></span>}</div>
         <div class="row">{fmtKg(f.kg)}{!firstEver && <span class="gold">{worth}</span>}</div>
         <div>
-          {c.first && <span class="stamp bad">New species</span>}
+          {c.first && <span class="stamp good">New species</span>}
           {c.record && <span class="stamp good">New best</span>}
           {f.trophy && <span class="stamp gold">Trophy</span>}
           {c.perfect && <span class="stamp sea">Perfect</span>}
@@ -297,11 +304,12 @@ function CatchCard({ c }: { c: CatchCardState }) {
 }
 
 // past the opening quests the objective folds to its icon and distance; it opens for a few seconds when it
-// changes, and on hover, and the journal (J) always has it in full
+// changes, and on hover, and the journal (J) always has it in full. While someone is speaking it stays folded: the
+// story line already says what to do next
 let shownText = '', changedAt = -99;
-function Objective({ step, prog }: { step: Step; prog?: string | null }) {
+function Objective({ step, prog, quiet }: { step: Step; prog?: string | null; quiet: boolean }) {
   if (step.text !== shownText) { shownText = step.text; changedAt = G.t; }
-  const open = (G.story?.i ?? 0) < 2 || G.t - changedAt < 8, w = whereText(step);
+  const open = !quiet && ((G.story?.i ?? 0) < 2 || G.t - changedAt < 8), w = whereText(step);
   return (
     <button data-track="objective" class={'chip objective' + (open ? '' : ' folded')} onClick={() => { G.journalBack = 'play'; G.mode = 'journal'; }}
       title="Open journal" aria-label={stepLine(step)}>
@@ -367,7 +375,7 @@ export function Hud() {
       <SeaLayer step={step} wp={wp} />
       <div class="hud-left">
         <Status />
-        {sailing && G.stats.caught > 0 && <Objective step={step} prog={pr && pr.want > 1 ? `${pr.have}/${pr.want}` : null} />}
+        {sailing && G.stats.caught > 0 && <Objective step={step} prog={pr && pr.want > 1 ? `${pr.have}/${pr.want}` : null} quiet={!!speech()} />}
         {wp && <WaypointChip />}
         {G.active.length > 0 && (
           <div class="chip contracts small">
@@ -375,16 +383,12 @@ export function Hud() {
               return <span class={n >= c.n ? 'good' : ''}><Fish sp={c.sp} size="s" />{n}/{c.n}</span>; })}
           </div>
         )}
-        {sailing && <><Tip /><ShareChip /></>}
+        {sailing && <Tip />}
         <EasyReelOffer />
       </div>
       <Minimap step={step} />
       <GunDeck />
       <Fishing />
-      {G.stats.caught === 1 && sailing && <div class="hints">
-        <Hint k="Tab" pad="View">Ship</Hint><Hint k="m" pad="Y">Chart</Hint><Hint k="l" pad="LB">Log</Hint>
-        <Hint k="Escape" pad="Start">Menu</Hint>{G.pet && <Hint k="p">Pet</Hint>}
-      </div>}
     </div>
   );
 }

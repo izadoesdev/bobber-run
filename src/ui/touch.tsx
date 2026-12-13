@@ -3,6 +3,7 @@
 // and press the same default keys in G.keys / G.pressed, so every rule that reads keys works unchanged.
 // Lives in its own layer over the stage, rendered once per animation frame.
 import { render, type ComponentChildren } from 'preact';
+import { useMemo } from 'preact/hooks';
 import { W, H } from '../config';
 import { G, boatDef, gearLvl } from '../game';
 import { courseTarget, dropCourse, setCourse } from '../game/autopilot';
@@ -125,18 +126,21 @@ export function initTouch(): void {
   canvas.parentElement.appendChild(layer);
   requestAnimationFrame(frame);
 }
-let uiK = 0;
+let uiK = 0, empty = true;
 function frame(): void {
+  if (document.hidden) {
+    document.addEventListener('visibilitychange', () => requestAnimationFrame(frame), { once: true });
+    return;
+  }
   requestAnimationFrame(frame);
   if (steering !== null && G.mode === 'play') setCourse(...seaPoint(sx, sy), true);   // a held finger keeps steering
   else steering = null;
   if (SET.ui !== uiK) { uiK = SET.ui; document.documentElement.style.setProperty('--ui-k', String(uiK)); }
-  render(<Layer />, layer!);
-}
-
-function Layer() {
   const c = G.mode === 'play' ? courseTarget() : null;
-  return <>{c && <Pin x={c.x} y={c.y} />}{touch && <Controls />}</>;
+  const controls = touch && (G.mode === 'play' || G.mode === 'emote' || G.mode === 'talk');
+  if (empty && !c && !controls) return;
+  empty = !c && !controls;
+  render(<>{c && <Pin x={c.x} y={c.y} />}{controls && <Controls />}</>, layer!);
 }
 
 /** The course target: a small buoy-ring on the water. */
@@ -217,19 +221,27 @@ function ArmsButtons() {
   );
 }
 function PlayControls() {
-  const main = mainAction(), use = useAction(), bait = G.baitSel;
+  const main = mainAction(), use = useAction(), bait = G.baitSel, keys = G.keys;
+  const bySchool = !!(G.fish || G.nearSchool);
+  // Keep held-key feedback live without diffing every button on every display refresh.
+  const bar = useMemo(() => (
+    <div class="tbar">
+      <Btn k="Escape" label="Menu"><Icon k="menu" /></Btn>
+      <Btn k="m" label="Chart"><Icon k="map" /></Btn>
+      <Btn k="Tab" label="Ship" badge={G.hold.length || undefined}><Icon k="ship" /></Btn>
+      <Btn k="l" label="Log"><Icon k="book" /></Btn>
+      {bySchool && <>   {/* bait and chum only matter by a school */}
+        <Btn k="b" label="Bait" badge={bait === 'none' ? undefined : G.bait[bait]}>{bait === 'none' ? <Icon k="shrimp" cls="sil" /> : <Icon k={bait} />}</Btn>
+        <Btn k="c" label="Chum" off={!G.bait.chum} badge={G.bait.chum}><Icon k="chum" /></Btn>
+      </>}
+    </div>
+  ), [G.hold.length, bySchool, bait, bait !== 'none' && G.bait[bait], G.bait.chum, keys.Escape, keys.m, keys.Tab, keys.l, keys.b, keys.c]);
+  const action = useMemo(() => (
+    <Btn k=" " label={main.label} cls="main" off={main.off}><Icon k={main.icon} /></Btn>
+  ), [main.label, main.off, main.icon, keys[' ']]);
   return (
     <>
-      <div class="tbar">
-        <Btn k="Escape" label="Menu"><Icon k="menu" /></Btn>
-        <Btn k="m" label="Chart"><Icon k="map" /></Btn>
-        <Btn k="Tab" label="Ship" badge={G.hold.length || undefined}><Icon k="ship" /></Btn>
-        <Btn k="l" label="Log"><Icon k="book" /></Btn>
-        {(G.fish || G.nearSchool) && <>   {/* bait and chum only matter by a school */}
-          <Btn k="b" label="Bait" badge={bait === 'none' ? undefined : G.bait[bait]}>{bait === 'none' ? <Icon k="shrimp" cls="sil" /> : <Icon k={bait} />}</Btn>
-          <Btn k="c" label="Chum" off={!G.bait.chum} badge={G.bait.chum}><Icon k="chum" /></Btn>
-        </>}
-      </div>
+      {bar}
       <div class="tact">
         <div class="extras">
           {NET.authed && ONLINE.sailors.length > 0 && <Btn k="g" label="Greet"><span class="tglyph text">Hi</span></Btn>}
@@ -239,7 +251,7 @@ function PlayControls() {
           {use && <Btn k="e" label={use.label} cls="use" off={!offered('E')}><Icon k={use.icon} /></Btn>}
           {!G.fish && fighting() && <ArmsButtons />}
         </div>
-        <Btn k=" " label={main.label} cls="main" off={main.off}><Icon k={main.icon} /></Btn>
+        {action}
       </div>
     </>
   );

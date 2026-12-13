@@ -66,14 +66,34 @@ test('a fresh voyage resets runtime flags, timers and stale surroundings', async
   expect(result).toEqual({ lairTold: false, throttle: 0, netT: 0, potT: 0, saveT: 0, sunkT: 0, prompt: null, nearWreck: null });
 });
 
+function blockSaves() {
+  const original = Storage.prototype.setItem;
+  window.__restoreStorage = () => { Storage.prototype.setItem = original; };
+  Storage.prototype.setItem = function (key, value) { if (key === 'bobber-run-save-v3') throw new DOMException('Full', 'QuotaExceededError'); original.call(this, key, value); };
+}
+
+test('a failed quest save takes priority over dialogue until retry @both', async ({ page }) => {
+  await sail(page);
+  await page.evaluate(blockSaves);
+  await page.evaluate(() => {
+    const { G, sim } = window.BR;
+    for (let i = 0; i < 40; i++) sim(0.1);
+    G.stats.caught++; // finishing First cast saves and starts Maren's dialogue in the same tick
+    sim(0.1);
+  });
+  await expect(page.locator('.save-warning')).toContainText('Can’t save progress');
+  await expect(page.locator('.speech')).toHaveCount(0);
+  await page.evaluate(() => { for (let i = 0; i < 160; i++) window.BR.sim(0.1); }); // longer than both lines
+  await page.evaluate(() => window.__restoreStorage());
+  await page.getByRole('button', { name: 'Retry save' }).click();
+  await expect(page.locator('.save-warning')).toHaveCount(0);
+  await expect(page.locator('.speech')).toContainText('Well done!');
+});
+
 test('a failed save is visible, save and quit stays open, and retry clears the warning @both', async ({ page }) => {
   await sail(page);
-  await page.evaluate(() => {
-    const original = Storage.prototype.setItem;
-    window.__restoreStorage = () => { Storage.prototype.setItem = original; };
-    Storage.prototype.setItem = function (key, value) { if (key === 'bobber-run-save-v3') throw new DOMException('Full', 'QuotaExceededError'); original.call(this, key, value); };
-    const { G } = window.BR; G.mode = 'pause';
-  });
+  await page.evaluate(blockSaves);
+  await page.evaluate(() => { window.BR.G.mode = 'pause'; });
   await page.getByRole('button', { name: 'Save & quit', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Can’t save progress' })).toBeVisible();
   expect(await page.evaluate(() => window.BR.G.mode)).toBe('pause');
@@ -113,6 +133,32 @@ test('journal notices do not cover reading with discoveries, but still surface w
   });
   await expect(page.locator('.toasts')).toContainText('The hold is full');
   expect(await page.locator('.toasts .toast').allTextContents()).toEqual(['The hold is full']);
+});
+
+test('notices take turns, and the label under the boat moves clear of a story line @both', async ({ page }) => {
+  await sail(page);
+  await page.evaluate(() => {
+    const { G, GAME, sim } = window.BR;
+    for (let i = 0; i < 40; i++) sim(0.1);                              // past the welcome title
+    G.story = { i: 99, base: { ...G.stats }, shown: true }; G.talk = null; G.toasts = [];
+    GAME.toast('Charted a cove'); GAME.toast('Harbour gift: a glow lure', 'good');
+  });
+  await expect(page.locator('.toasts .toast')).toHaveText(['Charted a cove']);
+  await page.evaluate(() => { for (let i = 0; i < 30; i++) window.BR.sim(0.1); });   // the first one's few seconds pass
+  await expect(page.locator('.toasts .toast')).toHaveText(['Harbour gift: a glow lure']);
+  // by a school, so the cast label shows under the boat, while a story line plays at the foot of the screen
+  await page.evaluate(() => {
+    const { G, GAME, SPECIES, schoolsNear, sim } = window.BR, b = G.boat;
+    const s = schoolsNear(b.x, b.y, 900).find((s: { sp: number; boss?: boolean }) => GAME.schoolActive(s) && SPECIES[s.sp].rod <= G.up.rod && !s.boss);
+    Object.assign(b, { x: s.x + 28, y: s.y, px: s.x + 28, py: s.y, vx: 0, vy: 0, w: 0 });
+    G.stats.caught = 1; G.toasts = []; G.story = { i: 1, base: { ...G.stats }, shown: false }; sim(0.1);
+  });
+  await expect(page.locator('.speech')).toBeVisible();
+  await expect(page.locator('.prompt-world')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const a = document.querySelector('.prompt-world')!.getBoundingClientRect(), b = document.querySelector('.speech')!.getBoundingClientRect();
+    return a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right;
+  }), 'the cast label and the story line never sit on each other').toBe(true);
 });
 
 test('portrait story controls remain readable, tappable and inside their scrolling column @phone', async ({ page }) => {

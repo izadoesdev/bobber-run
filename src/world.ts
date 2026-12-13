@@ -380,15 +380,33 @@ function landmarks(i: number, j: number): Poi[] {
 export const PIRATE_FROM = 2000;
 const COVE_NAMES = ['Skull', 'Blackwater', 'Cutlass', 'Gallows', 'Rumrunner', 'Corsair', 'Bonefire', 'Smuggler', 'Powder', 'Crossbones', 'Saltgrave', 'Hangman'];
 const COVE_KINDS = ['Cove', 'Hollow', 'Den', 'Hideout', 'Landing', 'Haven'];
+// Rumours cover a much larger area than the view. Reject cells using the
+// same seed as placement before surveying their coasts, wrecks and schools.
+function coveRoll(i: number, j: number, main: Island | undefined): Rng | null {
+  if (!main || main.islet || main.R < 60) return null;
+  const dist = Math.hypot(main.x - HOME_ISLAND.x, main.y - HOME_ISLAND.y);
+  if (dist < PIRATE_FROM) return null;
+  const r = mulberry(hash(i, j, 313));
+  return r() > 0.12 + 0.12 * smooth01((dist - PIRATE_FROM) / 6000) ? null : r;
+}
+/** Same bounds and order as poisNear. Yield after every cell, including one the cove roll rejects or where
+ * another landmark prevented placement, so an approach surveys one cell per frame. */
+export function* surveyCoves(x: number, y: number, rad: number): Generator<Cove | undefined> {
+  const i0 = Math.floor((x - rad) / CELL) - 1, i1 = Math.floor((x + rad) / CELL) + 1;
+  const j0 = Math.floor((y - rad) / CELL) - 1, j1 = Math.floor((y + rad) / CELL) + 1;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    if (!coveRoll(i, j, cellIslands(i, j)[0])) { yield undefined; continue; }
+    const c = cellPois(i, j).find(p => p.type === 'cove');
+    yield c && Math.abs(c.x - x) < rad && Math.abs(c.y - y) < rad ? c : undefined;
+  }
+}
 /**
  * A pirates' hideout on a portless island far from home, in its deepest bay where it has one: the camp ashore, and
  * an anchorage out in the bay. Drawn from its own seed, so the cell's other landmarks stay where they always were.
  */
 function placeCove(i: number, j: number, main: Island, pois: readonly Poi[]): Cove | null {
-  const dist = Math.hypot(main.x - HOME_ISLAND.x, main.y - HOME_ISLAND.y);
-  if (dist < PIRATE_FROM || main.R < 60) return null;
-  const r = mulberry(hash(i, j, 313));
-  if (r() > 0.12 + 0.12 * smooth01((dist - PIRATE_FROM) / 6000)) return null;
+  const r = coveRoll(i, j, main);
+  if (!r) return null;
   const a0 = coveHeadings(main)[0] ?? r() * Math.PI * 2;
   for (let q = 0; q < DIRS; q++) {
     const a = a0 + (q % 2 ? 1 : -1) * Math.ceil(q / 2) * Math.PI * 2 / DIRS, s = shoreAlong(main, a);
@@ -679,8 +697,8 @@ function stepSlot(i: number, j: number, sl: HotSlot): void {
   const view = observer;
   if (view) {
     if (view.hooked && sl.spot.schools.includes(view.hooked)) return;
-    const inView = sl.spot.schools.some(s => Math.hypot(s.x - view.x, s.y - view.y) < view.r + schoolReach(s.sp));
-    if (sl.up && inView && (n !== sl.n || !up)) return;
+    // Visibility only vetoes a dive or relocation, not ordinary drift.
+    if (sl.up && (n !== sl.n || !up) && sl.spot.schools.some(s => Math.hypot(s.x - view.x, s.y - view.y) < view.r + schoolReach(s.sp))) return;
   }
   if (up && n !== sl.n) { sl.n = n; placeSpot(i, j, sl); }
   else if (!up && sl.up) for (const s of sl.spot.schools) s.spooked = DOWN;

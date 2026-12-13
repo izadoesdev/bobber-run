@@ -83,7 +83,7 @@ test('an existing hull tip and incidental discoveries stay out of a fishing figh
     G.stats.caught = 1; G.boat.hp = 50; G.story = { i: 99, base: { ...G.stats }, shown: true };
     sim(1 / 30);
   });
-  await expect(page.locator('.hud-left')).toContainText('Scraped the hull?');
+  await expect(page.locator('.hud-left')).toContainText('Any port can mend your hull.');
   await page.evaluate(() => {
     const { G, GAME } = window.BR;
     const school = GAME.castTargets().find(s => GAME.canLand(s.sp));
@@ -93,7 +93,7 @@ test('an existing hull tip and incidental discoveries stay out of a fishing figh
     GAME.toast('Important line warning', 'bad');
   });
   await expect.poll(() => page.evaluate(() => !!window.BR.G.fish)).toBe(true);
-  await expect(page.locator('.hud-left')).not.toContainText('Scraped the hull?');
+  await expect(page.locator('.hud-left')).not.toContainText('Any port can mend your hull.');
   await expect(page.locator('.chip.objective')).toHaveCount(0);
   await expect(page.locator('.toasts')).not.toContainText('A distant discovery');
   await expect(page.locator('.toasts')).toContainText('Important line warning');

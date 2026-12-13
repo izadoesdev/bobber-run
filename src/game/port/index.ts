@@ -1,7 +1,7 @@
 // Ports: one row of tabs, each a single list grouped under section headers. Every row says what it costs, whether it
 // can be bought, and if not, why. This file holds the tabs, the inn, the ferry, the islands list, docking and the
 // menu's keys; the market, contracts, shop, fleet office and harbour live beside it.
-import { homePort, claimableNear, claimableAt, poisNear } from '../../world';
+import { homePort, claimableNear, claimableAt, surveyCoves } from '../../world';
 import { ISLANDS, REALM, realmTitle, watchExtra, islandPrice } from '../../islands';
 import { SPECIES } from '../../econ';
 import { sfx } from '../../audio';
@@ -39,7 +39,7 @@ function rest(): void {
 function innItem(items: Rows): void {
   const day = isDaytime(dayFrac());
   items.push({
-    kind: 'rest', icon: day ? 'lantern' : 'sun', label: day ? 'Rest until dusk' : 'Rest until dawn', sub: day ? 'Night fish come out after dark' : 'Day fish return at dawn',
+    kind: 'rest', icon: day ? 'lantern' : 'sun', label: day ? 'Rest until dusk' : 'Rest until dawn', sub: day ? 'Night fish come out' : 'Day fish return',
     right: 'Free', ok: true, action: 'Rest', act: rest,
     what: day ? 'Skip ahead to dusk. Squid, herring and crabs bite after dark.' : 'Day fish return at first light.',
   });
@@ -47,10 +47,30 @@ function innItem(items: Rows): void {
 
 /** What a round costs, and how far the sailors' talk of pirate coves reaches. */
 const ROUND = 20, HEARSAY = 4500;
+const harbourCoves = new WeakMap<Port, { coves: Cove[]; survey: Generator<Cove | undefined> | null }>();
+// Survey one potential cove per frame on approach. An immediate landing
+// (including a ferry) finishes synchronously so the offer is never partial.
+export function portCoves(p: Port, approach = false): Cove[] {
+  let entry = harbourCoves.get(p);
+  if (!entry) {
+    entry = { coves: [], survey: surveyCoves(p.x, p.y, HEARSAY) };
+    harbourCoves.set(p, entry);
+  }
+  const { coves } = entry;
+  while (entry.survey) {
+    const { done, value } = entry.survey.next();
+    if (done) {
+      entry.survey = null;
+      coves.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+    } else if (value) coves.push(value);
+    if (approach) break;
+  }
+  return coves;
+}
 /** Word on the quay: buy the sailors a round and hear of the nearest pirate cove you haven't charted: where it lies,
  *  the ships it keeps, and whether they'll take a tribute or give no quarter. It goes on your chart. */
 function rumourItem(p: Port, items: Rows): void {
-  const coves = poisNear(p.x, p.y, HEARSAY).filter((q): q is Cove => q.type === 'cove').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+  const coves = portCoves(p);
   const c = coves.find(q => !G.found.has(q.id));
   if (!c) {
     items.push({ kind: 'note', icon: 'anchor', label: 'Word on the quay', sub: coves.length ? 'All nearby pirate coves are on your chart.' : 'No pirates sighted nearby.', ok: false, why: 'Nothing new to hear', act: deny });
@@ -58,7 +78,7 @@ function rumourItem(p: Port, items: Rows): void {
   }
   const where = `${Math.round(Math.hypot(c.x - p.x, c.y - p.y) / 10)} m ${dirTo(p.x, p.y, c.x, c.y)}`, word = coveWord(c);
   items.push({
-    kind: 'rumour', icon: 'lantern', label: 'Word on the quay', sub: 'Ask where pirates hide', right: money(ROUND), ok: G.coins >= ROUND, why: short(ROUND),
+    kind: 'rumour', icon: 'lantern', label: 'Word on the quay', sub: 'Where pirates hide', right: money(ROUND), ok: G.coins >= ROUND, why: short(ROUND),
     action: 'Buy a round', what: 'Buy a round to mark a cove on your chart. Learn which ships sail there and whether they take tribute.',
     act: () => {
       if (!spend(ROUND)) return;

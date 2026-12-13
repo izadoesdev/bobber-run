@@ -3,7 +3,6 @@
 // with an input; Esc, the close button or clicking away shuts it. Settings > Chat messages can keep the log out of
 // sight (bubbles over boats only) or turn chat off. The relay filters every line before anyone sees it, so blocked
 // words arrive as ###. Click a name in the open log to mute that sailor on this device.
-import '../../styles/chat.css';
 import { G } from '../game';
 import { SET } from '../prefs';
 import { ONLINE, toggleMute, type ChatLine } from '../online';

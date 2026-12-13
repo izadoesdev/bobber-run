@@ -3,8 +3,6 @@ import { G, portItems, portTabs, projDone, setTab, leavePort, equipment, fishVal
 import { boatDef, boatStats, builtIn, upgradeStat } from '../game/rules';
 import { keptBack, saleValue, saleBonus, sailorsNear } from '../game/port';
 import { PAINTS, BOAT_PARTS, SPECIES } from '../econ';
-import { NET } from '../net';
-import { CREW_RANGE } from '../online';
 import { WX } from '../weather';
 import type { BoatDef, BoatId, Fish as FishT, NeedStatus, Port as PortT, PortItem, PortRow, Project, UpgradeKey } from '../types';
 import type { Fit } from '../models';
@@ -76,11 +74,9 @@ function SellDetail({ p, all, sale }: { p: PortT; all: boolean; sale: ReturnType
       {keep.size > 0 && <p class="small warn">{keep.size} reserved for contracts or harbour work{all ? '. This sale includes them.' : '.'}</p>}
       {bonus.lux > 0 && <p class="small">Boat bonus +{Math.round(bonus.lux * 100)}%</p>}
       {(G.up.ice > 0 || bonus.cook > 0) && <p class="small">Prices include: {[G.up.ice > 0 && `ice box +${5 * G.up.ice}%`, bonus.cook > 0 && `cook +${Math.round(bonus.cook * 100)}%`].filter(Boolean).join(', ')}.</p>}
-      {bonus.crew > 0
-        ? <p class="small good">Crew bonus +{Math.round(bonus.crew * 100)}%: {sailors} sailor{sailors === 1 ? '' : 's'} nearby</p>
-        : NET.on && <p class="small muted">Crew bonus: +5% per sailor within {CREW_RANGE / 10} m, up to +15%.</p>}
+      {bonus.crew > 0 && <p class="small good">Crew bonus +{Math.round(bonus.crew * 100)}%: {sailors} sailor{sailors === 1 ? '' : 's'} nearby</p>}
       {best.length > 0 && <p class="small">Good prices for {best.map(s => s.name).join(', ')}.</p>}
-      <p class="small muted">Local vs usual rate. Each fish sold cuts its local rate by 7% for a few minutes.</p>
+      <p class="small muted">Rates against usual. Each fish sold lowers its own rate here for a few minutes.</p>
     </>
   );
 }

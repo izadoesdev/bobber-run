@@ -17,7 +17,7 @@ import { checkGoals } from './goals';
 import { placeAtPort, portById, saveGame } from './save';
 import { SPOOL, castTargets, endlessStock, hitstop, landNetted, rehomeEscapees, nearestSchool, nextTarget, towStretch, tryCast, updateFishing, updateFrenzy, useChum } from './fishing';
 import { schoolActive, schoolDrawR, swimSchools, updateSchools } from './schools';
-import { dock, keptBack, updateFleet } from './port';
+import { dock, keptBack, portCoves, updateFleet } from './port';
 import { track } from '../analytics';
 import { dropCourse, steerCourse } from './autopilot';
 import { heliPort, heliReady, stepHeli } from './heli';
@@ -210,7 +210,10 @@ function scanSurroundings(): void {
     const d = Math.hypot(p.x - b.x, p.y - b.y);
     const sight = (p.type === 'light' ? 140 : p.type === 'port' || p.type === 'cove' ? 150 : 100) * [1, 1.5, 2][G.up.spyglass];
     if (!G.found.has(p.id) && d < sight) discover(p);
-    if (p.type === 'port' && Math.hypot(p.end.x - b.x, p.end.y - b.y) < 30 + bd.L) G.nearPort = p;
+    if (p.type === 'port') {
+      if (d < 100 + bd.L) portCoves(p, true);
+      if (Math.hypot(p.end.x - b.x, p.end.y - b.y) < 30 + bd.L) G.nearPort = p;
+    }
     if (p.type === 'wreck' && (!G.salvaged.has(p.id) || (G.up.bell > 0 && G.dives[p.id] !== dayNum())) && d < 30 + bd.L * 0.5) G.nearWreck = p;
   }
   G.nearSchool = G.fish || G.card ? null : nearestSchool();

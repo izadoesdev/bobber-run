@@ -1,6 +1,7 @@
 // The story: Nell, Alderhaven's old harbourmaster, vanished the night the lighthouses went dark.
 // Sixteen quests in five chapters walk you through the game's systems and end at the Grand Harbour.
 import { G, projDone, logged, toast, saveGame } from './game';
+import { SAVE_STATUS } from './game/save';
 import { BAIT_KINDS, PROJECTS } from './econ';
 import { coldness } from './biome';
 import { sfx } from './audio';
@@ -130,13 +131,15 @@ export function speech(): { who: Speaker; name: string; role: string; text: stri
   if (!note) return null;
   const i = Math.floor((G.t - note.at) / SPEECH_LINE_SECONDS);
   if (note.owner !== G.story || i < 0 || i >= note.lines.length) { note = null; return null; }
-  if (G.mode !== 'play' || G.fish || G.card || G.t - voyage.startedAt < 3.6) return null;
+  if (SAVE_STATUS.failed || G.mode !== 'play' || G.fish || G.card || G.t - voyage.startedAt < 3.6) return null;
   const [who, text] = note.lines[i];
   return { who, name: PEOPLE[who].name, role: PEOPLE[who].role, text };
 }
 export const voyage = { startedAt: -99 };
 
-export function updateStory(): void {
+export function updateStory(dt: number): void {
+  // The save warning takes the dialogue's place. Keep the current line for when saving works again.
+  if (note && SAVE_STATUS.failed) note.at += dt;
   if ((G.mode !== 'play' && G.mode !== 'port') || G.fish || G.card) return;
   const st = story(), q = currentQuest();
   if (!q) return;

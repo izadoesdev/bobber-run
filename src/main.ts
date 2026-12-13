@@ -8,7 +8,7 @@ import { SPECIES } from './econ';
 import { G, physicsStep, update, updateCamera, refreshSolids, newGame, saveGame, savedSpot, hasSave, toast } from './game';
 import { starterSpot } from './game/fishing';
 import { initRender, render, R, prefetch, boatRenderState, tilesAround, graphicsReady } from './gl/renderer';
-import { warmTiles } from './tilepool';
+import { wantTiles, warmTiles } from './tilepool';
 import { tickIslands, REALM } from './islands';
 import { openIsland } from './ui/island';
 import { initUI, drawUI } from './ui/index';
@@ -25,7 +25,7 @@ import { updateLife, LIFE, summonSeaLife } from './life';
 import { WX, setWeather } from './weather';
 import { initInput, pollPad } from './input';
 import { menuInput } from './menus';
-import { initAnalytics, trackFailure } from './analytics';
+import { initAnalytics, afterFirstFrame, trackFailure } from './analytics';
 import { initTelemetry, watchGame } from './telemetry';
 import { forceName } from './ui/menus';
 import { applySharedCatch, tickVisit, SHARED } from './share';
@@ -37,7 +37,7 @@ import { RIG, windAngle } from './game/rules';
 import { PIRATES, spawnPirate, fireBroadside, fireMortar, fireLauncher, dropKeg, cycleShot, boardPrize, cannonTarget, stashOpen, raidCove, fleetOf, KINDS } from './game/pirates';
 import { buriedMap, beachSpot } from './game/treasure';
 import { biomeAt } from './biome';
-import { zoneStats } from './ui/chart';
+import { loadMinimap, zoneStats } from './ui/compass';
 import { baseScale, targetScale, easeScale, shipZoom } from './camera';
 
 // dev builds with ?stats: GPU and CPU time per frame (stats-gl), to find what makes laptops run hot. Never in production.
@@ -47,9 +47,15 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('stats'))
 let netFailed = false;                                // reported once: a network error must not flood analytics
 const screen = document.getElementById('screen') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui') as HTMLDivElement;
+// Start fetching the workers while we size the view and find the first school.
+wantTiles([]);
+// Preload fetches the bytes; decode them during terrain warm-up, before the first HUD layout.
+if (SET.font !== 'plain') void document.fonts.load('525 18px Onest').catch(() => {});
+if (SET.font === 'pixel') void document.fonts.load('16px Jersey').catch(() => {});
+if (SET.minimap) void loadMinimap();
 initAnalytics();
-initRender(screen); initUI(uiRoot); applySettings();
-initNet(G, SPECIES.map(s => s.id), toast);
+initUI(uiRoot); applySettings();
+initNet(G, SPECIES.map(s => s.id), toast); // cloud saves can only replace local progress on the title screen
 initInput();
 initTelemetry();
 
@@ -111,7 +117,7 @@ export function tick(dt: number): void {
   } else { acc = 0; const b = G.boat; b.px = b.x; b.py = b.y; b.pa = b.a; }
   if (G.mode === 'map') panChart(dt);
   update(dt);
-  updateStory();
+  updateStory(dt);
   try { netTick(dt); } catch { if (!netFailed) { netFailed = true; trackFailure('net_tick'); } }   // a bad network message must never stop the frame
   watchGame(dt);
   forceName();
@@ -127,6 +133,13 @@ export function tick(dt: number): void {
   if (G.mode === 'play' && (trimT -= dt) <= 0) { trimT = 2; trimWorld(G.cam.x + W / 2, G.cam.y + H / 2, Math.max(W, H)); }   // forget the sea far behind (not while the chart looks far afield)
   if (noRender) return;
   if (!SET.shake) { G.shakeX = 0; G.shakeY = 0; }
+  // Full-bleed document screens cover every pixel. Keep game time and input
+  // unchanged, but don't submit a world frame or prefetch for a fixed camera.
+  if (G.mode === 'map' || G.mode === 'log' || G.mode === 'journal' || G.mode === 'ship') {
+    frozenKey = '';
+    drawUI();
+    return;
+  }
   // the menus freeze the view behind them: draw it once, then again only if the window or a setting changes
   const live = G.mode === 'play' || G.mode === 'sunk' || G.mode === 'title' || G.mode === 'emote';
   const sceneKey = live ? '' : `${G.mode}|${innerWidth}x${innerHeight}|${settingsKey()}`;
@@ -148,6 +161,10 @@ function frameBudgetMs(): number {
   return moving || stillFor < 2 ? 1000 / 60 : 1000 / 30;
 }
 function frame(ts: number): void {
+  if (document.hidden) {
+    document.addEventListener('visibilitychange', () => requestAnimationFrame(frame), { once: true });
+    return;
+  }
   requestAnimationFrame(frame);
   if (ts - lastFrame < frameBudgetMs() - 2) return;     // 2 ms of slack keeps a 60 Hz screen at its full 60
   const dt = Math.min(0.1, (ts - last) / 1000); last = ts; lastFrame = ts;
@@ -174,7 +191,10 @@ window.BR = {
 // starts by a biting school (menus.ts), so its sea; otherwise the harbour behind the title, and the saved boat's sea
 // next, for Continue
 const start = hasSave() ? null : starterSpot(SHARED?.at), first = start ? tilesAround(start.x, start.y) : tilesAround(G.cam.x + W / 2, G.cam.y + H / 2), spot = savedSpot();
-void warmTiles([...first, ...(spot ? tilesAround(spot.x, spot.y) : [])], first.length, 4000).then(() => requestAnimationFrame(ts => {
+const terrain = warmTiles([...first, ...(spot ? tilesAround(spot.x, spot.y) : [])], first.length, 4000);
+initRender(screen); // compile shaders while the workers build the first view
+void terrain.then(() => requestAnimationFrame(ts => {
   document.getElementById('launch')?.remove();
   frame(ts);
+  afterFirstFrame();
 }));

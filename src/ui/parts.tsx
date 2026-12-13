@@ -56,7 +56,7 @@ export type DrawFn = (ctx: CanvasRenderingContext2D, w: number, h: number, dpr: 
 
 /**
  * `when`: a key for what the drawing shows; the canvas redraws only when it changes (absent: after every render).
- * `live`: also checks every animation frame on its own, not only when the UI renders, so something that follows the
+ * `live`: checks every animation frame on its own instead of after each UI render, so something that follows the
  * boat (the minimap) moves as smoothly as the sea does.
  */
 type CanvasProps = { draw: DrawFn; cls?: string; when?: () => unknown; live?: boolean } & Omit<HTMLAttributes<HTMLCanvasElement>, 'class' | 'ref'>;
@@ -73,23 +73,27 @@ export function Canvas({ draw, cls, when, live, ...rest }: CanvasProps) {
     ro.observe(c, { box: 'border-box' });
     return () => ro.disconnect();
   }, []);
-  // redraws after a render (and, live, every frame), unless `when` says nothing it shows has changed since the last draw
+  // Use one paint clock: flushing a previous effect during a render can
+  // otherwise paint the minimap twice before a single frame is presented.
   const paint = (): void => {
     const c = ref.current, r = box.current, wk = whenRef.current;
-    if (!c || !r) return;
+    if (!c || !r || document.hidden) return;
     if (wk) { const k = wk(); if (k === last.current) return; last.current = k; }
     const dpr = window.devicePixelRatio || 1;
     const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     drawRef.current(c.getContext('2d')!, w, h, dpr);
   };
-  useEffect(paint);
+  useEffect(() => { if (!live) paint(); });
   useEffect(() => {
     if (!live) return;
     let id = 0;
-    const tick = (): void => { paint(); id = requestAnimationFrame(tick); };
-    id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
+    const tick = (): void => {
+      if (document.hidden) { document.addEventListener('visibilitychange', tick, { once: true }); return; }
+      paint(); id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => { cancelAnimationFrame(id); document.removeEventListener('visibilitychange', tick); };
   }, [live]);
   return <canvas ref={ref} class={cls} {...rest} />;
 }
@@ -166,6 +170,7 @@ export function forTouch(s: string): string {
     .replace('[H] to show it.', 'Use Settings to show it.')
     .replace(/press (?:\[SPACE\]|Space) to cast/gi, 'tap Cast').replace(/press (?:\[E\]|E) to dock/gi, 'tap Dock')
     .replace(/press (?:\[SPACE\]|Space) again/gi, 'tap again').replace(/press (?:\[\w+\]|Space|E)/gi, 'tap')
+    .replace(' · [Q] Next fish', '')   // the Next fish button says it
     .replace(/Hold \[SPACE\] to reel/g, 'Hold Reel').replace(/\s*\[[A-Z]+\]\s*/g, ' ').trim();
 }
 export const keyed = (s: string) => forTouch(s).split(/(\[[^\]]+\])/).map(part => {
