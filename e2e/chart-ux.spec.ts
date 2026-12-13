@@ -233,9 +233,18 @@ test('the minimap keeps its colours and charted sea after the chart was open, fr
   // Keep all 90 rendered frames even when CI's software renderer cannot finish them within the default minute.
   test.setTimeout(120_000);
   await openChart(page);
-  // Wait for the full chart to actually draw, then move before the first minimap paint.
-  // Otherwise the previous harbour picture can pass the readiness check before the new tiles arrive.
-  await expect(page.locator('.chartwrap canvas')).toHaveAttribute('width', /\d+/, { timeout: 15_000 });
+  // Wait for blue water around the starting boat on the full chart. The canvas is sized before
+  // the worker delivers terrain, and the lavender fill for missing tiles isn't charted water.
+  const chart = page.locator('.chartwrap canvas');
+  await expect.poll(() => chart.evaluate((c: HTMLCanvasElement) => {
+    const pixels = c.getContext('2d')!.getImageData(c.width / 2 - 64, c.height / 2 - 64, 128, 128).data;
+    let water = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 2] > pixels[i] + 70) water++;
+    }
+    return water / (pixels.length / 4);
+  }), { timeout: 15_000 }).toBeGreaterThan(0.25);
+  // Move before mounting the minimap so its previous harbour picture can't pass the next check.
   await page.evaluate(() => {
     const { G, hAt, SET } = window.BR, b = G.boat;
     SET.minimap = true;
