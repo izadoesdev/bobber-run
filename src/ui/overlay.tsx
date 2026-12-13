@@ -62,7 +62,7 @@ function measure(): DOMRect | null {
     const root = document.getElementById('ui'), label = root?.querySelector('.prompt-world');
     uiBox = root?.getBoundingClientRect() ?? null;
     em = root ? parseFloat(getComputedStyle(root).fontSize) || 16 : 16;
-    panels = root ? [...root.querySelectorAll('.hud-left, .mini, .hints, .chat, .toast, .speech, .gundeck')].map(e => e.getBoundingClientRect()) : [];
+    panels = root ? [...root.querySelectorAll('.hud-left, .mini, .hints, .chat, .toast, .speech, .save-warning, .gundeck')].map(e => e.getBoundingClientRect()) : [];
     panels.push(...[...document.querySelectorAll('#touch .tbar, #touch .tact')].map(e => e.getBoundingClientRect()));   // touch buttons
     prompt = label?.getBoundingClientRect() ?? null; promptWasUp = !!label?.classList.contains('up');
   }

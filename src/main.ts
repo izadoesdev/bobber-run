@@ -117,7 +117,7 @@ export function tick(dt: number): void {
   } else { acc = 0; const b = G.boat; b.px = b.x; b.py = b.y; b.pa = b.a; }
   if (G.mode === 'map') panChart(dt);
   update(dt);
-  updateStory();
+  updateStory(dt);
   try { netTick(dt); } catch { if (!netFailed) { netFailed = true; trackFailure('net_tick'); } }   // a bad network message must never stop the frame
   watchGame(dt);
   forceName();

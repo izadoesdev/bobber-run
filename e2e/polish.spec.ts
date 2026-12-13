@@ -66,14 +66,34 @@ test('a fresh voyage resets runtime flags, timers and stale surroundings', async
   expect(result).toEqual({ lairTold: false, throttle: 0, netT: 0, potT: 0, saveT: 0, sunkT: 0, prompt: null, nearWreck: null });
 });
 
+function blockSaves() {
+  const original = Storage.prototype.setItem;
+  window.__restoreStorage = () => { Storage.prototype.setItem = original; };
+  Storage.prototype.setItem = function (key, value) { if (key === 'bobber-run-save-v3') throw new DOMException('Full', 'QuotaExceededError'); original.call(this, key, value); };
+}
+
+test('a failed quest save takes priority over dialogue until retry @both', async ({ page }) => {
+  await sail(page);
+  await page.evaluate(blockSaves);
+  await page.evaluate(() => {
+    const { G, sim } = window.BR;
+    for (let i = 0; i < 40; i++) sim(0.1);
+    G.stats.caught++; // finishing First cast saves and starts Maren's dialogue in the same tick
+    sim(0.1);
+  });
+  await expect(page.locator('.save-warning')).toContainText('Can’t save progress');
+  await expect(page.locator('.speech')).toHaveCount(0);
+  await page.evaluate(() => { for (let i = 0; i < 160; i++) window.BR.sim(0.1); }); // longer than both lines
+  await page.evaluate(() => window.__restoreStorage());
+  await page.getByRole('button', { name: 'Retry save' }).click();
+  await expect(page.locator('.save-warning')).toHaveCount(0);
+  await expect(page.locator('.speech')).toContainText('Well done!');
+});
+
 test('a failed save is visible, save and quit stays open, and retry clears the warning @both', async ({ page }) => {
   await sail(page);
-  await page.evaluate(() => {
-    const original = Storage.prototype.setItem;
-    window.__restoreStorage = () => { Storage.prototype.setItem = original; };
-    Storage.prototype.setItem = function (key, value) { if (key === 'bobber-run-save-v3') throw new DOMException('Full', 'QuotaExceededError'); original.call(this, key, value); };
-    const { G } = window.BR; G.mode = 'pause';
-  });
+  await page.evaluate(blockSaves);
+  await page.evaluate(() => { window.BR.G.mode = 'pause'; });
   await page.getByRole('button', { name: 'Save & quit', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Can’t save progress' })).toBeVisible();
   expect(await page.evaluate(() => window.BR.G.mode)).toBe('pause');
