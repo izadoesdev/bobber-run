@@ -1,6 +1,7 @@
+/// <reference lib="es2025.float16" />
 // WebGL2 renderer: one fragment shader draws terrain and water from the heightfield; boats, landmarks, trees and sea
 // life are lit voxel meshes; shadows go along the sun into a world-aligned buffer, wakes into a foam buffer the water
-// reads; then HDR post (bloom, tilt-shift, grading, vignette, grain, rain).
+// reads; then HDR post (core bloom, edge blur, fog, rain).
 import { W, H, clamp, lerp, frac, smooth01, wrapAngle } from '../config';
 import { SAILOR_FX } from '../game/sailing';
 import { ONLINE, type Sailor } from '../online';
@@ -28,7 +29,7 @@ import { SPECIAL, pingShown, spinFlogging } from '../game/special';
 import { RIG, offWind } from '../game/rules';
 import { NET } from '../net';
 import { ISLANDS, islandColour } from '../islands';
-import { program, texture, target, msTarget, free, type Program, type Target, type MsTarget } from './glutil';
+import { programs, texture, target, msTarget, free, type Program, type Target, type MsTarget } from './glutil';
 import * as SH from './shaders';
 import * as MS from './meshes';
 import { trackFailure } from '../analytics';
@@ -46,9 +47,9 @@ export interface RenderOptions {
   /** the GPU's ms per frame over the last adaptation window, where it can be timed (Smooth style on auto) */
   gpuMs?: number;
   /** post effect strengths, 0..1 */
-  fx: { bloom: number; tilt: number; grade: number; ink?: number };
+  fx: { bloom: number; tilt: number; ink?: number };
 }
-export const R: RenderOptions = { S0: 1, S: 1, scale: 1, quality: 'auto', fx: { bloom: 1, tilt: 1, grade: 1 } };
+export const R: RenderOptions = { S0: 1, S: 1, scale: 1, quality: 'auto', fx: { bloom: 1, tilt: 1 } };
 
 type GL = WebGL2RenderingContext;
 let gl: GL, cv: HTMLCanvasElement, hdr = false;
@@ -96,12 +97,12 @@ function offerReload(): void {
 function setupGL(): void {
   hdr = !!gl.getExtension('EXT_color_buffer_float');
   timer = undefined;
-  PG = {
-    ground: program(gl, SH.QUAD_VS, SH.GROUND_FS), mesh: program(gl, SH.MESH_VS, SH.MESH_FS),
-    foam: program(gl, SH.FOAM_VS, SH.FOAM_FS), part: program(gl, SH.PART_VS, SH.PART_FS), beam: program(gl, SH.BEAM_VS, SH.BEAM_FS),
-    bright: program(gl, SH.QUAD_VS, SH.BRIGHT_FS), blur: program(gl, SH.QUAD_VS, SH.BLUR_FS),
-    comp: program(gl, SH.QUAD_VS, SH.COMPOSITE_FS), copy: program(gl, SH.QUAD_VS, SH.COPY_FS), present: program(gl, SH.QUAD_VS, SH.PRESENT_FS),
-  };
+  PG = programs(gl, {
+    ground: [SH.QUAD_VS, SH.GROUND_FS], mesh: [SH.MESH_VS, SH.MESH_FS],
+    foam: [SH.FOAM_VS, SH.FOAM_FS], part: [SH.PART_VS, SH.PART_FS], beam: [SH.BEAM_VS, SH.BEAM_FS],
+    bright: [SH.QUAD_VS, SH.BRIGHT_FS], blur: [SH.QUAD_VS, SH.BLUR_FS],
+    comp: [SH.QUAD_VS, SH.COMPOSITE_FS], copy: [SH.QUAD_VS, SH.COPY_FS], present: [SH.QUAD_VS, SH.PRESENT_FS],
+  });
   // full-screen quad
   quadVao = gl.createVertexArray(); gl.bindVertexArray(quadVao);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -121,6 +122,7 @@ function setupGL(): void {
   gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, PART_STRIDE * 4, 32);
   gl.bindVertexArray(null);
   MS.init(gl, gl.createBuffer()); MS.reset();
+  for (const pool of POOLS) pool.clear();
   palTex = paletteTexture();
   field = null; frame = null;
 }
@@ -139,7 +141,8 @@ interface Field {
   /** texture size in texels */
   TW: number; TH: number;
   /** scratch for uploads */
-  hdata: Float32Array; tex: WebGLTexture; foam: Target; shadow: Target;
+  hdata: Float16Array | Float32Array; upload: Uint16Array | Float32Array;
+  tex: WebGLTexture; foam: Target; shadow: Target;
   /** the island themes beside the heights (see themeGrid), and their upload scratch */
   tdata: Uint8Array; th: WebGLTexture;
   /** the texels (world units / fs) the heights texture holds: x0, y0, x1, y1 (exclusive); and fs (0 until the first upload) */
@@ -155,8 +158,11 @@ function ensureField(): Field {
   const ttex = texture(gl, tw, th, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);   // theme row, its weight, the island's shade
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);   // a theme row never blends
+  // Match RGBA16F on browsers with native half floats. WebGL takes their bits through a Uint16 view.
+  const hdata = typeof Float16Array === 'undefined' ? new Float32Array(tw * th * 4) : new Float16Array(tw * th * 4);
   field = {
-    TW: tw, TH: th, hdata: new Float32Array(tw * th * 4), tex, tdata: new Uint8Array(tw * th * 4), th: ttex, V: [0, 0, 0, 0], fs: 0,
+    TW: tw, TH: th, hdata, upload: hdata instanceof Float32Array ? hdata : new Uint16Array(hdata.buffer),
+    tex, tdata: new Uint8Array(tw * th * 4), th: ttex, V: [0, 0, 0, 0], fs: 0,
     foam: target(gl, tw * FR, th * FR, gl.RG8, gl.RG, gl.UNSIGNED_BYTE),
     shadow: target(gl, tw * FR, th * FR, gl.R8, gl.RED, gl.UNSIGNED_BYTE),
   };
@@ -200,9 +206,11 @@ function ensureTargets(): Frame {
 }
 
 // ---------- uniforms ----------
-// the pixel-style dither is anchored to world pixels: STY.org = world pixel of the frame's top-left, and frame height
-const STY = { px: 0, org: [0, 0, 1] };
-function styleUniforms(pg: Program): void { U1(pg, 'uPx', STY.px); U3(pg, 'uOrg', STY.org); }
+let pixelsPerUnit = 0;
+function styleUniforms(pg: Program): void {
+  U1(pg, 'uPx', pixelsPerUnit);
+  gl.uniform1i(pg.u.uChunky ?? null, SET.pixel === 'chunky' ? 1 : 0);
+}
 function sunUniforms(pg: Program, E: Env): void { U3(pg, 'uSun', E.sun); U3(pg, 'uSunC', E.sunC); U3(pg, 'uAmb', E.amb); }
 function lightUniforms(pg: Program, Lt: Lights): void {
   gl.uniform1i(pg.u.uNL ?? null, Lt.nl); gl.uniform4fv(pg.u.uL ?? null, Lt.L); gl.uniform3fv(pg.u.uLC ?? null, Lt.LC); gl.uniform1fv(pg.u.uLZ ?? null, Lt.LZ);
@@ -265,13 +273,13 @@ function heightsRect(F: Field, X: number, Y: number, c: number, r: number, w: nu
       if (wx - base > TS) { tx++; tile = getTile(tx, ty); base = tx * TS - 1; bg = biomeGrid(tile); tg = themeGrid(tile); }
       hdata[i] = tile.h[row + wx - base];
       biomeLerp(bg, wx - base - 1, ly, bq, 0);
-      hdata[i + 1] = bq[0] - bq[3]; hdata[i + 2] = bq[1]; hdata[i + 3] = bq[2];
+      hdata[i + 1] = Math.fround(bq[0] - bq[3]); hdata[i + 2] = Math.fround(bq[1]); hdata[i + 3] = Math.fround(bq[2]);
       themeLerp(tg, wx - base - 1, ly, tq);
       tdata[i] = tq[0]; tdata[i + 1] = Math.round(tq[1] * 255); tdata[i + 2] = Math.round(tq[2] * 255); tdata[i + 3] = 0;
     }
   }
   gl.bindTexture(gl.TEXTURE_2D, F.tex);
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, c, r, w, h, gl.RGBA, gl.FLOAT, hdata, 0);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, c, r, w, h, gl.RGBA, F.upload instanceof Uint16Array ? gl.HALF_FLOAT : gl.FLOAT, F.upload, 0);
   gl.bindTexture(gl.TEXTURE_2D, F.th);
   gl.texSubImage2D(gl.TEXTURE_2D, 0, c, r, w, h, gl.RGBA, gl.UNSIGNED_BYTE, tdata, 0);
 }
@@ -336,7 +344,10 @@ function paletteTexture(): WebGLTexture {
   const D = new Float32Array(16 * THEME_IDS.length * 4);
   THEME_IDS.forEach((id, row) => {
     const T = THEMES[id], put = (k: number, v: readonly number[]) => D.set(v, (row * 16 + k) * 4);
-    [T.wet, T.sand, T.sand2, T.grass, T.grass2, T.forest, T.rock, T.cliff, T.cliff2, T.accent, T.shallow, T.mid, T.deep].forEach((c, k) => put(k, c));
+    [T.wet, T.sand, T.sand2, T.grass, T.grass2, T.forest, T.rock, T.cliff, T.cliff2, T.accent].forEach((c, k) => put(k, c));
+    // Store deviations so every theme can share all seven terraces.
+    (['shallow', 'mid', 'deep'] as const).forEach((key, i) =>
+      put(10 + i, T[key].map((v, j) => v - THEMES.home[key][j])));
     put(13, [T.beach, T.patch, T.flowers, T.speckle]); put(14, [T.rockAt, T.snow, T.outcrops, T.glow]); put(15, [T.clarity, T.altBeach, T.bands, 0]);
   });
   const t = texture(gl, 16, THEME_IDS.length, gl.RGBA32F, gl.RGBA, gl.FLOAT);
@@ -428,6 +439,8 @@ function tileTrees(t: HeightTile): number[] {
     }
     if (!kind) return;
     if (kind === 'pine' || kind === 'round' || kind === 'snowpine') { if (hash01(gx, gy, 44) < 0.3) kind += 'B'; }   // big variant
+    // Give overlapping crowns room to read. Thin decorative trees only, never sites or solid sea props.
+    if (kind !== 'rock' && kind !== 'boulders' && hash01(gx, gy, 72) > .40 + .30 * grove(px, py)) return;
     const k = KI[kind];                                                     // (tests/themes.test.ts checks every theme's kinds exist)
     if (k !== undefined) L.push(px + 0.5, py + 0.5, k, 0.85 + hash01(gx, gy, 46) * 0.35, hash01(gx, gy, 47) * 6.283, tint);
   });
@@ -487,7 +500,7 @@ function tileBed(t: HeightTile): Float32Array {
   const L: number[] = [], x0 = t.tx * TS, y0 = t.ty * TS, g = biomeGrid(t);
   tileSpots(t, 5, 61, (px, py, gx, gy, h) => {
     const depth = -h;
-    if (depth < 0.025 || depth > 0.3) return;
+    if (depth < 0.025 || depth > .18) return;
     // a pond walled in by land on every side gets nothing (no coral in an inland pool)
     if (hAt(px + 20, py) > 0 && hAt(px - 20, py) > 0 && hAt(px, py + 20) > 0 && hAt(px, py - 20) > 0) return;
     biomeLerp(g, px - x0, py - y0, bmS, 0);
@@ -502,7 +515,8 @@ function tileBed(t: HeightTile): Float32Array {
     else if (top < 0.25 && coldness(py) > 0.45) { list = BED_ICE; odds = 0.18; clear = 0.4; }
     else if (top < 0.25) { list = BED_HOME; odds = 0.07; clear = 0.4; }
     else return;                                                    // a border: bare sand between the two
-    if (r > odds * (1 - smooth01((depth - 0.2) / 0.1) * 0.7)) return;     // thinning out toward the deep edge
+    const clarity = 1 - Math.max(mg, kp, vc) * .75;
+    if (r > odds * clarity * (1 - smooth01((depth - .12) / .06))) return;
     let kind = pickOdds(list, rk);
     if ((kind === 'kelpTall' || kind === 'vent') && depth < 0.08) kind = list === BED_KELP ? 'kelp' : 'basalt';
     L.push(px + 0.5, py + 0.5, BI[kind], 0.75 + hash01(gx, gy, 66) * 0.45, hash01(gx, gy, 67) * 6.283, -1.4 - depth * 16, clear);
@@ -523,12 +537,21 @@ function room(arr: Float32Array<ArrayBuffer>, need: number): Float32Array<ArrayB
 interface Pool { mesh: MS.Mesh; arr: Float32Array<ArrayBuffer>; n: number; first: number }
 const POOLS = [new Map<MS.Mesh, Pool>(), new Map<MS.Mesh, Pool>()];   // [casts shadow, no shadow]
 // tint: a brightness or an [r,g,b]; glow: how strongly the mesh's glowable voxels shine (lamps 1, sea life by night);
-// clear: how slowly it fades into the water below the waterline (1 for hulls; sea life shows through a little more)
+// Negative clear also marks a silhouette for ink. Its magnitude sets how quickly it fades into the water below the waterline (1 for hulls; sea life shows through a little more)
 function inst(mesh: MS.Mesh, x: number, y: number, yaw = 0, scale = 1, z = 0, pitch = 0, roll = 0, noShadow = false,
   tint: number | readonly number[] = 1, glow = 1, clear = 1): void {
   const pool = POOLS[noShadow ? 1 : 0];
   let e = pool.get(mesh);
   if (!e) { e = { mesh, arr: new Float32Array(MS.INST * 32), n: 0, first: 0 }; pool.set(mesh, e); }
+  // Orthographic view: projecting y-z stretches a sphere by sqrt(2). Offscreen casters can still
+  // reach the view, including the shadow filter's two-texel taps. Keep pool ordering for depth ties.
+  const r = mesh.radius * Math.abs(scale), dx = x - CAM[0], dy = y - CAM[1];
+  if (dx < -r - 1 || dx > CAM[2] + r + 1 || dy - z < -r * Math.SQRT2 - 1 || dy - z > CAM[3] + r * Math.SQRT2 + 1) {
+    if (noShadow) return;
+    const top = Math.max(0, z + r), sx = SHXY[0] * top, sy = SHXY[1] * top, margin = r + shadowPad;
+    if (dx - Math.min(0, sx) < -margin || dx - Math.max(0, sx) > CAM[2] + margin ||
+        dy - Math.min(0, sy) < -margin || dy - Math.max(0, sy) > CAM[3] + margin) return;
+  }
   const A = e.arr = room(e.arr, (e.n + 1) * MS.INST), o = e.n * MS.INST, mono = typeof tint === 'number';
   A[o] = x; A[o + 1] = y; A[o + 2] = yaw; A[o + 3] = scale;
   A[o + 4] = z; A[o + 5] = pitch; A[o + 6] = roll; A[o + 7] = glow;
@@ -536,7 +559,7 @@ function inst(mesh: MS.Mesh, x: number, y: number, yaw = 0, scale = 1, z = 0, pi
   e.n++;
 }
 const resetPool = (e: Pool) => { e.n = 0; };
-const DYN = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1]);   // the oars/rod/line instance, placed at the boat
+const DYN = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, -1]);   // the oars/rod/line instance, placed at the boat
 export interface BoatPose { x: number; y: number; a: number }
 /** the player's boat interpolated between physics steps */
 const pose: BoatPose = { x: 0, y: 0, a: 0 };
@@ -554,11 +577,11 @@ const WHALE_K = 26 / MS.WHALE.len;                 // a humpback is ~26 units lo
 function drawWhale(w: Whale): void {
   const s = w.size * WHALE_K, ca = Math.cos(w.a), sa = Math.sin(w.a);
   const zAxis = w.z - 1.6 * s, under = w.z < 2;    // z: 0 = the back just breaking the surface
-  inst(MS.whaleMesh(), w.x, w.y, w.a, s, zAxis, w.pitch, w.roll, under, 1, 0, 0.6);
+  inst(MS.whaleMesh(), w.x, w.y, w.a, s, zAxis, w.pitch, w.roll, under, 1, 0, -.53);
   // the tail stock hinges at the end of the body: it beats while swimming and lifts the fluke clear to dive or slap
   const jx = MS.WHALE.joint * s * Math.cos(w.pitch), jz = MS.WHALE.joint * s * Math.sin(w.pitch);
   const beat = Math.sin(G.t * 1.7 + w.t) * 0.22 * (1 - w.tail);
-  inst(MS.flukeMesh(), w.x + ca * jx, w.y + sa * jx, w.a, s, zAxis + jz, w.pitch - w.tail * 1.35 + beat, w.roll, under, 1, 0, 0.6);
+  inst(MS.flukeMesh(), w.x + ca * jx, w.y + sa * jx, w.a, s, zAxis + jz, w.pitch - w.tail * 1.35 + beat, w.roll, under, 1, 0, -.53);
 }
 // eels undulate: a chain of segments, each swinging a little more than the one ahead
 function drawEel(g: Giant): void {
@@ -566,14 +589,14 @@ function drawEel(g: Giant): void {
   let x = g.x, y = g.y;
   for (let i = 0; i < N; i++) {
     const yaw = g.a + Math.sin(g.ph * 2 - i * 0.75) * 0.45 * (0.25 + i / N), c = Math.cos(yaw), sn = Math.sin(yaw);
-    inst(MS.eelMesh(i === 0 ? 'head' : i === N - 1 ? 'tail' : 'seg'), x - c * segL * 0.35, y - sn * segL * 0.35, yaw, s, g.z, 0, 0, true, 1, g.glow);
+    inst(MS.eelMesh(i === 0 ? 'head' : i === N - 1 ? 'tail' : 'seg'), x - c * segL * 0.35, y - sn * segL * 0.35, yaw, s, g.z, 0, 0, true, 1, g.glow, -.52);
     x -= c * segL; y -= sn * segL;
   }
 }
 function drawGiant(g: Giant): void {
   const { z, len, ph, glow, a } = g;
-  if (g.kind === 'ray') inst(MS.mantaMesh(ph), g.x, g.y, a, len / MS.MANTA_LEN, z, Math.sin(ph) * 0.05, Math.sin(ph * 0.5) * 0.12, true, 1, glow);
-  else if (g.kind === 'squid') inst(MS.squidMesh(), g.x, g.y, a + Math.sin(ph * 0.7) * 0.05, len / MS.SQUID_LEN * (1 + Math.sin(ph * 2) * 0.04), z, 0, Math.sin(ph) * 0.15, true, 1, glow);
+  if (g.kind === 'ray') inst(MS.mantaMesh(ph), g.x, g.y, a, len / MS.MANTA_LEN, z, Math.sin(ph) * 0.05, Math.sin(ph * 0.5) * 0.12, true, 1, glow, -.52);
+  else if (g.kind === 'squid') inst(MS.squidMesh(), g.x, g.y, a + Math.sin(ph * 0.7) * 0.05, len / MS.SQUID_LEN * (1 + Math.sin(ph * 2) * 0.04), z, 0, Math.sin(ph) * 0.15, true, 1, glow, -.52);
   else if (g.kind === 'eel') drawEel(g);
   else inst(MS.shadowFishMesh(), g.x, g.y, a + Math.sin(ph) * 0.07, len / MS.SHADOW_LEN, z, 0, 0, true, 1, 0);
 }
@@ -613,12 +636,14 @@ const shipDef = (id: string) => BOATS.find(b => b.id === id) || BOATS[0];
 // Surface effects found while placing the fish are kept in `schoolFx` (x, y, kind) for foam and particles.
 const FX_RING = 0, FX_GOLD = 1, FX_GLOW = 2, FX_SPRAY = 3, FX_FIN = 4;
 const schoolFx: number[] = [];
+const schoolRims: number[] = [];
 const shownCount = new WeakMap<School, number>();   // eased number of fish on show, so they come and go smoothly
 const shownGeneration = new WeakMap<School, number>();
 /** How far from the view's centre things must be gathered so none appear on screen: its half-diagonal plus `pad` for their size. */
 const viewReach = (pad: number): number => Math.hypot(W, H) / 2 + pad;
 let sceneT = 0, schoolEase = 0;
 const GOLD_TINT = 1.2;
+const PIRATE_TINT = [1.23, 0.96, 0.94];
 const tint3 = [1, 1, 1];
 // Depth belongs to the simulation, so dives keep their pace at any rendering frame rate.
 function drawSchool(s: School, night: boolean, lit: boolean): void {
@@ -635,25 +660,28 @@ function drawSchool(s: School, night: boolean, lit: boolean): void {
   const leapCycle = 6 + frac(s.ph) * 3, leap = sp.fight === 'jumper' && !dip && !dive ? frac(G.t / leapCycle + s.ph) * leapCycle / 0.8 : 9;
   const atk = attackK(s), burst = atk >= 0 && s.hunter ? Math.sin(Math.PI * atk) : 0;
   const back = MS.fishBack(s.sp), role = look.role, finny = role === 'giant' && sp.shape !== 'round' && sp.shape !== 'squid' && sp.shape !== 'eel';
+  const size = look.size * (role === 'bait' ? .69 : role === 'shoal' ? .78 : 1);
+  let centreX = 0, centreY = 0;
   for (let k = 0; k < cnt; k++) {
     const f = fish[k], p = clamp(n - k, 0, 1), speed = Math.hypot(f.vx, f.vy), head = f.h;
+    centreX += f.x; centreY += f.y;
     // crabs walk sideways; swimmers' tails beat faster at speed
     const yaw = role === 'crawler' ? head + Math.PI / 2 : head + Math.sin(G.t * (6 + speed) + k) * 0.05 * Math.min(1, speed / 3);
     // bottom fish and crabs come up off the seabed at night
-    const sz = look.size * (0.7 + 0.3 * p) * pose.scale, z = look.z + (night && look.bottom ? 1.8 : 0) - back * sz - (1 - p) * 5 + pose.z - dip * 1.2;
+    const sz = size * (0.7 + 0.3 * p) * pose.scale, z = look.z + (night && look.bottom ? 1.8 : 0) - back * sz - (1 - p) * 5 + pose.z - dip * 1.2;
     if (age < 0.45 && dive < 0.1) schoolFx.push(f.x, f.y, FX_RING);          // scattering fish ruffle the surface
-    const gold = s.gold && k === 0, shimmer = sp.legend ? 1 + 0.3 * Math.sin(G.t * 2.5 + k * 2) : 1;
+    const gold = s.gold && k === 0, shimmer = sp.legend && !SET.calm ? 1 + 0.3 * Math.sin(G.t * 2.5 + k * 2) : 1;
     // bait fish flash silver as they turn in the ball
-    const flash = role === 'bait' ? Math.pow(Math.max(0, Math.sin(G.t * (2.3 + burst * 9) + k * 2.39 + s.ph)), 24 - burst * 16) * (0.9 + burst * 0.5) : 0;
+    const flash = role === 'bait' && !SET.calm ? Math.pow(Math.max(0, Math.sin(G.t * (2.3 + burst * 9) + k * 2.39 + s.ph)), 24 - burst * 16) * (.32 + burst * .25) : 0;
     if (burst > 0.3 && k % 7 === 0 && dive < 0.1) schoolFx.push(f.x, f.y, FX_SPRAY);   // bait breaking the surface as it flees
-    let tint: number | readonly number[] = (look.bottom ? 0.72 : 1) * (lit ? 1 : 0.45) * shimmer * (1 + flash);
+    let tint: number | readonly number[] = (look.bottom ? .89 : 1.05) * (lit ? 1 : 0.56) * shimmer * (1 + flash);
     if (gold) { tint = GOLD_TINT; if (dive < 0.1) schoolFx.push(f.x, f.y, FX_GOLD); }
     else if (sp.legend) { tint3[0] = shimmer * 0.95; tint3[1] = shimmer; tint3[2] = shimmer * 1.15; tint = tint3; }
     const mesh = gold ? MS.fishMesh(s.sp, true) : m, glow = look.glow ? (night ? 0.4 : 0.15) * (1 - dive) : 0;
     if (glow && night && dive < 0.1) schoolFx.push(f.x, f.y, FX_GLOW);
     if (k === 0 && leap < 1) {                            // a jumper breaks the surface now and then
       const side = Math.cos(yaw) > 0 ? 0 : Math.PI;
-      inst(mesh, f.x, f.y, side, look.size, look.z + Math.sin(Math.PI * leap) * (5 + look.size * 6), (0.5 - leap) * (side ? -1.6 : 1.6), 0, true, tint, glow, look.fade);
+      inst(mesh, f.x, f.y, side, look.size, look.z + Math.sin(Math.PI * leap) * (5 + look.size * 6), (0.5 - leap) * (side ? -1.6 : 1.6), 0, true, tint, glow, -look.fade);
       if (leap < 0.15 || leap > 0.85) schoolFx.push(f.x, f.y, FX_SPRAY);
       continue;
     }
@@ -662,7 +690,13 @@ function drawSchool(s: School, night: boolean, lit: boolean): void {
       schoolFx.push(f.x, f.y, FX_FIN, f.x - c * r * 1.6 - sn * r * 0.7, f.y - sn * r * 1.6 + c * r * 0.7, FX_FIN, f.x - c * r * 1.6 + sn * r * 0.7, f.y - sn * r * 1.6 - c * r * 0.7, FX_FIN);
     }
     const roll = sp.shape === 'ray' ? Math.sin(G.t * 1.4 + k) * 0.22 : 0;   // a manta's slow wingbeat
-    inst(mesh, f.x, f.y, yaw, sz, z, pose.pitch, roll, true, tint, glow, Math.min(1.2, look.fade + dive * 0.6 + (1 - p) * 0.5));
+    inst(mesh, f.x, f.y, yaw, sz, z, pose.pitch, roll, true, tint, glow, -Math.min(1.2, look.fade * 0.76 + dive * 0.84 + (1 - p) * 0.5));
+  }
+  // Follow only visible swimmers. The cast target always keeps its ring (beyond the lantern, resurfacing or just
+  // scattered, since the prompt still offers the cast); other schools get one only when lit, settled and near the top.
+  const selected = cnt > 0 && !G.fish && s === G.nearSchool && Math.hypot(G.boat.vx, G.boat.vy) < 10;
+  if (selected || (cnt > 2 && lit && !G.fish && !dip && !dive && !look.bottom)) {
+    schoolRims.push(centreX / cnt, centreY / cnt, clamp(look.radius * 2.6, 29, 44), selected ? 1.16 : .52);
   }
 }
 /** The fish on the line: a shadow closing in on the bait, under the bobber as it bites, then fighting where the line runs. */
@@ -681,7 +715,7 @@ function drawHookedFish(f: FishLine, bx: number, by: number): void {
   } else return;
   const gold = !!f.gold && f.st !== 'wait';
   if (gold) tint = GOLD_TINT;
-  inst(MS.fishMesh(f.s.sp, gold), x, y, yaw + Math.sin(G.t * 9) * 0.1, look.size * 1.1, z - MS.fishBack(f.s.sp) * look.size * 1.1, 0, 0, true, tint, look.glow && isNight() ? 1 : 0, fade);
+  inst(MS.fishMesh(f.s.sp, gold), x, y, yaw + Math.sin(G.t * 9) * 0.1, look.size * 1.1, z - MS.fishBack(f.s.sp) * look.size * 1.1, 0, 0, true, tint, look.glow && isNight() ? 1 : 0, -fade);
 }
 
 // ---------- scene ----------
@@ -864,14 +898,14 @@ function signFoam(): void {
   }
 }
 function signPoints(glow: boolean): void {
-  const q = Math.floor(G.t * 6), night = nightK;
+  const q = SET.calm ? 0 : Math.floor(G.t * 6), night = nightK;
   for (const h of signs) {
     const k = h.surf, sd = (spotSeed(h) * 997) | 0;
     if (glow) {
       if (!h.rare) continue;
       // a rare fish: a soft gold glow under the spot by night, and from afar a gold glint that winks on the water
       if (night > 0.05) point(h.x, h.y, -0.5, 9 * signFar, 1.4, 1.1, 0.4, 0.22 * k * night * (0.8 + 0.2 * Math.sin(G.t * 2.4)), 2);
-      const wink = Math.pow(Math.max(0, Math.sin(G.t * 2.2 + sd)), 6);
+      const wink = SET.calm ? .4 : Math.pow(Math.max(0, Math.sin(G.t * 2.2 + sd)), 6);
       if (farK > 0) point(h.x + Math.sin(G.t * 0.5 + sd) * 4, h.y, 0.4, (1.6 + wink * 1.6) * signFar, 2.4, 1.9, 0.7, k * farK * (0.35 + 0.65 * wink), 2);
       continue;
     }
@@ -885,7 +919,7 @@ function signPoints(glow: boolean): void {
         point(ball[0] + Math.sin(G.t * 0.9 + i * 2.1) * 2.5, ball[1] + Math.cos(G.t * 0.7 + i * 2.1) * 1.8, -0.8, 11, 0.03, 0.08, 0.12, 0.22 * k);
       for (let i = 0; i < 16; i++) {
         const a = G.t * (1.3 + (i % 3) * 0.45) * (i % 2 ? 1 : -1) + i * 2.4, r = 1.5 + (i % 5) * 1.4 + Math.sin(G.t * 2.1 + i) * 0.8;
-        point(ball[0] + Math.cos(a) * r, ball[1] + Math.sin(a) * r * 0.7, -0.6, (2.6 + (i % 3) * 0.9) * Math.sqrt(signFar), 0.04, 0.09, 0.14, 0.55 * k);
+        point(ball[0] + Math.cos(a) * r, ball[1] + Math.sin(a) * r * 0.7, -0.6, (2.6 + (i % 3) * 0.9) * Math.sqrt(signFar), .08, .18, .43, .34 * k);
       }
       for (let i = 0; i < 4; i++) if (hash01(q, i, sd) < 0.12)   // the odd silver flick as a fish turns
         point(ball[0] + (hash01(q, i, sd + 3) - 0.5) * 11, ball[1] + (hash01(q, i, sd + 4) - 0.5) * 8, 0.1, 1.1, 1.7, 1.8, 1.9, 0.95 * k);
@@ -942,11 +976,11 @@ function motes(glow: boolean): void {
   }
 }
 // fog banks and warm haze for the composite pass, lit like the scene: rgb and strength
-const FOG_C = [0.84, 0.88, 0.9], HAZE_C = [1.0, 0.86, 0.66], FOGU = [0, 0, 0, 0], HAZEU = [0, 0, 0, 0];
+const FOG_C = [.79, .74, .95], FOGU = [0, 0, 0, 0];
 function airUniforms(pg: Program, E: Env): void {
-  for (let i = 0; i < 3; i++) { const lit = E.amb[i] + E.sunC[i] * 0.6; FOGU[i] = FOG_C[i] * lit; HAZEU[i] = HAZE_C[i] * lit; }
-  FOGU[3] = ATM.fog * (SET.calm ? 0.5 : 1); HAZEU[3] = ATM.haze * (1 - E.dk);
-  U4(pg, 'uFogC', FOGU); U4(pg, 'uHazeC', HAZEU);
+  for (let i = 0; i < 3; i++) FOGU[i] = FOG_C[i] * (E.amb[i] + E.sunC[i] * .75);
+  FOGU[3] = ATM.fog * (SET.calm ? 0.5 : 1);
+  U4(pg, 'uFogC', FOGU);
 }
 const seaScratch: SeaProp[] = [];
 const ICE_MESH: Partial<Record<SeaPropKind, MS.IceKind>> = { floeS: 'floeS', floeM: 'floeM', floeL: 'floeL', berg: 'berg' };
@@ -958,6 +992,7 @@ const PROP_GLOW: Partial<Record<string, readonly number[]>> = { crystal: [0.45, 
 // the rod and fishing line, in world space (scratch, rebuilt each frame)
 const ROD_RGB = [94, 68, 48], LINE_RGB = [236, 232, 220], SLING_RGB = [60, 48, 36];
 const hand = [0, 0, 0], tip = [0, 0, 0], bob = [0, 0, 0], linePrev = [0, 0, 0], lineNext = [0, 0, 0];
+const bladeContacts: number[] = [];
 function buildScene(bs: BoatPose, pois: Poi[], camX: number, camY: number): void {
   POOLS[0].forEach(resetPool); POOLS[1].forEach(resetPool);
   MS.dynBegin(); DYN[0] = bs.x; DYN[1] = bs.y;
@@ -1001,7 +1036,7 @@ function buildScene(bs: BoatPose, pois: Poi[], camX: number, camY: number): void
     if (seaPropGathered(p)) continue;
     const ice = ICE_MESH[p.kind], afloat = !!ice || FLOATS.has(p.kind), ph = p.yaw;
     const bob = afloat ? Math.sin(G.t * (ice ? 0.9 : 1.2) + ph * 3) * (ice ? 0.2 : 0.18) : 0, tilt = afloat ? Math.sin(G.t * 0.8 + ph) * (ice ? 0.035 : 0.04) : 0;
-    if (ice) inst(MS.iceMesh(ice), p.x, p.y, ph, p.scale, -0.5 + bob, tilt, tilt * 0.8, true, 0.8);   // dimmed a touch: bright ice set off the bloom
+    if (ice) inst(MS.iceMesh(ice), p.x, p.y, ph, p.scale, -0.5 + bob, tilt, tilt * 0.8, true);
     else inst(MS.propMesh(p.kind as MS.PropKind), p.x, p.y, ph, p.scale, MS.PROP_Z[p.kind as MS.PropKind] + bob, tilt, tilt * 0.7, afloat);
     if (p.kind === 'steamVent') vents.push(p.x, p.y);
   }
@@ -1024,7 +1059,7 @@ function buildScene(bs: BoatPose, pois: Poi[], camX: number, camY: number): void
   drawPirates(cx, cy);
   // fish schools swim under the surface; at night glowing fish and the ones in your light show clearly, others as dim shapes nearby
   const night = isNight(), lr = lightR() + 14;
-  schoolFx.length = 0;
+  schoolFx.length = schoolRims.length = 0;
   const step = clamp(G.t - sceneT, 0, 0.1); sceneT = G.t;
   schoolEase = 1 - Math.exp(-2.5 * step);
   for (const s of schoolsNear(cx, cy, schoolDrawR(), sceneSchools)) {
@@ -1032,7 +1067,7 @@ function buildScene(bs: BoatPose, pois: Poi[], camX: number, camY: number): void
       const dive = s.submergence ?? (schoolShown(s) ? 0 : 1);
       if (s.stock > 0 && dive < 1) {
         const a = G.t * 0.35, pose = divePose(dive, schoolShown(s));
-        inst(MS.leviMesh(), s.x + Math.cos(a) * 18, s.y + Math.sin(a) * 12, a + Math.PI / 2, pose.scale, -5.5 + pose.z, pose.pitch, 0, true, 1);
+        inst(MS.leviMesh(), s.x + Math.cos(a) * 18, s.y + Math.sin(a) * 12, a + Math.PI / 2, pose.scale, -5.5 + pose.z, pose.pitch, 0, true, 1, 1, -.49);
       }
       continue;
     }
@@ -1050,7 +1085,7 @@ function buildScene(bs: BoatPose, pois: Poi[], camX: number, camY: number): void
   for (const g of LIFE.giants) if (creatureShown(g) && near(g, cx, cy, mx + g.len, my + g.len)) drawGiant(g);
   for (const j of LIFE.jellies) if (creatureShown(j) && near(j, cx, cy, mx, my)) {
     const pulse = Math.sin(j.ph), sz = 0.55 * j.size;
-    inst(MS.jellyMesh(pulse > 0.35), j.x, j.y, j.ph * 0.15, sz * (1 + pulse * 0.06), j.z, 0, 0, true, j.col, j.glow * (0.8 + 0.2 * pulse), 0.6);
+    inst(MS.jellyMesh(pulse > 0.35), j.x, j.y, j.ph * 0.15, sz * (1 + pulse * 0.06), j.z, 0, 0, true, j.col, j.glow * (SET.calm ? .8 : .8 + .2 * pulse), -.32);
   }
 
   for (let i = 0; i < fleet.length; i++) {
@@ -1063,16 +1098,16 @@ function buildScene(bs: BoatPose, pois: Poi[], camX: number, camY: number): void
     const eq = eqFor(sh.paint, sh.name);
     inst(MS.boatMesh(sh.id, eq), sh.x, sh.y, sh.a, 1, bz, pitch, roll);
     if (fx && hasOars(sh.id)) {
-      b3x = sh.x; b3y = sh.y; b3c = Math.cos(sh.a); b3s = Math.sin(sh.a); b3z = bz;
+      setHullPose(sh.x, sh.y, sh.a, bz, pitch, roll);
       const moving = Math.hypot(sh.vx, sh.vy) > 3, pose = moving ? strokePose(fx.phase) : SHIPPED, g = oarsFor(pose, eq.prop, pose, lookCoat(eq.look));
-      for (const l of g.lines) MS.dynBox(W3(l.a, W3a), W3(l.b, W3b), l.wide ? 0.95 : 0.6, l.col);
+      drawOars(g);
     }
   }
   for (const p of LIFE.pods) for (const m of p.m) {          // each dolphin leaps in turn, then runs just under
     if (!creatureShown(m)) continue;
     const ph = frac(p.t * 0.9 + m.ph);
-    if (ph < 0.38) { const k = ph / 0.38; inst(MS.dolphinMesh(), m.x, m.y, m.a, 1, Math.sin(Math.PI * k) * 7 - 1.2, (0.5 - k) * 1.4); }
-    else inst(MS.dolphinMesh(), m.x, m.y, m.a, 1, -2.6, 0, 0, true);
+    if (ph < 0.38) { const k = ph / 0.38; inst(MS.dolphinMesh(), m.x, m.y, m.a, 1, Math.sin(Math.PI * k) * 7 - 1.2, (0.5 - k) * 1.4, 0, false, 1, 1, -.6); }
+    else inst(MS.dolphinMesh(), m.x, m.y, m.a, 1, -2.6, 0, 0, true, 1, 1, -.55);
   }
   if (G.frenzy) for (let k = 0; k < 8; k++) {                 // gulls wheel over a feeding frenzy
     const a = G.t * (0.8 + k * 0.11) * (k % 2 ? 1 : -1) + k * 1.3, r = 10 + (k % 4) * 6;
@@ -1098,7 +1133,7 @@ function drawPirates(cx: number, cy: number): void {
     const big = lengthOf(p) / 20, ph = (p.x + p.y) * 0.003, sw = (1 + WX.wind * 1.6) / big, sink = p.sinkT * p.sinkT * 0.35;
     const bz = Math.sin(G.t * 1.5 / Math.sqrt(big) + ph) * (0.2 + WX.wind * 0.45) - 0.4 - sink * 2.2;
     const pitch = Math.sin(G.t * 1.1 / Math.sqrt(big) + ph) * 0.025 * sw - sink * 0.09, roll = Math.sin(G.t * 1.3 / Math.sqrt(big) + ph + 1) * 0.035 * sw + p.heel + sink * 0.16 * (p.side || 1);
-    inst(MS.pirateMesh(shipLook(p)), p.x, p.y, p.a, 1, bz, pitch, roll);
+    inst(MS.pirateMesh(shipLook(p)), p.x, p.y, p.a, 1, bz, pitch, roll, false, PIRATE_TINT);
   }
   for (const b of PIRATES.balls) {
     if (!near(b, cx, cy, mx, my)) continue;
@@ -1124,11 +1159,25 @@ function drawPirates(cx: number, cy: number): void {
   for (const k of PIRATES.kegs) if (near(k, cx, cy, mx, my)) inst(MS.kegMesh(), k.x, k.y, k.ph, 1, -1.2 + Math.sin(G.t * 2.2 + k.ph) * 0.3, Math.sin(G.t * 1.4 + k.ph) * 0.12, 0, true, 1, 0.6 + 0.4 * Math.sin(G.t * 18 + k.ph));
   for (const l of PIRATES.loot) if (near(l, cx, cy, mx, my)) inst(MS.lootMesh(), l.x, l.y, l.ph, 1, -1.4 + Math.sin(G.t * 2 + l.ph) * 0.35, Math.sin(G.t * 1.3 + l.ph) * 0.1, 0, true);
 }
-// boat-local [u, v, z] -> world, for the boat pose set in drawPlayerBoat
-let b3x = 0, b3y = 0, b3c = 1, b3s = 0, b3z = 0;
+// Match the hull in MESH_VS: roll, pitch, then heading. Compute the angles once per
+// boat so the oars and deck fittings stay seated even at full heel in a turn.
+const hull = { x: 0, y: 0, z: 0, c: 1, s: 0, cr: 1, sr: 0, cp: 1, sp: 0 };
+function setHullPose(x: number, y: number, a: number, z: number, pitch: number, roll: number): void {
+  hull.x = x; hull.y = y; hull.z = z;
+  hull.c = Math.cos(a); hull.s = Math.sin(a);
+  hull.cr = Math.cos(roll); hull.sr = Math.sin(roll);
+  hull.cp = Math.cos(pitch); hull.sp = Math.sin(pitch);
+}
 function W3(q: readonly number[], out: number[]): number[] {
-  out[0] = b3x + q[0] * b3c - q[1] * b3s; out[1] = b3y + q[0] * b3s + q[1] * b3c; out[2] = q[2] + b3z;
+  const v = q[1] * hull.cr - q[2] * hull.sr, z = q[1] * hull.sr + q[2] * hull.cr;
+  const u = q[0] * hull.cp - z * hull.sp;
+  out[2] = hull.z + q[0] * hull.sp + z * hull.cp;
+  out[0] = hull.x + u * hull.c - v * hull.s;
+  out[1] = hull.y + u * hull.s + v * hull.c;
   return out;
+}
+function drawOars(g: ReturnType<typeof oarGeom>): void {
+  for (const l of g.lines) MS.dynBox(W3(l.a, W3a), W3(l.b, W3b), l.wide ? 1.65 : 1, l.col);
 }
 // the boat, bobbing with the swell, plus oars/rod/line built in world space
 function drawPlayerBoat(bs: BoatPose): void {
@@ -1140,8 +1189,8 @@ function drawPlayerBoat(bs: BoatPose): void {
   let roll = Math.sin(G.t * 1.3 + 1) * 0.035 * wob + b.heel.x;
   if (G.mode === 'sunk') { bz -= G.sunkT * 3; roll += G.sunkT * 0.2; }
   const pitch = Math.sin(G.t * 1.1) * 0.025 * wob + Math.sin(G.t * 4.7 + 2) * chop * 0.012 + b.trim.x;
-  inst(MS.boatMesh(G.boatId, eq), bs.x, bs.y, bs.a, 1, bz, pitch, roll);
-  b3x = bs.x; b3y = bs.y; b3c = Math.cos(bs.a); b3s = Math.sin(bs.a); b3z = bz;
+  inst(MS.boatMesh(G.boatId, eq), bs.x, bs.y, bs.a, 1, bz, pitch, roll, false, 1 + nightK * .28, 1, -1);
+  setHullPose(bs.x, bs.y, bs.a, bz, pitch, roll);
   if (boatDef().special === 'heli' && !HELI_STATE.flight) {                                         // the helicopter on her pad
     const q = W3(HELI.pad, W3a);
     inst(MS.heliMesh(), q[0], q[1], bs.a, HELI.scale, q[2], pitch, roll); inst(MS.rotorMesh(), q[0], q[1], bs.a + 0.4, HELI.scale, q[2] + 5 * HELI.scale, pitch, roll);
@@ -1158,28 +1207,30 @@ function drawPlayerBoat(bs: BoatPose): void {
     const w = windAngle(), q = W3([rig.u, 0, rig.z], W3a), d = blown * 45;
     inst(MS.spinnakerMesh(G.boatId), q[0] + Math.cos(w) * d, q[1] + Math.sin(w) * d, SPECIAL.blownA + blown * 3, 1 - blown / 1.6 * 0.6, q[2] + blown * 12, blown * 1.5, blown * 0.8);
   }
+  bladeContacts.length = 0;
   if (hasOars(G.boatId)) {
     const stow = G.fish || G.mode !== 'play';
     const g = oarsFor(stow ? SHIPPED : strokePose(G.boat.phaseL), eq.prop, stow ? SHIPPED : strokePose(G.boat.phaseR), lookCoat(eq.look));
-    for (const l of g.lines) MS.dynBox(W3(l.a, W3a), W3(l.b, W3b), l.wide ? 0.95 : 0.6, l.col);
+    drawOars(g);
     for (const pt of g.points) {
       const q = W3(pt.p, W3a);
+      if (!stow && q[2] < .65) bladeContacts.push(q[0], q[1]);
       W3b[0] = q[0] + 0.4; W3b[1] = q[1]; W3b[2] = q[2]; q[0] -= 0.4;
-      MS.dynBox(q, W3b, 0.8, pt.col);
+      MS.dynBox(q, W3b, 1.15, pt.col);
     }
   }
   const f = G.fish;
   if (f) {
-    const ang = Math.atan2(f.ty - bs.y, f.tx - bs.x);
-    hand[0] = bs.x + Math.cos(ang) * 2; hand[1] = bs.y + Math.sin(ang) * 2; hand[2] = 8 + bz;
-    tip[0] = bs.x + Math.cos(ang) * 12; tip[1] = bs.y + Math.sin(ang) * 12; tip[2] = 16 + bz;
+    const ang = Math.atan2(f.ty - bs.y, f.tx - bs.x) - bs.a, u = Math.cos(ang), v = Math.sin(ang);
+    hand[0] = u * 2; hand[1] = v * 2; hand[2] = 8; W3(hand, hand);
+    tip[0] = u * 12; tip[1] = v * 12; tip[2] = 16; W3(tip, tip);
     let bx = f.tx, by = f.ty, lift = 0;
     if (f.st === 'cast') { const k = Math.min(1, f.t / 0.55); bx = lerp(bs.x, f.tx, k); by = lerp(bs.y, f.ty, k); lift = Math.sin(Math.PI * k) * 22; }
     if (f.st === 'bite' && f.run !== undefined) { const d = Math.min(f.t, 1.5) * 6; bx += Math.cos(f.run) * d; by += Math.sin(f.run) * d; }   // it runs with the bait
     if (f.st === 'reel') { bx = (f.fx ?? f.tx) + Math.sin(G.t * 37) * (f.surge || 0); by = (f.fy ?? f.ty) + Math.cos(G.t * 29) * (f.surge || 0) * 0.6; }
     const nibble = f.st === 'wait' && f.teaseT !== undefined ? 1 - smooth01((G.t - f.teaseT) / 0.3) : 0;
     drawHookedFish(f, bx, by);
-    MS.dynBox(hand, tip, 0.45, ROD_RGB);                       // the rod
+    MS.dynBox(hand, tip, 0.72, ROD_RGB);                       // the rod
     // the line sags between the rod tip and the bobber
     bob[0] = bx; bob[1] = by; bob[2] = lift + (f.st === 'bite' ? -1.4 : 0.2) - nibble * 0.9;
     const sag = f.st === 'wait' ? 4 : f.st === 'cast' ? 0 : 1.2;
@@ -1187,10 +1238,10 @@ function drawPlayerBoat(bs: BoatPose): void {
     for (let i = 1; i <= 6; i++) {
       const t = i / 6;
       lineNext[0] = lerp(tip[0], bob[0], t); lineNext[1] = lerp(tip[1], bob[1], t); lineNext[2] = lerp(tip[2], bob[2] + 1, t) - Math.sin(Math.PI * t) * sag;
-      MS.dynBox(linePrev, lineNext, 0.22, LINE_RGB, 1);
+      MS.dynBox(linePrev, lineNext, 0.32, LINE_RGB, 1);
       linePrev[0] = lineNext[0]; linePrev[1] = lineNext[1]; linePrev[2] = lineNext[2];
     }
-    inst(MS.bobberMesh(), bob[0], bob[1], 0, 1, bob[2] - 0.6 + Math.sin(G.t * 3) * 0.15);
+    inst(MS.bobberMesh(), bob[0], bob[1], 0, 1, bob[2] - 0.6 + Math.sin(G.t * 3) * 0.15, 0, 0, false, 1, 1, -1);
     if (f.jump) {
       const k = Math.min(1, f.jump.t / 0.75), size = Math.max(0.6, schoolLook(f.s.sp).size);
       inst(MS.fishMesh(f.s.sp, !!f.gold), (f.fx ?? f.tx) + f.jump.dir * (k - 0.5) * 14, f.fy ?? f.ty, f.jump.dir > 0 ? 0 : Math.PI, size, Math.sin(Math.PI * k) * 16 - 1, (0.5 - k) * 1.6, 0, false, f.gold ? GOLD_TINT : 1, isNight() ? 1 : 0.2);
@@ -1213,38 +1264,36 @@ interface Env {
   /** unit direction toward the sun (or moon by night) and its colour */
   sun: Vec3; sunC: Vec3;
   amb: Vec3; sky: Vec3;
-  /** post tint, darkness, dusk glow, cloud cover, saturation, exposure */
-  tint: Vec3; dk: number; dusk: number; cloud: number; sat: number; exp: number;
+  dk: number; dusk: number; cloud: number;
   /** mid-depth water colour for the climate at the view centre */
   water: Vec3;
 }
-const ENV: Env = { sun: [0, 0, 0], sunC: [0, 0, 0], amb: [0, 0, 0], sky: [0, 0, 0], tint: [0, 0, 0], dk: 0, dusk: 0, cloud: 0, sat: 0, exp: 0, water: [0, 0, 0] };
+const ENV: Env = { sun: [0, 0, 0], sunC: [0, 0, 0], amb: [0, 0, 0], sky: [0, 0, 0], dk: 0, dusk: 0, cloud: 0, water: [0, 0, 0] };
 const MOON = [Math.cos(Math.PI * 1.6), Math.sin(Math.PI * 1.6), 0.7];
-const SUN_DAY = [1.0, 0.95, 0.86], SUN_DUSK = [1.3, 0.66, 0.32], SUN_NIGHT = [0.26, 0.35, 0.52];
-const AMB_DAY = [0.5, 0.58, 0.68], AMB_DUSK = [0.42, 0.36, 0.56], AMB_NIGHT = [0.1, 0.155, 0.25], AMB_OVERCAST = [0.42, 0.46, 0.5];
-const SKY_DAY = [0.72, 0.84, 0.96], SKY_DUSK = [1.15, 0.62, 0.42], SKY_NIGHT = [0.07, 0.12, 0.19], SKY_OVERCAST = [0.55, 0.6, 0.64];
-const TINT_DAY = [1.02, 1.0, 0.97], TINT_DUSK = [1.14, 0.95, 0.86], TINT_NIGHT = [0.93, 1.01, 1.0];
-const WATER = [0.17, 0.43, 0.55], WATER_WARM = [0.07, 0.53, 0.62], WATER_COLD = [0.22, 0.36, 0.46];
+// Materials are sRGB midtones. Noon top planes add to white, sides retain the violet fill.
+const SUN_DAY = [.37, .35, .30], SUN_DUSK = [.55, .36, .23], SUN_NIGHT = [.20, .23, .38], SUN_STORM = [.20, .22, .27];
+const AMB_DAY = [.63, .65, .70], AMB_DUSK = [.52, .39, .64], AMB_NIGHT = [.19, .21, .38], AMB_OVERCAST = [.52, .54, .62];
+const SKY_DAY = [.506, .863, 1], SKY_DUSK = [.675, .51, .906], SKY_NIGHT = [.161, .157, .341], SKY_OVERCAST = [.337, .329, .537];
+const WATER = [.14, .68, .93], WATER_WARM = [.10, .75, .88], WATER_COLD = [.27, .64, .91];
 const sun0 = [0, 0, 0], grey = [0, 0, 0];
 function environment(cy: number): Env {
   const E = ENV, c = dayFrac(), dk = darkness();
-  const dusk = Math.max(bell(c, 0.6, 0.05), bell(c, 0.95, 0.04), bell(c, -0.05, 0.04)) * (1 - dk * 0.5);
+  const dusk = Math.max(bell(c, 0.585, 0.055), bell(c, 0.95, 0.04), bell(c, -0.05, 0.04)) * (1 - dk * 0.5);
   // the sun arcs across the sky through the day; by night the light comes from a fixed moon
   const dayT = clamp(((c + 0.05) % 1) / 0.69, 0, 1), up = Math.sin(Math.PI * dayT), a = Math.PI * 1.25 + (dayT - 0.5) * 1.3;
-  sun0[0] = Math.cos(a); sun0[1] = Math.sin(a); sun0[2] = 0.3 + 0.6 * up;
+  sun0[0] = Math.cos(a); sun0[1] = Math.sin(a); sun0[2] = 0.65 + 1.0 * up;
   mix3(sun0, sun0, MOON, dk);
   const sl = Math.hypot(sun0[0], sun0[1], sun0[2]);
   E.sun[0] = sun0[0] / sl; E.sun[1] = sun0[1] / sl; E.sun[2] = sun0[2] / sl;
-  const oc = clamp(WX.dark / 0.36, 0, 1), storm = WX.state === 'storm' ? 1 : 0;   // overcast
+  const oc = clamp(WX.dark / .28, 0, 1);
   mix3(E.sunC, mix3(E.sunC, SUN_DAY, SUN_DUSK, dusk), SUN_NIGHT, dk);
-  scale3(E.sunC, E.sunC, (1 - dk * 0.62) * (1 - oc * 0.6));
+  mix3(E.sunC, E.sunC, SUN_STORM, oc * (1 - dk));
   mix3(E.amb, mix3(E.amb, AMB_DAY, AMB_DUSK, dusk), AMB_NIGHT, dk);
-  mix3(E.amb, E.amb, scale3(grey, AMB_OVERCAST, 1 - dk * 0.75), oc * 0.5);
+  mix3(E.amb, E.amb, scale3(grey, AMB_OVERCAST, 1 - dk * .53), oc);
   mix3(E.sky, mix3(E.sky, SKY_DAY, SKY_DUSK, dusk), SKY_NIGHT, dk);
-  mix3(E.sky, E.sky, scale3(grey, SKY_OVERCAST, 1 - dk * 0.8), oc * 0.7);
-  mix3(E.tint, mix3(E.tint, TINT_DAY, TINT_DUSK, dusk), TINT_NIGHT, dk);
+  mix3(E.sky, E.sky, scale3(grey, SKY_OVERCAST, 1 - dk * .43), oc);
   mix3(E.water, mix3(E.water, WATER, WATER_WARM, warmth(cy)), WATER_COLD, coldness(cy));
-  E.dk = dk; E.dusk = dusk; E.cloud = 0.45 + oc * 0.5; E.sat = 1.12 - storm * 0.25 - oc * 0.1; E.exp = 1.06 + dk * 0.25;
+  E.dk = dk; E.dusk = dusk; E.cloud = .12 + oc * .72;
   return E;
 }
 
@@ -1314,7 +1363,7 @@ function lightsFor(bs: BoatPose, pois: Poi[], dk: number): Lights {
     addLight(bs.x + c * u * L, bs.y + s * u * L, 70, 0.75 * dk, YACHT_LIGHT, 0);
   }
   for (const p of pois) {
-    if (p.type === 'port') { addLight(p.end.x, p.end.y, 58, 0.7 * dk, AMBER, 9); addLight(p.x, p.y, 40, 0.6 * dk, PORT_LAMP, 9); }
+    if (p.type === 'port') { addLight(p.end.x, p.end.y, 48, 0.9 * dk, AMBER, 9); addLight(p.x, p.y, 55, 0.85 * dk, PORT_LAMP, 9); }
     else if (p.type === 'cove') addLight(p.x + Math.cos(p.ang) - Math.sin(p.ang) * 4, p.y + Math.sin(p.ang) + Math.cos(p.ang) * 4, 46, 0.65 * dk, AMBER, 3);   // the campfire
     else if (p.type === 'light') {
       const lz = LAMP_Z[landmarkKind(p)];          // the lantern room of this lighthouse design
@@ -1375,7 +1424,7 @@ function lightsFor(bs: BoatPose, pois: Poi[], dk: number): Lights {
 }
 
 // ---------- foam / ripple stamps ----------
-// per stamp: x, y, size (long axis), alpha | kind (0 disc, 1 ring), heading, aspect (short/long), foam share (rest is ripple)
+// per stamp: x, y, size, alpha | kind (disc, ring, blade, school), heading, aspect, foam share
 const FOAM_STRIDE = 8;
 let foamArr = new Float32Array(FOAM_STRIDE * 1024), fN = 0;
 function foam(x: number, y: number, s: number, a: number, kind = 0, ang = 0, asp = 1, fk = 1): void {
@@ -1402,10 +1451,11 @@ function hullWash(x: number, y: number, a: number, L: number, B: number, sp: num
   }
   const k = clamp(sp / 40, 0, 1) * amt;
   if (sp < 2 || k < 0.01) return;
-  const fl = 1 + Math.sin(t * 9) * 0.08, hl = L / 2, hb = B / 2;
+  // The boat definitions give half-length and half-beam.
+  const fl = 1 + Math.sin(t * 9) * 0.06, hl = L, hb = B;
   for (const sg of SIDES) {
-    washAt(hl * 0.45, sg * (hb + L * 0.16), L * 0.8 * fl, 1.2 * k, a - sg * 0.38, 0.4);               // bow wave peels off the stem
-    for (let i = 0; i < 3; i++) washAt(hl * (0.05 - i * 0.6), sg * (hb + 1.6 + i * 1.5), L * 0.5, 0.9 * k * (1 - i * 0.2), a - sg * 0.2, 0.38);
+    washAt(hl * .64, sg * hb * .87, L * 1.29 * fl, 1.34 * k, a - sg * .48, .15);
+    for (let i = 0; i < 4; i++) washAt(hl * (.16 - i * .48), sg * (hb + 1.2 + i * 1.4), L * .62, k * (1 - i * .12), a - sg * .21, .24);
     if (vee) for (let i = 1; i <= 5; i++) washAt(-hl - i * L * 0.42, sg * (hb + i * L * 0.2) + Math.sin(t * 2 + i) * 0.6, 3.2 + i * 0.5, 0.9 * k * (1 - i / 6), a + sg * 0.6, 0.45);
   }
   washAt(hl + 0.5, 0, B * 1.1 * fl, 0.9 * k, a + Math.PI / 2, 0.55);                                      // cap of foam at the stem
@@ -1416,10 +1466,11 @@ function foamPoints(bs: BoatPose): number {
   for (const p of G.parts) {
     const k = p.life / p.max;
     if (p.kind === 'ring') foam(p.x, p.y, ((p.r0! + (1 - k) * p.grow!) * 2 + 1.5) * 0.9, k * 0.85, 1);
-    else if (p.kind === 'dot') foam(p.x, p.y, p.foam ? 4 : 2.6, k * 0.8, 0);
+    else if (p.kind === 'dot') foam(p.x, p.y, p.foam ? 4.8 : 2.6, k * 0.87, 0);
   }
   const b = G.boat, bd = boatDef();
-  hullWash(bs.x, bs.y, bs.a, bd.L, bd.B, G.mode === 'play' ? Math.hypot(b.vx, b.vy) : 0, 0);
+  hullWash(bs.x, bs.y, bs.a, bd.L, bd.B, G.mode === 'play' ? Math.hypot(b.vx, b.vy) : 0, 0, 1, true);
+  for (let i = 0; i < bladeContacts.length; i += 2) foam(bladeContacts[i], bladeContacts[i + 1], 8, 1.3, 2, bs.a, .9);
   const cx = G.cam.x + W / 2, cy = G.cam.y + H / 2, mx = W / 2 + 60, my = H / 2 + 60;
   for (let i = 0; i < fleet.length; i++) {
     const sh = fleet[i];
@@ -1435,10 +1486,12 @@ function foamPoints(bs: BoatPose): number {
     if (w.tail > 0.25) foam(w.x + Math.cos(w.a) * (MS.WHALE.joint - 5) * s, w.y + Math.sin(w.a) * (MS.WHALE.joint - 5) * s, 10 * s, w.tail * 0.5, 0, w.a + Math.PI / 2, 0.5);
   }
   signFoam();
+  for (let i = 0; i < schoolRims.length; i += 4) {
+    foam(schoolRims[i], schoolRims[i + 1], schoolRims[i + 2], schoolRims[i + 3], 3, .16, .80);
+  }
   const tgt = G.nearSchool;
-  if (tgt && !G.fish && Math.hypot(G.boat.vx, G.boat.vy) < 10) {   // the school a cast would go to: a slow ring on the water
-    const ph = frac(G.t * 0.45), r = schoolLook(tgt.sp).radius;
-    foam(tgt.x, tgt.y, (r * (0.9 + ph * 0.3)) * 2, (1 - ph) * 0.45, 1, 0, 0.75, 0.5);
+  if (tgt && (tgt.wildlife || tgt.boss) && !G.fish && Math.hypot(b.vx, b.vy) < 10) {
+    foam(tgt.x, tgt.y, 11 + (tgt.reach ?? 6) * 2, .87, 3, .16, .82);
   }
   for (let i = 0; i < schoolFx.length; i += 3) {          // darting and leaping fish ruffle the surface
     const kind = schoolFx[i + 2];
@@ -1502,7 +1555,7 @@ function partPoints(): void {
   for (let i = 0; i < schoolFx.length; i += 3) {
     const x = schoolFx[i], y = schoolFx[i + 1], kind = schoolFx[i + 2], q = Math.floor(G.t * 6) + i;
     if (kind === FX_GOLD && hash01(q, 7, 5) < 0.6) point(x + (hash01(q, 1, 9) - 0.5) * 6, y + (hash01(q, 2, 9) - 0.5) * 4, 0.4, 1.3, 2.4, 1.9, 0.6, 1);
-    else if (kind === FX_SPRAY) for (let k = 0; k < 3; k++) point(x + (hash01(q, k, 4) - 0.5) * 5, y + (hash01(q, k, 6) - 0.5) * 3, 1 + hash01(q, k, 8) * 3, 1.2, 1.3, 1.35, 1.4, 0.8);
+    else if (kind === FX_SPRAY) for (let k = 0; k < 3; k++) point(x + (hash01(q, k, 4) - 0.5) * 7, y + (hash01(q, k, 6) - 0.5) * 3, 1 + hash01(q, k, 8) * 4, 1.65, 1.1, 1.5, 1.6, 0.85);
   }
   // smoke drifts downwind as it rises, swelling to ~3x and thinning out; drawn after the rest so it sits on top
   const wa = windAngle(), wdx = Math.cos(wa), wdy = Math.sin(wa);
@@ -1529,7 +1582,7 @@ function partPoints(): void {
     for (let j = 0; j < n; j++) { const a = j / n * Math.PI * 2; point(ping.x + Math.cos(a) * R, ping.y + Math.sin(a) * R, 0.2, 3, 0.5, 1.8, 2.2, 1 - k, 2); }
   }
   for (let i = 0; i < schoolFx.length; i += 3) if (schoolFx[i + 2] === FX_GLOW) {   // glowing fish light the water around them
-    point(schoolFx[i], schoolFx[i + 1], -0.5, 3.2, 1.6, 1.4, 0.7, 0.35 + 0.15 * Math.sin(G.t * 3 + i), 2);
+    point(schoolFx[i], schoolFx[i + 1], -0.5, 3.2, 1.6, 1.4, 0.7, SET.calm ? .35 : .35 + .15 * Math.sin(G.t * 3 + i), 2);
   }
   glowN = pN - blendN;
 }
@@ -1563,6 +1616,7 @@ function neighboursIn(tx: number, ty: number): boolean {
 // ---------- frame ----------
 // per-frame rectangles in world units, reused: the camera CAM, the foam/shadow buffers HR and the heights texture HT (x, y, w, h)
 const CAM = [0, 0, 0, 0], HR = [0, 0, 0, 0], HT = [0, 0, 0, 0], SHXY = [0, 0];
+let shadowPad = 0;
 const viewPois: Poi[] = [], lightPois: Poi[] = [];
 // other players' boats, gathered once per frame
 const fleet: Sailor[] = [];
@@ -1574,7 +1628,7 @@ function uploadPools(): void {
   for (const P of POOLS) P.forEach(e => { n += e.n; });
   if (n * MS.INST > packed.length) { let L = packed.length; while (L < n * MS.INST) L *= 2; packed = new Float32Array(L); }
   let at = 0;
-  for (const P of POOLS) P.forEach(e => { e.first = at; packed.set(e.arr.subarray(0, e.n * MS.INST), at * MS.INST); at += e.n; });
+  for (const P of POOLS) P.forEach(e => { if (e.n) { e.first = at; packed.set(e.arr.subarray(0, e.n * MS.INST), at * MS.INST); at += e.n; } });
   dynFirst = at; packed.set(DYN, at * MS.INST); at++;
   MS.uploadInstances(packed, at);
 }
@@ -1663,7 +1717,7 @@ function drawFrame(alpha: number): void {
   while ((CAM[2] + PAD * 2) / fs + SNAP * 2 + 3 > F.TW || (CAM[3] + PAD * 2) / fs + SNAP * 2 + 3 > F.TH) fs *= 2;
   const x0 = Math.floor(camX / SNAP) * SNAP - PAD, y0 = Math.floor(camY / SNAP) * SNAP - PAD;
   holdHeights(F, camX - PAD, camY - PAD, camX + CAM[2] + PAD, camY + CAM[3] + PAD, fs);
-  STY.px = upx; STY.org[0] = Math.round(camX * upx); STY.org[1] = Math.round(camY * upx); STY.org[2] = h;
+  pixelsPerUnit = upx;
   // foam and shadow buffers: world position of texel 0's corner and the world size of the whole buffer
   HR[0] = x0 - fs / 2; HR[1] = y0 - fs / 2; HR[2] = F.TW * fs; HR[3] = F.TH * fs;
   // heights texture: the same, for a texel 0 placed on a whole number of wraps near the window (so it repeats onto it)
@@ -1680,21 +1734,24 @@ function drawFrame(alpha: number): void {
   gatherSites(pcx, pcy, viewReach(160));
   hotspotsNear(pcx, pcy, viewReach(40), signs);
   easeAtmos(pcx, pcy); nightK = E.dk; signScale();
+  shadowPad = 2 * fs;
+  SHXY[0] = E.sun[0] / Math.max(0.25, E.sun[2]); SHXY[1] = E.sun[1] / Math.max(0.25, E.sun[2]);   // shadow offset per unit height
   buildScene(bs, pois, camX, camY);
   const Lt = lightsFor(bs, poisNear(pcx, pcy, viewReach(200), lightPois), E.dk);
-  SHXY[0] = E.sun[0] / Math.max(0.25, E.sun[2]); SHXY[1] = E.sun[1] / Math.max(0.25, E.sun[2]);   // shadow offset per unit height
-  gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
   // 1. object shadows projected onto the ground plane (only the part of the field in use is cleared)
   const fw = Math.ceil(((CAM[2] + PAD * 2 + SNAP) / fs + 2) * FR), fh = Math.ceil(((CAM[3] + PAD * 2 + SNAP) / fs + 2) * FR);
   gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, fw, fh);
   into(F.shadow); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
   uploadPools();
+  // Keep the darkest (low contact) caster where it overlaps a taller silhouette.
+  gl.enable(gl.BLEND); gl.blendEquation(gl.MAX);
   drawMeshes(1, F, E, Lt);
+  gl.blendEquation(gl.FUNC_ADD);
   // 2. foam / ripple stamps
   into(F.foam); gl.clear(gl.COLOR_BUFFER_BIT);
   gl.disable(gl.SCISSOR_TEST);
   const nf = foamPoints(bs);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  gl.blendFunc(gl.ONE, gl.ONE);
   gl.useProgram(PG.foam.p); U4(PG.foam, 'uHR', HR); U1(PG.foam, 'uPx', FR / fs);
   gl.bindVertexArray(foamVao); gl.bindBuffer(gl.ARRAY_BUFFER, foamBuf);
   if (nf) { gl.bufferData(gl.ARRAY_BUFFER, foamArr, gl.STREAM_DRAW, 0, nf * FOAM_STRIDE); gl.drawArrays(gl.POINTS, 0, nf); }
@@ -1711,7 +1768,7 @@ function drawFrame(alpha: number): void {
   bindTex(pg, 'uH', F.tex, 0); bindTex(pg, 'uFoam', F.foam.tex, 1); bindTex(pg, 'uShadow', F.shadow.tex, 2);
   bindTex(pg, 'uTh', F.th, 3); bindTex(pg, 'uPal', palTex, 4);
   U4(pg, 'uHR', HR); U4(pg, 'uHT', HT); U4(pg, 'uCam', CAM); U1(pg, 'uT', G.t); U1(pg, 'uWT', WX.waveT); U1(pg, 'uWind', WX.wind); U1(pg, 'uRain', WX.rain);
-  U1(pg, 'uNight', E.dk); U1(pg, 'uCloud', E.cloud); U1(pg, 'uFlash', WX.flash * (SET.calm ? 0.15 : 1)); U2(pg, 'uWD', Math.cos(windAngle()), Math.sin(windAngle()));
+  U1(pg, 'uNight', E.dk); U1(pg, 'uCloud', E.cloud); U1(pg, 'uDusk', E.dusk); gl.uniform1i(pg.u.uCalm ?? null, SET.calm ? 1 : 0); U2(pg, 'uWD', Math.cos(windAngle()), Math.sin(windAngle()));
   sunUniforms(pg, E); U3(pg, 'uSky', E.sky); styleUniforms(pg); lightUniforms(pg, Lt);
   quad();
   if (Lt.nb && E.dk > 0.02) {                       // lighthouse beams in the air (depth test on, depth write still off)
@@ -1722,26 +1779,28 @@ function drawFrame(alpha: number): void {
     gl.bindVertexArray(beamVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, Lt.nb);
     gl.disable(gl.BLEND);
   }
-  gl.depthMask(true);
   // particles blend over the colour but leave alpha (the solid-voxel mask for the outline) alone; glow adds
-  gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
   partPoints();
-  const pp = PG.part;
-  gl.useProgram(pp.p); U4(pp, 'uCam', CAM); U1(pp, 'uPpu', w / CAM[2]); sunUniforms(pp, E); styleUniforms(pp);
-  gl.bindVertexArray(partVao); gl.bindBuffer(gl.ARRAY_BUFFER, partBuf);
-  if (pN) gl.bufferData(gl.ARRAY_BUFFER, partArr, gl.STREAM_DRAW, 0, pN * PART_STRIDE);
-  gl.drawArrays(gl.POINTS, 0, blendN);
-  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); gl.drawArrays(gl.POINTS, blendN, glowN);
-  gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
+  if (pN) {
+    const pp = PG.part;
+    gl.useProgram(pp.p); U4(pp, 'uCam', CAM); U1(pp, 'uPpu', w / CAM[2]); sunUniforms(pp, E); styleUniforms(pp);
+    gl.bindVertexArray(partVao); gl.bindBuffer(gl.ARRAY_BUFFER, partBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, partArr, gl.STREAM_DRAW, 0, pN * PART_STRIDE);
+    gl.enable(gl.BLEND);
+    if (blendN) { gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.drawArrays(gl.POINTS, 0, blendN); }
+    if (glowN) { gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); gl.drawArrays(gl.POINTS, blendN, glowN); }
+    gl.disable(gl.BLEND);
+  }
+  gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
   if (FB.ms) {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, FB.ms.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, FB.scene.fb);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
   }
   const scene = FB.scene;
   // 4. post: bloom and tilt-shift blur at quarter size, each skipped while its effect is off; then composite
-  const bloomK = (0.5 + E.dk * 0.5) * R.fx.bloom, tilt = (px ? 0.45 : 0.7) * R.fx.tilt;
+  const bloomK = (.18 + E.dk * .34) * R.fx.bloom, tilt = (px ? .18 : .36) * R.fx.tilt;
   if (bloomK > 0) {
-    begin(PG.bright, FB.qa, scene); U1(PG.bright, 'uTh', hdr ? 1.0 : 0.82); quad();
+    begin(PG.bright, FB.qa, scene); U1(PG.bright, 'uTh', hdr ? 1.06 : .96); quad();
     for (let i = 0; i < 2; i++) {
       begin(PG.blur, FB.qb, FB.qa); U2(PG.blur, 'uDir', 1 / FB.qa.w, 0); quad();
       begin(PG.blur, FB.qa, FB.qb); U2(PG.blur, 'uDir', 0, 1 / FB.qa.h); quad();
@@ -1757,26 +1816,30 @@ function drawFrame(alpha: number): void {
   const cp = PG.comp;
   gl.useProgram(cp.p);
   bindTex(cp, 'uScene', scene.tex, 0); bindTex(cp, 'uBloom', FB.qa.tex, 1); bindTex(cp, 'uBlur', FB.ta.tex, 2); U2(cp, 'uUVS', UVS[0], UVS[1]);
-  // pixel styles: the ink edge replaces film grain; tilt-shift is gentler
-  styleUniforms(cp); U1(cp, 'uQ', 0); U1(cp, 'uInk', px ? 0.75 * (R.fx.ink ?? 1) : 0);
-  U1(cp, 'uT', G.t); U1(cp, 'uExp', E.exp); U1(cp, 'uSat', E.sat); U1(cp, 'uVig', 0.42); U1(cp, 'uTilt', tilt); U1(cp, 'uGrain', SET.calm || px ? 0 : 0.01);
-  U1(cp, 'uGrade', R.fx.grade ?? 1); U1(cp, 'uDusk', E.dusk);
-  U1(cp, 'uRain', WX.rain); U1(cp, 'uDrops', WX.rain * (SET.calm ? 0.5 : 1)); U4(cp, 'uCam', CAM); U1(cp, 'uFlash', WX.flash * (SET.calm ? 0.15 : 1)); U1(cp, 'uBloomK', bloomK); U1(cp, 'uSlant', 0.3 + WX.wind * 0.7);
-  U3(cp, 'uTint', E.tint); U2(cp, 'uRes', out ? w : cv.width, out ? h : cv.height);
+  styleUniforms(cp); U1(cp, 'uInk', (px ? .93 : .70) * (R.fx.ink ?? 1));
+  U1(cp, 'uT', G.t); U1(cp, 'uTilt', tilt);
+  U1(cp, 'uRain', WX.rain * (SET.calm ? .5 : 1)); U4(cp, 'uCam', CAM);
+  U1(cp, 'uFlash', SET.calm ? 0 : WX.flash); U1(cp, 'uBloomK', bloomK); U1(cp, 'uSlant', .3 + WX.wind * .7);
   airUniforms(cp, E);
   quad();
-  if (out) present(out, h, (camX0 - camX) * upx, (camY0 - camY) * upx, R.S / upx);
+  if (out) present(out, w, h, (camX0 - camX) * upx, (camY0 - camY) * upx, R.S / upx);
   gl.bindVertexArray(null);
 }
 // Scale the pixel-style frame (its used w x h) up to the canvas: k device pixels per render pixel, sliding by the
 // camera's leftover fraction of a render pixel (dx, dy) rounded to whole device pixels. Whole-number scales give
 // hard nearest-neighbour pixels; in between, pixel edges get one device pixel of blend instead of uneven widths.
 const PMAP = [0, 0, 0, 0];
-function present(out: Target, h: number, dx: number, dy: number, k: number): void {
+function present(out: Target, w: number, h: number, dx: number, dy: number, k: number): void {
   into(null, cv.width, cv.height);
+  const x = -Math.round(dx * k), y = cv.height + Math.round(dy * k) - h * k;
+  if (Number.isInteger(k)) {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, out.fb);
+    gl.blitFramebuffer(0, 0, w, h, x, y, x + w * k, y + h * k, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    return;
+  }
   const pg = PG.present;
   gl.useProgram(pg.p); bindTex(pg, 'uT', out.tex, 0);
-  PMAP[0] = -Math.round(dx * k); PMAP[1] = cv.height + Math.round(dy * k) - h * k; PMAP[2] = k;   // device position of the frame's corner (y up), scale
+  PMAP[0] = x; PMAP[1] = y; PMAP[2] = k;   // device position of the frame's corner (y up), scale
   U4(pg, 'uMap', PMAP);
   quad();
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, out.fb);    // reads (the test suites) see the internal frame, as before

@@ -5,7 +5,7 @@ interface Window {
   hook(): { reeling: boolean; nibbles: number };
   step(): void;
   __lines: string[];
-  miniRead(): { wrong: number; paper: number };
+  miniRead(): { wrong: number; fog: number };
   __restoreStorage(): void;
   __restoreGraphics(): void;
 }

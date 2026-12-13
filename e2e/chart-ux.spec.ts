@@ -50,6 +50,34 @@ test('clicking the minimap opens the chart; a port names itself and a click puts
   await expect.poll(() => page.evaluate(() => window.BR.G.waypoint)).toBeNull();
 });
 
+test('a click on the objective triangle picks the objective, and water just beside it stays a plain waypoint', async ({ page }) => {
+  await sail(page);
+  const goal = await page.evaluate(() => {
+    const { G, guide, hAt } = window.BR, at = guide().at!;
+    // park the boat well away, so its own mark is clear of the objective's triangle
+    for (const [dx, dy] of [[0, 180], [180, 0], [-180, 0], [0, -180]]) {
+      if (hAt(at.x + dx, at.y + dy) < -0.2) { Object.assign(G.boat, { x: at.x + dx, y: at.y + dy, vx: 0, vy: 0 }); break; }
+    }
+    G.talk = null; G.waypoint = null;
+    return guide().at!;
+  });
+  await page.keyboard.press('m');
+  await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('map');
+  const base = 2.2;                                          // world units per CSS pixel at the chart's first zoom
+  // the triangle stands 3.6 to 19.8 px above the objective: 18 px up is on it, and outside the spot's own 12 px pick
+  const [x, y] = await hoverUntil(page, goal.x, goal.y - 18 * base, /next step/i);
+  await page.mouse.click(x, y);
+  const picked = await page.evaluate(() => window.BR.G.waypoint);
+  expect(Math.hypot(picked.x - goal.x, picked.y - goal.y)).toBeLessThan(1);
+  // 8 px across and 13 px up is beside the triangle and outside the spot's 12 px: the waypoint goes where you clicked
+  const side = await page.evaluate(([gx, gy, b]) => window.BR.hAt(gx + 8 * b, gy - 13 * b) < -0.05 ? 1 : -1, [goal.x, goal.y, base]);
+  const wx = goal.x + side * 8 * base, wy = goal.y - 13 * base;
+  const [px, py] = await hoverUntil(page, wx, wy, /waypoint/i);
+  await page.mouse.click(px, py);
+  const wp = await page.evaluate(() => window.BR.G.waypoint);
+  expect(Math.hypot(wp.x - wx, wp.y - wy)).toBeLessThan(3 * base);
+});
+
 test('dragging pans without a waypoint; C and the buttons recentre and zoom; the legend follows what is drawn', async ({ page }) => {
   await openChart(page);
   const box = (await page.locator('.chartwrap canvas').boundingBox())!;
@@ -197,7 +225,7 @@ test('sea charted far from home shows on the chart too', async ({ page }) => {
   const [cx, cy] = await onChart(page, p.x, p.y);
   await expect.poll(() => page.evaluate(([fx, fy]) => {
     const c = document.querySelector('.chartwrap canvas') as HTMLCanvasElement, d = c.getContext('2d')!.getImageData(Math.round(fx * c.width), Math.round(fy * c.height), 1, 1).data;
-    return d[2] > d[0] + 20;                                           // sea blue, not the fog's parchment
+    return d[2] > d[0] + 70;                                           // sea blue, not the lavender fog
   }, [(cx - box.x) / box.width, (cy - box.y) / box.height]), { timeout: 15_000 }).toBe(true);
 });
 
@@ -205,46 +233,61 @@ test('the minimap keeps its colours and charted sea after the chart was open, fr
   // Keep all 90 rendered frames even when CI's software renderer cannot finish them within the default minute.
   test.setTimeout(120_000);
   await openChart(page);
-  await page.evaluate(() => { window.BR.SET.minimap = true; });
-  await page.keyboard.press('m');                                  // back to sailing, the shared GPU canvas now chart-sized
-  await expect.poll(() => page.evaluate(() => window.BR.G.mode === 'play' && !!document.querySelector('.mini canvas')), { timeout: 15_000 }).toBe(true);
-  // out to open water well past home's charted sea, seen there (stepped through the game's tick), and its tiles drawn
+  // Wait for blue water around the starting boat on the full chart. The canvas is sized before
+  // the worker delivers terrain, and the lavender fill for missing tiles isn't charted water.
+  const chart = page.locator('.chartwrap canvas');
+  await expect.poll(() => chart.evaluate((c: HTMLCanvasElement) => {
+    const pixels = c.getContext('2d')!.getImageData(c.width / 2 - 64, c.height / 2 - 64, 128, 128).data;
+    let water = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 2] > pixels[i] + 70) water++;
+    }
+    return water / (pixels.length / 4);
+  }), { timeout: 15_000 }).toBeGreaterThan(0.25);
+  // Move before mounting the minimap so its previous harbour picture can't pass the next check.
   await page.evaluate(() => {
-    const { G, hAt, sim } = window.BR, b = G.boat;
+    const { G, hAt, SET } = window.BR, b = G.boat;
+    SET.minimap = true;
     let x = b.x + 3000;
     while (hAt(x, b.y) > -0.3) x += 40;
     Object.assign(b, { x, px: x, vx: 0, vy: 0 });
-    sim(0.3); sim(0.3);
   });
+  await page.keyboard.press('m');
+  await expect(page.locator('.mini canvas')).toBeVisible({ timeout: 15_000 });
   // round the boat on the minimap: the share of pixels showing the wrong texture (black, or the fog's red) and fog
   await page.evaluate(() => {
+    window.BR.sim(0.3); window.BR.sim(0.3); // reveal the new water through the game's exploration tick
     window.miniRead = () => {
       const c = document.querySelector('.mini canvas') as HTMLCanvasElement, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data, r = (c.width / 2 - 4) * 0.3;
-      let k = 0, wrong = 0, paper = 0;
+      let k = 0, wrong = 0, fog = 0;
       for (let y = 0; y < c.height; y += 6) for (let x = 0; x < c.width; x += 6) {
         if ((x - c.width / 2) ** 2 + (y - c.height / 2) ** 2 > r * r) continue;
         const o = (y * c.width + x) * 4, R = d[o], G = d[o + 1], B = d[o + 2]; k++;
         if (R + G + B < 120 || (R > 140 && G < 70 && B < 70)) wrong++;
-        if (R > 200 && B < 200 && R - B > 25) paper++;
+        if (R > 184 && B > 240 && G < R && B - R >= 20) fog++;
       }
-      return { wrong: wrong / k, paper: paper / k };
+      return { wrong: wrong / k, fog: fog / k };
     };
   });
-  type Read = { wrong: number; paper: number };
-  await expect.poll(() => page.evaluate(() => window.miniRead().paper), { timeout: 20_000 }).toBeLessThan(0.2);
+  type Read = { wrong: number; fog: number };
+  // A blank canvas also has zero fog, but every sample reads black.
+  await expect.poll(() => page.evaluate(() => {
+    const { wrong, fog } = window.miniRead();
+    return Math.max(wrong, fog);
+  }), { timeout: 20_000 }).toBeLessThan(0.2);
   // then sail on a little each frame, slower than the boat reveals sea round it, so every reveal uploads new fog
   // while the sea round the boat stays charted; every frame is read
   const worst = await page.evaluate(() => new Promise<Read>(done => {
     const { G } = window.BR, read = window.miniRead;
-    let n = 0, wrong = 0, paper = 0;
+    let n = 0, wrong = 0, fog = 0;
     const tick = () => {
       G.boat.x += 4; G.boat.px = G.boat.x;
       const f = read();
-      wrong = Math.max(wrong, f.wrong); paper = Math.max(paper, f.paper);
-      if (++n < 90) requestAnimationFrame(tick); else done({ wrong, paper });
+      wrong = Math.max(wrong, f.wrong); fog = Math.max(fog, f.fog);
+      if (++n < 90) requestAnimationFrame(tick); else done({ wrong, fog });
     };
     requestAnimationFrame(tick);
   }));
   expect(worst.wrong, 'no frame shows the wrong texture (black or red)').toBeLessThan(0.2);
-  expect(worst.paper, 'the sea round the boat is charted').toBeLessThan(0.2);   // the fog read from the wrong place showed 0.84
+  expect(worst.fog, 'the sea round the boat is charted').toBeLessThan(0.2);   // the fog read from the wrong place showed 0.84
 });

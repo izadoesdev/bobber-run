@@ -35,13 +35,13 @@ export function fleetWhileAway(savedAt: number | undefined): void {
   const away = savedAt ? (Date.now() - savedAt) / 1000 : 0;
   if (away < 60) return;
   const n = accrue(away);
-  if (n > 0) { toast(`Your fleet brought in $${n} while you were away. Collect it at any port`, 'good'); track('fleet_away', { earned_bucket: bucket(n) }); }
+  if (n > 0) { toast(`Fleet earned $${n} away. Collect at any port.`, 'good'); track('fleet_away', { earned_bucket: bucket(n) }); }
 }
 function collectFleet(): void {
   const n = fleetTotal();
   if (!n) { deny(); return; }
   for (const f of Object.values(G.fleet)) f.earned -= Math.floor(f.earned);   // keep the fractions
-  addCoins(n); sfx('coin'); toast(`Collected $${n} from your fleet`, 'good'); track('fleet_collected', { earned_bucket: bucket(n) }); saveGame();
+  addCoins(n); sfx('coin'); toast(`Fleet: +$${n}`, 'good'); track('fleet_collected', { earned_bucket: bucket(n) }); saveGame();
 }
 export function toggleFleet(p: Port, bd: BoatDef): void {
   const out = G.fleet[bd.id];
@@ -53,7 +53,7 @@ export function toggleFleet(p: Port, bd: BoatDef): void {
     track('fleet_changed', { boat: bd.id, action: 'recalled', earned_bucket: bucket(n) });
   } else {
     G.fleet[bd.id] = { port: p.id, portName: p.name, earned: 0 };
-    toast(`The ${bd.name} sails out from ${p.name} to fish for you`, 'good');
+    toast(`${bd.name} now fishing from ${p.name}.`, 'good');
     track('fleet_changed', { boat: bd.id, action: 'sent', earned_bucket: '0' });
   }
   sfx('select'); saveGame();
@@ -64,21 +64,21 @@ export function fleetItems(p: Port, items: Rows): void {
   const n = fleetTotal(), out = Object.keys(G.fleet).length;
   const perMin = BOATS.filter(bd => G.fleet[bd.id]).reduce((a, bd) => a + fleetPerMin(bd), 0), led = boatDef().command;
   items.push({
-    kind: 'collect', icon: 'coin', label: 'Collect fleet earnings', sub: out ? `${out} boat${out > 1 ? 's' : ''} out, ${money(perMin)} a minute in all${led ? `, +${Math.round(led * 100)}% led by your ${boatDef().name}` : ''}` : 'No boats out yet', right: n ? '+' + money(n) : '',
-    ok: n > 0, why: out ? 'Nothing to collect yet. Fleet boats only earn while you are at sea' : 'Send out a spare boat first (listed below)', action: 'Collect', act: collectFleet,
-    what: `Boats you own but are not sailing can fish for you. Each earns a set amount every minute you spend at sea or away from the game (not in port or menus) and holds up to ${FLEET_HOLD_MIN} minutes of catch until you collect it at any port.`,
+    kind: 'collect', icon: 'coin', label: 'Fleet earnings', sub: out ? `${out} boat${out > 1 ? 's' : ''} out, ${money(perMin)} a minute in all${led ? `, +${Math.round(led * 100)}% led by your ${boatDef().name}` : ''}` : 'No boats out yet', right: n ? '+' + money(n) : '',
+    ok: n > 0, why: out ? 'No earnings yet. Take your boat out to sea.' : 'Send out a spare boat below.', action: 'Collect', act: collectFleet,
+    what: `Spare boats earn while you sail or are away. Port and menus pause earnings. Collect up to ${FLEET_HOLD_MIN} minutes per boat at any port.`,
   });
   header(items, 'BOATS');
   const spare = BOATS.filter(bd => G.owned.includes(bd.id) && bd.id !== G.boatId);
-  if (!spare.length) items.push({ kind: 'note', icon: 'hull', label: 'No spare boats', sub: 'Buy another boat at a shipyard, then send your old one out', ok: false, why: 'Every boat you own is in use', act: deny });
+  if (!spare.length) items.push({ kind: 'note', icon: 'hull', label: 'No spare boats', sub: 'Buy a second boat at a shipyard to start a fleet.', ok: false, why: 'Every boat you own is in use', act: deny });
   for (const bd of spare) {
     const f = G.fleet[bd.id], rate = fleetPerMin(bd);
     items.push({
       kind: 'fleet', key: bd.id, boat: bd, label: bd.name, sub: f ? `Fishing for you from ${f.portName}, ${money(Math.floor(f.earned))} earned` : `Would earn ${money(rate)} a minute`,
       right: f ? 'At sea' : 'In port', ok: true, action: f ? 'Recall' : 'Send out', act: () => toggleFleet(p, bd),
       what: f
-        ? `Recall the ${bd.name} to bring it back to port with the coins it has earned, so you can sail it again.`
-        : `The ${bd.name} fishes on its own for ${money(rate)} every minute you are at sea, holding up to ${money(fleetCap(bd))} (${FLEET_HOLD_MIN} minutes) until you collect.`,
+        ? `Recall the ${bd.name} to collect its earnings and sail it again.`
+        : `The ${bd.name} earns ${money(rate)} per minute at sea. Collect before it fills up at ${money(fleetCap(bd))} (${FLEET_HOLD_MIN} minutes).`,
     });
   }
 }

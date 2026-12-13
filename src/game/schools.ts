@@ -1,7 +1,7 @@
 // Fish schools in the water: their fish mill about a slowly wandering centre (loose flocking, never into the
 // shallows), a fast engine scatters them or, done recklessly, sends them diving, and fished schools thin out
 // and fill back in one fish at a time.
-import { FISH_SHORE, GOLD_SCHOOLS, SWIM, TS, hAt, hasTile, heightAt, schoolsNear, type Swimmer } from '../world';
+import { FISH_SHORE, GOLD_SCHOOLS, SWIM, TS, TN, getTile, hasTile, heightAt, schoolsNear, type HeightTile, type Swimmer } from '../world';
 import { SPECIES, activeAt } from '../econ';
 import { schoolLook } from '../species';
 import { sfx } from '../audio';
@@ -46,6 +46,8 @@ type SchoolMood = 'biting' | 'scattered' | 'empty';
 export const schoolMood = (s: School): SchoolMood => scattered(s) ? 'scattered' : s.stock > 0 ? 'biting' : 'empty';
 
 const nearScratch: School[] = [];
+const bodies: FishBody[] = [];
+const canSwim = (x: number, y: number): boolean => depthAt(x, y) <= FISH_SHORE;
 /** Schools are drawn out well past the corners of the view, so even a fast boat only meets them off screen. */
 export const schoolDrawR = (): number => Math.max(240, Math.hypot(W, H) / 2 + 90);
 /**
@@ -60,13 +62,19 @@ export function swimSchools(dt: number): void {
     s.submergence = advanceDive(s.submergence ?? (surfaced ? 0 : 1), surfaced, dt);
     if (!s.boss) for (let i = 0; i < n; i++) swim(s, step);
   }
-  const bodies: FishBody[] = [];
+  let used = 0;
   for (const s of schools) {
-    if (s.boss || s.stock <= 0 || (s.submergence ?? 0) >= 1) continue;
+    if (!s.swim || s.boss || s.stock <= 0 || (s.submergence ?? 0) >= 1) continue;
     const look = schoolLook(s.sp), count = Math.max(1, Math.round((look.count + (G.frenzy?.s === s ? 2 : 0)) * Math.min(1, s.stock / Math.max(1, s.max))));
-    for (const point of (s.swim ?? []).slice(0, count)) bodies.push({ point, radius: look.body * 0.28 });
+    const radius = look.body * 0.28;
+    for (let i = 0; i < count && i < s.swim.length; i++) {
+      const point = s.swim[i], body = bodies[used++];
+      if (body) { body.point = point; body.radius = radius; }
+      else bodies.push({ point, radius });
+    }
   }
-  separateFish(bodies, (x, y) => depthAt(x, y) <= FISH_SHORE);
+  bodies.length = used;
+  separateFish(bodies, canSwim);
 }
 /** While sailing: fished schools refill, and a fast engine passing over one scatters it. */
 export function updateSchools(speed: number, dt: number): void {
@@ -107,10 +115,10 @@ function scare(s: School): void {
   sfx('splash', 0.35);
   if (s.heat >= DIVE_HEAT) {
     s.spooked = G.t + DIVE_S; s.heat = 0;
-    toast(`The ${name} swam deep. Go slower near fish`, 'bad');
+    toast(`${name} dived. Slow down near fish.`, 'bad');
   } else if (G.spookCd <= 0) {
     G.spookCd = 30;
-    toast(`Your engine scared the ${name}. Slow down`);
+    toast(`Engine scared the ${name}. Slow down.`);
   }
 }
 
@@ -124,9 +132,13 @@ const TURN_S: Record<FightStyle, number> = { steady: 4, darter: 2.5, generic: 3,
  * otherwise force whole tiles to be built mid-frame; the renderer's prefetch builds them on its own budget.
  */
 const untiled = new Map<number, number>();
+let lastTile: HeightTile | undefined;
 function depthAt(x: number, y: number): number {
   const ix = Math.floor(x), iy = Math.floor(y);
-  if (hasTile(Math.floor(ix / TS), Math.floor(iy / TS))) return hAt(ix, iy);
+  // Nose, body and steering samples usually all hit the same immutable tile.
+  const tx = Math.floor(ix / TS), ty = Math.floor(iy / TS);
+  if (lastTile?.tx !== tx || lastTile.ty !== ty) lastTile = hasTile(tx, ty) ? getTile(tx, ty) : undefined;
+  if (lastTile) return lastTile.h[(iy - ty * TS + 1) * TN + (ix - tx * TS + 1)];
   const k = (ix + 1e6) * 2e6 + (iy + 1e6);
   let h = untiled.get(k);
   if (h === undefined) {
@@ -151,8 +163,7 @@ function rhythm(style: FightStyle, role: FishRole, cruise: number, f: Swimmer): 
 }
 function spawnSwimmers(s: School): Swimmer[] {
   const look = schoolLook(s.sp), cruise = CRUISE[SPECIES[s.sp].fight];
-  const positions = shoalPositions(s, look.radius, look.count + 2, look.body * 0.56, s.ph,
-    (x, y) => depthAt(x, y) <= FISH_SHORE);
+  const positions = shoalPositions(s, look.radius, look.count + 2, look.body * 0.56, s.ph, canSwim);
   return positions.map(({ x, y }, k) => {
     const a = Math.atan2(y - s.y, x - s.x);
     return { x, y, vx: -Math.sin(a) * cruise, vy: Math.cos(a) * cruise, h: a + Math.PI / 2,

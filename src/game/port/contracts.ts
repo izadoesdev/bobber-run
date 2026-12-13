@@ -99,18 +99,18 @@ function abandon(c: Contract): void {
   G.active = G.active.filter(a => a !== c);
   G.streak = Math.max(0, G.streak - 1);                 // a step back, never a reset
   track('contract_abandoned', { species: SPECIES[c.sp].id, fish: c.n, had: have(c.sp) });
-  sfx('select'); toast(`You gave up the contract for ${c.toName}`); saveGame();
+  sfx('select'); toast(`Dropped contract for ${c.toName}`); saveGame();
 }
 /** Whether a contract's fish fit in the hold alongside the fish the active contracts ask for. */
 const fits = (c: Contract): boolean => G.active.reduce((a, o) => a + o.n, 0) + c.n <= cap();
 function take(p: Port, c: Contract): void {
-  if (G.active.length >= contractSlots()) { toast(`You can only have ${contractSlots()} contracts at once`, 'bad'); sfx('deny'); return; }
-  if (!fits(c)) { toast(`Your hold has no room for ${c.n} more contract fish. Deliver or abandon a contract first`, 'bad'); sfx('deny'); return; }
+  if (G.active.length >= contractSlots()) { toast(`Contract limit: ${contractSlots()}.`, 'bad'); sfx('deny'); return; }
+  if (!fits(c)) { toast(`No room for ${c.n} fish. Finish or drop a contract.`, 'bad'); sfx('deny'); return; }
   G.active.push(c);
   track('contract_taken', { species: SPECIES[c.sp].id, fish: c.n, reward_bucket: bucket(contractPay(c)), same_port: c.to === p.id });
   G.offers[p.id] = G.offers[p.id].filter(o => o !== c);
   G.offers[p.id].push(makeOffer(p));
-  sfx('select'); toast(`Contract taken: bring ${c.n} ${SPECIES[c.sp].name} to ${c.toName}`); saveGame();
+  sfx('select'); toast(`Deliver ${c.n} ${SPECIES[c.sp].name} to ${c.toName}`); saveGame();
 }
 
 // ---------- rows ----------
@@ -120,10 +120,9 @@ export function contractItems(p: Port, items: Rows): void {
   const bonus = Math.round((gradeBonus(p.id) + streakBonus()) * 100);
   items.push({
     kind: 'note', icon: 'anchor', label: `Dock hand ${dockHand(p)}: grade ${ROMAN[g - 1]}`, pips: [g, 5], ok: true, act: () => {},
-    sub: `${next !== undefined ? `Deliver ${next - d} more here for grade ${ROMAN[g]}: ${GRADE_GIFT[g].toLowerCase()}` : 'Your best friend on the coast'}`
-      + `${G.streak ? `. Delivery streak ${G.streak}: +${G.streak * 5}%` : ''}`,
+    sub: `${next !== undefined ? `Deliver ${next - d} more for grade ${ROMAN[g]}` : 'Your best friend on the coast'}${G.streak ? ` · streak +${G.streak * 5}%` : ''}`,
     right: bonus ? `+${bonus}% pay` : '',
-    what: 'Every contract you deliver to this port wins its dock hand over a little more. Higher grades pay more for contracts here and bring gifts.',
+    what: next !== undefined ? `Grade ${ROMAN[g]} brings ${GRADE_GIFT[g].toLowerCase()}. Higher grades pay more.` : 'Higher grades pay more and earn gifts.',
   });
   for (const c of G.active) {
     const n = have(c.sp), name = SPECIES[c.sp].name, pay = money(contractPay(c));
@@ -131,7 +130,7 @@ export function contractItems(p: Port, items: Rows): void {
       kind: 'deliver', fish: c.sp, label: `Deliver ${c.n} ${name}`, sub: `You have ${n} of ${c.n}`, right: '+' + pay, ok: true,
       why: n >= c.n ? '' : c.n > cap() ? `Your hold only fits ${cap()} fish, so you can't carry them all` : `Catch ${c.n - n} more ${name}`,
       ...(n >= c.n ? { action: 'Deliver', act: () => deliver(c) } : { action: 'Abandon', act: () => abandon(c) }),
-      what: n >= c.n ? '' : `Bring ${c.n} ${name} here to earn ${pay}. If you abandon it, you lose nothing, and the fish it kept are free to sell.`,
+      what: n >= c.n ? '' : `Bring ${c.n} ${name} here to earn ${pay}. Drop it for free to sell the reserved fish.`,
     });
   }
   for (const c of G.active) {                             // contracts for other ports can be given up here
@@ -139,14 +138,14 @@ export function contractItems(p: Port, items: Rows): void {
     if (c.to !== p.id) items.push({
       kind: 'contract', fish: c.sp, label: `${c.n} ${name} for ${c.toName}`, sub: `You have ${Math.min(n, c.n)} of ${c.n}`, right: 'Taken', ok: true,
       action: 'Abandon', act: () => abandon(c),
-      what: `Bring ${c.n} ${name} to ${c.toName} to earn ${money(contractPay(c))}. If you abandon it, you lose nothing and can take another contract.`,
+      what: `Bring ${c.n} ${name} to ${c.toName} to earn ${money(contractPay(c))}. Drop it for free to take another contract.`,
     });
   }
   for (const c of offersAt(p)) {
     const full = G.active.length >= contractSlots(), room = fits(c), name = SPECIES[c.sp].name, need = catchNeed(c.sp);
     items.push({
-      kind: 'take', fish: c.sp, label: `${c.bulk ? 'Big order: ' : ''}${c.n} ${name}`, sub: `Bring them to ${c.toName}`, right: money(contractPay(c)), ok: !full && room,
-      why: full ? `You already have ${contractSlots()} contracts, the most you can take. A Quartermaster (Upgrades tab) lets you take more` : room ? '' : `Your hold has no room for these and your other contracts`,
+      kind: 'take', fish: c.sp, label: `${c.bulk ? 'Big order: ' : ''}${c.n} ${name}`, sub: `Bring to ${c.toName}`, right: money(contractPay(c)), ok: !full && room,
+      why: full ? `Limit: ${contractSlots()}. A Quartermaster adds slots.` : room ? '' : `Not enough hold space for all orders.`,
       action: 'Take contract', act: () => take(p, c),
       what: `Catch ${c.n} ${name} (${SPECIES[c.sp].where.toLowerCase()}) and bring them to ${c.toName} to earn ${money(contractPay(c))}.`
         + `${need ? ` Landing them ${need}.` : ''} "Sell all" will keep the ${name} you need for it. You have ${G.active.length} of ${contractSlots()} contracts.`,

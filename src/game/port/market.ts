@@ -70,13 +70,13 @@ export function sell(p: Port, via = ''): void {
   let all = false, { tot, n } = saleValue(p);
   const again = via ? 'Send the helicopter again' : 'Press Sell all again';
   if (stuck(n)) {
-    if (!confirmed('sell-kept', `All your fish are kept for a contract or a harbour project. ${again} to sell them anyway`)) return;
+    if (!confirmed('sell-kept', `All fish reserved. ${again} to sell them anyway.`)) return;
     all = true; ({ tot, n } = saleValue(p, true));
   }
   if (!n) { sfx('deny'); return; }
   const keep = all ? new Set<Fish>() : reserved().all, sat = G.sat[p.id] || (G.sat[p.id] = {});
   const legend = G.hold.find(f => !keep.has(f) && SPECIES[f.sp].legend);
-  if (legend && !confirmed('sell-legend', `You have a legendary fish (${SPECIES[legend.sp].name}). ${again} to sell it too`)) return;
+  if (legend && !confirmed('sell-legend', `Legend: ${SPECIES[legend.sp].name}. ${again} to include it.`)) return;
   for (const f of G.hold) if (!keep.has(f)) sat[f.sp] = (sat[f.sp] || 0) + 1;
   G.hold = G.hold.filter(f => keep.has(f));
   addCoins(tot); G.stats.sold++; packSell(tot);
@@ -116,15 +116,15 @@ export function sellItems(p: Port, items: Rows, viewHold: () => void): void {
     items.push({
       kind: 'sale', icon: 'coin', label: 'Catch sold', sub: `${sale.count} fish sold`, right: '+' + money(sale.coins), ok: true,
       action: suggestHold ? 'View Hold upgrade' : undefined, act: suggestHold ? viewHold : () => {},
-      what: suggestHold ? `A larger Hold: ${cap()} fish to ${cap() + UPGRADE_STEP.hold} fish for ${money(UPGRADES.hold.costs[0])}. More room between trips to port, if that suits your next voyage.` : null,
+      what: suggestHold ? `Upgrade your hold from ${cap()} fish to ${cap() + UPGRADE_STEP.hold} fish for ${money(UPGRADES.hold.costs[0])}.` : null,
     });
     return;
   }
   items.push({
     kind: 'sell', icon: 'coin', label: 'Sell your catch',
-    sub: sv.n ? `${sv.n} fish${sv.kept ? `, ${sv.kept} kept for contracts` : ''}${sv.harbour ? `, ${sv.harbour} kept for a harbour project` : ''}${crew ? `, crew bonus +${Math.round(crew * 100)}%` : ''}` : 'Your hold is empty',
+    sub: sv.n ? `${sv.n} fish${sv.kept ? `, ${sv.kept} kept for contracts` : ''}${sv.harbour ? `, ${sv.harbour} kept for a harbour project` : ''}${crew ? `, crew bonus +${Math.round(crew * 100)}%` : ''}` : 'Empty hold',
     right: sv.n ? '+' + money(sv.tot) : '', ok: sv.n > 0 || stuck(sv.n),
-    why: sv.n ? '' : stuck(sv.n) ? 'Your hold is full, and every fish is kept for a contract or project. Press Sell all twice to sell them anyway' : sv.kept || sv.harbour ? 'Every fish is kept for a contract or a harbour project' : 'Your hold is empty. Go fishing!',
+    why: sv.n ? '' : stuck(sv.n) ? 'All fish reserved. Choose Sell all twice to include them.' : sv.kept || sv.harbour ? 'All fish reserved for contracts or projects.' : 'Cast in the ripples to fill your hold.',
     action: 'Sell all', act: () => sell(p),
   });
 }
@@ -142,15 +142,15 @@ function repair(): void {
   addCoins(-pay);
   G.boat.hp = Math.min(m, G.boat.hp + Math.ceil(pay / REPAIR_PER_HP));
   track('hull_repaired', { cost_bucket: bucket(pay), full: G.boat.hp >= m });
-  sfx('select'); toast(G.boat.hp >= m ? 'Hull repaired' : 'You could only afford part of the repair'); saveGame();
+  sfx('select'); toast(G.boat.hp >= m ? 'Hull repaired' : 'Coins spent. Hull partly repaired.'); saveGame();
 }
 
 export function repairItem(items: Rows): void {
   const miss = hpMax() - G.boat.hp, rc = repairCost();
   items.push({
     kind: 'repair', icon: 'repair', label: 'Repair hull', sub: `${G.boat.hp} of ${hpMax()} hull`, cost: rc, right: miss <= 0 ? 'Full' : rc === 0 ? 'Free' : money(rc), ok: miss > 0 && (G.coins > 0 || rc === 0),
-    why: miss <= 0 ? 'Your hull is not damaged' : G.coins <= 0 ? 'You have no coins' : '', action: 'Repair', act: repair,
-    what: `Repairs your hull for ${money(REPAIR_PER_HP * 100)} per 100 points. If you can't afford it all, you get a partial repair. If your hull reaches 0, your boat sinks and a tug tows you back to port for a small fee.`,
+    why: miss <= 0 ? 'Hull intact.' : G.coins <= 0 ? 'No coins left.' : '', action: 'Repair', act: repair,
+    what: `${money(REPAIR_PER_HP * 100)} per 100 hull points. Short on coins? Pay for a partial repair. At zero hull you sink and pay for a tow.`,
   });
 }
 
@@ -163,7 +163,7 @@ export function buyFishChart(sp: number): boolean {
   const s = SPECIES[sp], price = fishChartPrice(sp);
   if (!chartable(sp) || G.zones[s.id] || !spend(price)) return false;
   G.zones[s.id] = true;
-  sfx('coin'); toast(G.log[s.id] ? `Bought the ${s.name} chart` : 'Bought a chart of an unknown fish', 'good');
+  sfx('coin'); toast(G.log[s.id] ? `Bought the ${s.name} chart` : 'Unknown species chart added.', 'good');
   track('fish_chart_bought', { species: s.id, price_bucket: bucket(price), logged: !!G.log[s.id] });
   saveGame();
   return true;

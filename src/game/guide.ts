@@ -52,7 +52,7 @@ const seek = (p: Point | null | undefined, text: string, lost: string, icon: str
 
 function sellStep(): Step {
   const p = nearestPort();
-  return at(`Sell your ${fishN(G.hold.length)} at ${p.name}`, p.end, 'coin', dockNear());
+  return at(`Sell ${fishN(G.hold.length)} at ${p.name}`, p.end, 'coin', dockNear());
 }
 /** Go fishing for `text`; a full hold means selling first. `ok` narrows the schools worth sailing to. */
 function fishStep(text: string, ok?: (s: School) => boolean, rad?: number): Step {
@@ -60,7 +60,7 @@ function fishStep(text: string, ok?: (s: School) => boolean, rad?: number): Step
 }
 function earnStep(amount: number, what: string): Step {
   if (full() || (G.hold.length > 0 && boatDist(nearestPort().end) < dockNear() * 1.5)) return sellStep();
-  return fishStep(`Catch and sell fish to earn ${money(amount)} more for ${what}`);
+  return fishStep(`Earn ${money(amount)} more for ${what}`);   // it points at a school, not a port
 }
 function buyStep(k: UpgradeKey, what: string): Step {
   const upgrade = UPGRADES[k];
@@ -125,12 +125,12 @@ function questStep(q: Quest): Step {
     return pr ? projectStep(pr) : { text: q.goal, icon: 'star', near: 0 };
   }
   switch (t) {
-    case 'school': return fishStep('Catch fish at the school');
+    case 'school': return fishStep('Fish in the ripples');
     case 'sell': return G.hold.length ? sellStep() : fishStep('Catch a fish to sell');
-    case 'port': return seek(poiNear(p => p.type === 'port' && !G.found.has(p.id)), 'Sail close to the new port to chart it', 'Explore the coast to find another port', 'anchor', 60);
-    case 'light': return seek(poiNear(p => p.type === 'light' && !G.found.has(p.id)), 'Sail close to the lighthouse to chart it', 'Explore the coast to find lighthouses', 'lantern', 60);
-    case 'wreck': return seek(poiNear(p => p.type === 'wreck' && !G.salvaged.has(p.id)), 'Salvage the wreck', 'Explore the coast to find a wreck', 'map', 30 + boatDef().L * 0.5);
-    case 'night': return fishStep(isNight() ? 'Catch a fish while it is night' : `Night falls in ${clock(untilNight())}. Fish until then`);
+    case 'port': return seek(poiNear(p => p.type === 'port' && !G.found.has(p.id)), 'Sail near the new port to chart it', 'Follow the coast to another port', 'anchor', 60);
+    case 'light': return seek(poiNear(p => p.type === 'light' && !G.found.has(p.id)), 'Sail near the lighthouse to chart it', 'Look for towers along the coast', 'lantern', 60);
+    case 'wreck': return seek(poiNear(p => p.type === 'wreck' && !G.salvaged.has(p.id)), 'Salvage the wreck', 'Look for wrecks along the coast', 'map', 30 + boatDef().L * 0.5);
+    case 'night': return fishStep(isNight() ? 'Catch a night fish' : `Night falls in ${clock(untilNight())}. Fish until then`);
     case 'north': return at('Sail north into the cold water', { x: b.x, y: Math.min(b.y - 200, -1950) }, 'arrow', 0);
     case 'species': return speciesStep();
     case 'trophy': return fishStep(G.baitSel === 'none' ? 'Catch a trophy fish. Bait helps' : 'Catch a trophy fish');
@@ -148,14 +148,14 @@ function speciesStep(): Step {
   const fresh = (s: School): boolean => !G.log[SPECIES[s.sp].id];
   if (full()) return sellStep();
   const s = nearestSchool(fresh, 900), rodCost = UPGRADES.rod.costs[G.up.rod];
-  if (s) return at('Catch a new species for your logbook', s, 'rod', castRange());
+  if (s) return at('Log a new species', s, 'rod', castRange());
   const blocked = nearest(schoolsNear(G.boat.x, G.boat.y, 900), s => !s.boss && fresh(s) && schoolActive(s) && !lockedAt(s.x, s.y) && !canLand(s.sp));
   if (blocked) {
     const gear = gearFor(blocked.sp);
     if (gear) return gear;
   }
   if (rodCost !== undefined && G.coins >= rodCost) return buyStep('rod', 'rod');
-  return { text: isNight() ? 'Fish in new places to find new species' : 'Fish in new places, or wait for night', icon: 'rod', near: 0 };
+  return { text: isNight() ? 'Try new waters for new species' : 'Fish in new places, or wait for night', icon: 'rod', near: 0 };
 }
 // after the story: the next harbour project, else the next upgrade you can afford, else the logbook
 // the money upgrades first, then the ones you feel, then the dry dock's (they need the dry dock project)
@@ -188,7 +188,7 @@ function freeStep(): Step {
 function decide(): Step {
   if (G.boat.hp < hpMax() * 0.35) {
     const p = nearestPort();
-    return at(G.coins > 0 ? `Repair your hull at ${p.name}` : `Your hull is weak. Avoid rocks on the way to ${p.name}`, p.end, 'repair', dockNear());
+    return at(G.coins > 0 ? `Repair your hull at ${p.name}` : `Weak hull. Avoid rocks on the way to ${p.name}`, p.end, 'repair', dockNear());
   }
   const q = currentQuest();
   return q ? questStep(q) : freeStep();
@@ -222,18 +222,18 @@ export function markerTarget(s: Step = guide()): Point | null {
 // ---------- first-session tips ----------
 const TIP_KEY = 'bobber-run-tips';
 type TipId = 'hull' | 'night' | 'boost' | 'heli' | 'lights' | 'spinnaker' | 'ping' | 'sprint' | 'horn';
-// only what no prompt or toast already says: the cast and dock prompts teach fishing and selling, and the weather
-// and a full hold get their own toasts
+// only what no prompt or toast already says (the cast and dock prompts teach fishing and selling, and the weather
+// and a full hold get their own toasts), each in one short line: the prompts carry the detail when it matters
 const TIPS: { id: TipId; text: string; when: () => boolean }[] = [
-  { id: 'hull', text: 'Rocks scrape your hull. Any port can repair it', when: () => G.boat.hp < hpMax() * 0.6 },
-  { id: 'boost', text: 'Press K (or tap Boost) to open the throttles wide for a burst of speed. Then the engines need to cool', when: () => specialOf() === 'boost' },
-  { id: 'heli', text: 'Press K (or tap Heli) and the helicopter flies your catch to the nearest harbour and sells it there', when: () => specialOf() === 'heli' && G.hold.length > 0 },
-  { id: 'spinnaker', text: 'Press K (or tap Spinnaker) to hoist a spinnaker when the wind is behind you. Douse it before you turn upwind, or in a gale', when: () => specialOf() === 'spinnaker' && G.stats.caught > 0 },
-  { id: 'ping', text: 'Press K (or tap Ping) to send a sonar ping: every school for 150 m shows on your chart, and you hear what\'s nearest', when: () => specialOf() === 'ping' },
-  { id: 'sprint', text: 'Press K (or tap Sprint) and the crew pull hard for a few seconds', when: () => specialOf() === 'sprint' && G.stats.caught >= 3 },
-  { id: 'horn', text: 'Press K (or tap Horn) to sound your horn. Dolphins sometimes come to see', when: () => specialOf() === 'horn' },
-  { id: 'lights', text: 'Your underwater lights are on. Fish in their glow bite sooner', when: () => !!boatDef().lights && isNight() },
-  { id: 'night', text: 'Night fish are out. Glow lures bite twice as fast', when: () => isNight() },
+  { id: 'hull', text: 'Any port can mend your hull.', when: () => G.boat.hp < hpMax() * 0.6 },
+  { id: 'boost', text: '[K] Boost for a burst of speed.', when: () => specialOf() === 'boost' },
+  { id: 'heli', text: '[K] Fly your catch to market.', when: () => specialOf() === 'heli' && G.hold.length > 0 },
+  { id: 'spinnaker', text: '[K] Spinnaker for running downwind.', when: () => specialOf() === 'spinnaker' && G.stats.caught > 0 },
+  { id: 'ping', text: '[K] Ping to find nearby schools.', when: () => specialOf() === 'ping' },
+  { id: 'sprint', text: '[K] Sprint for a burst of speed.', when: () => specialOf() === 'sprint' && G.stats.caught >= 3 },
+  { id: 'horn', text: '[K] Sound the horn for dolphins.', when: () => specialOf() === 'horn' },
+  { id: 'lights', text: 'Fish bite sooner in your lights.', when: () => !!boatDef().lights && isNight() },
+  { id: 'night', text: 'Glow lures double night bites.', when: () => isNight() },
 ];
 const TIP_S = 9, TIP_GAP = 14;
 let seen: Partial<Record<TipId, true>> = {};

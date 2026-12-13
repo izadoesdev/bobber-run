@@ -49,6 +49,6 @@ test('a port without a shipyard says so and marks the nearest one', async ({ pag
   expect(yard.label).toBe(`Nearest shipyard: ${yard.name}`);
   expect(yard.at).toBe(0);
   expect([1, -1]).toContain(yard.side);                                         // shipyards build their floating dock beside the pier
-  await expect(page.locator('.port .services')).toContainText(`No shipyard · nearest is ${yard.name}`);
+  await expect(page.locator('.port .services')).toContainText(`Nearest yard: ${yard.name}`);
   await expect(page.locator('.tab.none')).toHaveText(/Shipyard/);
 });

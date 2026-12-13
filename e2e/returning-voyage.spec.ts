@@ -35,12 +35,12 @@ test('a returning captain can inspect the saved voyage without loading or changi
     return localStorage.getItem('bobber-run-save-v3');
   });
   await page.reload();
-  await expect(page.getByRole('button', { name: 'CONTINUE', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
   await expect(page.locator('.tagline')).toContainText('Day 8');
   await expect(page.locator('.tagline')).toContainText('Motor Launch');
   await expect(page.locator('.tagline')).toContainText('2 species logged');
   expect(await page.evaluate(() => localStorage.getItem('bobber-run-save-v3'))).toBe(saved);
-  await page.getByRole('button', { name: 'CONTINUE', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('play');
   expect(await page.evaluate(() => ({ boat: window.BR.G.boatId, story: window.BR.G.packs['ember-isles'] })))
     .toEqual({ boat: 'launch', story: { i: 0, n: 2, started: true, status: 'paused' } });
@@ -153,7 +153,7 @@ test('the title refreshes a changed save and handles unreadable metadata without
   await expect(page.locator('.tagline')).toContainText('Skiff');
   expect(await page.evaluate(() => localStorage.getItem('bobber-run-save-v3'))).toBe(changed);
   await page.evaluate(() => localStorage.setItem('bobber-run-save-v3', '{unreadable'));
-  await expect(page.locator('.tagline')).toHaveText('Fish, sell, upgrade, and sail further');
+  await expect(page.locator('.tagline')).toHaveText('Cast your first line');
   expect(await page.evaluate(() => localStorage.getItem('bobber-run-save-v3'))).toBe('{unreadable');
 });
 
@@ -214,7 +214,7 @@ for (const layout of ['landscape', 'portrait'] as const) {
       G.boatId = 'launch'; G.owned = ['row', 'launch']; GAME.saveGame(); G.mode = 'title';
     });
     const title = page.locator('.title-screen');
-    const continueButton = page.getByRole('button', { name: 'CONTINUE', exact: true });
+    const continueButton = page.getByRole('button', { name: 'Continue', exact: true });
     await continueButton.scrollIntoViewIfNeeded();
     expect(await continueButton.evaluate(e => {
       const r = e.getBoundingClientRect();
@@ -259,3 +259,122 @@ for (const layout of ['landscape', 'portrait'] as const) {
     await page.screenshot({ path: test.info().outputPath(`returning-${layout}-journal.png`), animations: 'disabled' });
   });
 }
+
+// A busy device (or a software-rendered test browser) can hold the next game frame back for seconds. A screen opened
+// at sea shows at once, not on the first frame after its code arrives.
+test('the journal and port open without waiting for another game frame @both', async ({ page }) => {
+  const books = Promise.withResolvers<void>(), port = Promise.withResolvers<void>();
+  await page.route(/\/assets\/screens-[\w-]+\.js$/, async route => { await books.promise; await route.continue(); });
+  await page.route(/\/assets\/port-[\w-]+\.js$/, async route => { await port.promise; await route.continue(); });
+  await sail(page);
+  await page.evaluate(async () => {
+    const next = requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = () => 0;                      // the game loop stops after the frame already queued
+    await new Promise(done => next(() => next(done)));
+  });
+  await page.evaluate(() => { const { G, tick } = window.BR; G.journalBack = 'play'; G.mode = 'journal'; tick(0); });
+  const loading = page.getByRole('status').filter({ hasText: 'Loading…' });
+  await expect(loading.getByRole('button', { name: /Back/ })).toBeVisible();
+  books.resolve();
+  await expect(page.getByRole('heading', { name: 'Journal', exact: true })).toBeVisible();
+  await page.evaluate(() => { const { G, GAME, homePort, tick } = window.BR; G.talk = null; G.mode = 'play'; GAME.dock(homePort()); tick(0); });
+  await expect(loading).toBeVisible();
+  port.resolve();
+  await expect(page.getByRole('button', { name: /Leave port/i })).toBeVisible();
+});
+
+test('mandatory naming waits for a working form, then opens after recovery', async ({ page }) => {
+  const account = /\/assets\/account-[\w-]+\.js$/;
+  await page.route(account, route => route.abort());
+  await sail(page);
+  const failed = page.waitForEvent('requestfailed', r => account.test(r.url()));
+  await page.evaluate(() => {
+    const { NET, G } = window.BR;
+    NET.authed = true; NET.profile = { name: 'Sailor', chosen: false, guest: true };
+    G.stats.caught = 1;
+  });
+  await failed;
+  expect(await page.evaluate(() => {
+    const { G, tick } = window.BR; tick(0);
+    return [G.mode, G.needName];
+  })).toEqual(['play', false]);
+  await page.unroute(account);
+  await page.evaluate(() => { const { G } = window.BR; G.accountBack = 'play'; G.mode = 'account'; });
+  await expect(page.locator('#net-name')).toBeVisible();
+  await page.locator('[data-track=account-back]').click();
+  await expect(page.getByRole('heading', { name: 'Pick a name' })).toBeVisible();
+});
+
+const chat = /\/assets\/chat-[\w-]+\.js$/;
+async function openSailorCard(page: Page) {
+  await sail(page);
+  await page.evaluate(() => {
+    const { G, NET, ONLINE, R } = window.BR;
+    NET.on = NET.authed = true;
+    // Keep a nearby sailor in view while the offline network tick clears its roster.
+    const other = { ...G.boat, id: G.boatId, uid: 'friend', name: 'Kipper', paint: G.paint, online: true };
+    Object.defineProperty(ONLINE, 'sailors', { get: () => [other], set: () => {} });
+    const canvas = document.querySelector<HTMLCanvasElement>('#screen')!, r = canvas.getBoundingClientRect();
+    other.x = G.cam.x + canvas.width * 0.3 / R.S;
+    other.y = G.cam.y + canvas.height * 0.5 / R.S;
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX: r.left + r.width * 0.3, clientY: r.top + r.height * 0.5 }));
+  });
+  return page.locator('[data-track=sailor-chat]');
+}
+
+test('leaving play cancels a pending sailor chat', async ({ page }) => {
+  const pending = Promise.withResolvers<void>();
+  await page.route(chat, async route => { await pending.promise; await route.continue(); });
+  const action = await openSailorCard(page);
+  const requested = page.waitForRequest(chat);
+  await action.click();
+  await requested;
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pause-box')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.hud-bar')).toBeVisible();
+  pending.resolve();
+  await expect(page.locator('.chat')).toBeVisible();
+  await expect(page.locator('.chat-panel, .sailor-card')).toHaveCount(0);
+});
+
+test('a failed chat download keeps the sailor card open for retry', async ({ page }) => {
+  await page.route(chat, route => route.abort());
+  const action = await openSailorCard(page);
+  await action.click();
+  await expect(page.locator('.toasts')).toContainText('Chat didn’t load');
+  await expect(action).toBeVisible();
+  await page.unroute(chat);
+  await action.click();
+  await expect(page.locator('.chat-panel')).toBeVisible();
+  await expect(action).toHaveCount(0);
+});
+
+test('Back dismisses a failed admin download without leaving port', async ({ page }) => {
+  await page.route(/\/assets\/adminPanel-[\w-]+\.js$/, route => route.abort());
+  await sail(page);
+  await page.evaluate(() => {
+    const { NET, GAME, homePort } = window.BR;
+    NET.profile = { name: 'Admin', admin: true };
+    GAME.dock(homePort());
+  });
+  const leave = page.getByRole('button', { name: /Leave port/i });
+  await expect(leave).toBeVisible();
+  await page.keyboard.press('F9');
+  const alert = page.getByRole('alert').filter({ hasText: "didn't load" });
+  await alert.getByRole('button', { name: 'Back' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(leave).toBeVisible();
+});
+
+test('a screen whose code cannot be fetched says so, and opens once it can @both', async ({ page }) => {
+  const books = /\/assets\/screens-[\w-]+\.js$/;
+  await page.route(books, route => route.abort());              // a dropped connection
+  await sail(page);
+  await page.evaluate(() => { const { G, tick } = window.BR; G.journalBack = 'play'; G.mode = 'journal'; tick(0); });
+  await expect(page.getByRole('alert').filter({ hasText: "didn't load" })).toBeVisible();
+  await page.unroute(books);
+  const retry = page.getByRole('button', { name: 'Try again' });
+  if (test.info().project.name === 'phone') await retry.tap(); else await retry.click();
+  await expect(page.getByRole('heading', { name: 'Journal', exact: true })).toBeVisible();
+});

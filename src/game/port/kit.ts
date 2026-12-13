@@ -7,7 +7,7 @@ import { money } from '../../config';
 
 export type Rows = PortItem[];
 export const header = (items: Rows, label: string): void => { items.push({ kind: 'header', label }); };
-export const short = (cost: number): string => G.coins < cost ? `You need ${money(cost - G.coins)} more` : '';
+export const short = (cost: number): string => G.coins < cost ? `Short by ${money(cost - G.coins)}.` : '';
 export const deny = (): void => sfx('deny');
 /** Pay `cost` if you can; otherwise say how much is missing. */
 export function spend(cost: number): boolean {

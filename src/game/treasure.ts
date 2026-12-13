@@ -47,7 +47,7 @@ export function startDig(m: TreasureMap): void {
   if (G.dig) return;
   G.dig = { m, t: 0 };
   sfx('select');
-  toast('A hand rows ashore with a shovel. Wait close by while they dig', 'good', 'sailing');
+  toast('Stay nearby while the crew digs.', 'good', 'sailing');
 }
 
 /** The dig goes on while the boat waits nearby; sailing off, or anything else taking over, calls the hand back. */
@@ -57,7 +57,7 @@ export function updateDig(dt: number, speed: number): void {
   const b = G.boat, near = Math.hypot(d.m.x - b.x, d.m.y - b.y) < treasureReach(d.m, boatDef().L) + 12;
   if (!near || speed > 16 || G.mode !== 'play' || !G.maps.includes(d.m)) {
     G.dig = null;
-    toast('Your hand rowed back aboard before the chest came up', 'bad', 'sailing');
+    toast('Crew back aboard. The chest is still buried.', 'bad', 'sailing');
     return;
   }
   if (G.fish || G.card) return;                           // the hand waits while a fish or a card has you
@@ -79,7 +79,7 @@ function finishDig(m: TreasureMap): void {
     const next = buriedMap(m.reward * 1.2, m, 600, 2400);   // an older map, pointing further on
     if (next) { G.maps.push(next); extra = ', and an older map pointing further on'; }
   }
-  toast(`Your hand dug up a chest: $${m.reward}${extra}`, 'good');
+  toast(`Unearthed chest: +$${m.reward}${extra}`, 'good');
   burst('spark', m.x, m.y, 18, 40, 0.9);
   celebrate(); sfx('coin'); setTimeout(() => sfx('coin', 0.8), 110);
   track('treasure_dug', { reward_bucket: bucket(m.reward) });

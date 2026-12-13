@@ -1,0 +1,267 @@
+/* Sailing lanes. The sea layer moves only through pin() transforms. */
+.hud-left { position: absolute; left: calc(var(--left) + var(--inset)); top: calc(var(--top) + var(--inset)); display: flex; flex-direction: column; gap: 8px;
+  align-items: flex-start; width: max-content; max-width: min(42%, 540px); }
+/* coins, hold and hull read as one connected sticker, split by hairlines, rather than three loose pills. Each segment
+   draws the hairline on its left and the bar clips sideways the one at the start of a row, so a narrow bar that wraps
+   starts each row clean (the coin floater rises into the counter from just under it, inside the segment) */
+.hud-bar { display: flex; flex-wrap: wrap; overflow-x: clip; background: var(--milk); border: var(--line); border-radius: 26px; box-shadow: var(--lift); }
+.hud-bar .seg { background: none; border: 0; border-left: 2px solid var(--divider); margin-left: -2px; border-radius: 0; box-shadow: none; }
+.seg { display: flex; position: relative; align-items: center; gap: 8px; font: var(--verb); min-height: 51px; padding: 4px 14px; }
+.seg .coins { min-width: 1.35em; }
+.floater { position: absolute; right: 0; top: 100%; background: var(--golden); padding: 4px; border-radius: 12px; z-index: 2; color: var(--ink); animation: rise 1.4s ease-out forwards; }
+@keyframes rise { to { transform: translateY(-1em); opacity: 0; } }
+.mini-bar { display: flex; gap: 3px; transform: skew(-8deg); }
+.mini-bar i { width: 11px; height: 18px; border-radius: 3px; border: 1.5px solid var(--ink); background: linear-gradient(to right,var(--fill) var(--hp),var(--divider) var(--hp)); }
+.hud-left > .chip { max-width: 100%; border-radius: 22px; }
+.hud-left .objective { text-align: left; }
+.easy-offer, .contracts, .waypoint { flex-wrap: wrap; }
+.contracts > span { display: inline-flex; align-items: center; gap: 4px; }
+.mini { position: absolute; top: calc(var(--inset) + var(--top)); right: calc(var(--inset) + var(--right)); width: 125px; font: var(--verb); }
+.mini .ring { position: relative; aspect-ratio: 1; border-radius: 50%; background: var(--milk); border: var(--line); box-shadow: var(--lift); }
+.mini canvas { width: 100%; height: 100%; border-radius: 50%; display: block; cursor: pointer; pointer-events: auto; }
+.mini .compass { position: relative; width: 100%; height: 100%; display: block; border-radius: 50%; cursor: pointer; pointer-events: auto; }
+.mini .compass svg, .mini .vane svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* the parts that turn: each on its own layer, turned by the rotate property (hud.tsx), so turning repaints nothing */
+.mini .turn { overflow: visible; will-change: rotate; }
+
+.mini .cpt { font: var(--weight) 14px var(--font-head); text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
+.mini .n { position: absolute; left: 50%; transform: translateX(-50%); top: 2%; pointer-events: none; font-size: 18px; }
+.mini:has(canvas) .n { background: var(--milk); border-radius: 50%; padding-inline: 4px; }
+.wind { position: absolute; left: -22px; bottom: 2px; display: flex; flex-direction: column; align-items: center; }
+.vane { position: relative; width: 46px; height: 46px; }
+.wind .pct, .day, .mini .forecast { background: var(--milk); border-radius: 50px; border: var(--line); box-shadow: 0 3px var(--ink); }
+.wind .pct { position: absolute; right: 95%; top: 16%; padding: 4px 8px; font-size: var(--fs-s); color: var(--ink); }
+.day { position: absolute; display: flex; align-items: center; gap: 6px; bottom: -42px; right: 4px; padding: 5px 12px; font-size: 1.25rem; white-space: nowrap; }
+.mini .forecast { position: absolute; top: calc(100% + 52px); right: 0; font: 700 var(--fs-s)/1.2 var(--font-body); width: max-content; }
+.hints { position: absolute; left: var(--inset); bottom: var(--inset); }
+.region-title, .toasts { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90%; text-align: center; }
+.region-title { top: 16%; font: var(--weight) var(--fs-xxl)/1.1 var(--font-head); transition: opacity .5s; }
+.region-title small { display: block; padding: 6px 12px; border-radius: var(--r); background: var(--ink); font: 600 var(--fs-s)/1.4 var(--font-body); -webkit-text-stroke: 0; }
+.region-title.out, .fade { opacity: 0; }
+.app:has(.objective) .welcome { display: none; }
+.toasts { top: calc(var(--top) + 24px); z-index: 10; display: grid; justify-items: center; gap: 8px; max-width: min(37%, 520px); }
+.toast { border-radius: 20px; overflow-wrap: anywhere; max-width: 100%; transition: opacity 400ms; animation: open 150ms; }
+.toast.good { color: var(--good); } .toast.bad { color: var(--bad); }
+.sail-tip { transition: opacity .35s; }
+.speech { position: absolute; z-index: 4; left: 50%; bottom: calc(var(--tray) + 24px); transform: translateX(-50%); border-radius: 24px; width: min(640px,94vw); padding: 12px; font-weight: 525; line-height: 1.4; }   /* over the names pinned to the sea */
+.speech b { color: var(--ink); margin-right: 6px; }
+.speech .x { align-self: flex-start; order: 1; }   /* first in the markup so a narrow screen can float it top right */
+.speech .saved { display: inline-flex; vertical-align: -3px; margin-right: 6px; opacity: .7; }
+/* the route on the sea: dots that ripple toward the waypoint, and a buoy at it */
+/* pinned to the sea: placed by the translate property (parts.tsx pin), each on its own layer, so following the camera
+   every frame is a compositor move, not a layout and a repaint of the whole UI */
+.pin, .prompt-world, .label-world, .bubble, .island-sign, .route .buoy { position: absolute; left: 0; top: 0; will-change: translate; }
+.route i { left: 0; top: 0; }
+/* the objective: a pennant over it (its box is 1.62em with the drawn-in shadow; its top sits 1.95em above the spot), or an
+   arrow round the boat with its shadow a second arrow 0.12em below */
+.marker { pointer-events: none; }
+.marker svg { display: block; }
+.marker.on { transform: translate(-50%, -120%); }
+.marker.off { width: 1.6em; height: 1.6em; transform: translate(-50%, -50%); }
+.marker.off svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.marker.off .shade { translate: 0 0.12em; }
+.route { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
+
+.route i { position: absolute; width: 8px; height: 8px; margin: -4px; background: var(--milk); border: 1px solid var(--ink); border-radius: 50%; }
+.route .buoy { width: 24px; height: 36px; transform: translate(-50%,-45%); }
+/* the objective folds to its icon and distance once the opening quests are done; hover shows it in full */
+.chip.objective .obj-short { display: none; gap: 0.35em; align-items: center; }
+.chip.objective.folded .obj-full { display: none; }
+.chip.objective.folded .obj-short { display: flex; }
+.chip.objective.folded:hover .obj-full, .chip.objective.folded:focus-visible .obj-full { display: block; }
+.chip.objective.folded:hover .obj-short, .chip.objective.folded:focus-visible .obj-short { display: none; }
+
+.prompt-world, .crew-call, .threat-pip, .fishtip > span, .caption, .bubble { background: var(--milk); border: var(--line); border-radius: 20px; box-shadow: var(--lift); padding: 8px 14px; font-weight: 750; line-height: 1.25; }
+.prompt-world { background: var(--lime); width: max-content; max-width: min(72vw, 520px); transform: translate(-50%,min(12vh,108px)); text-align: center; border-radius: 28px; }
+.prompt-world::before { content: ''; position: absolute; left: 50%; top: 0; width: 16px; height: 16px; background: inherit; border: var(--line); border-right: none; border-bottom: none; transform: translate(-50%,-61%) rotate(45deg); }
+/* above the boat while something covers the spot under it (overlay.tsx promptUp), the notch pointing down at the boat */
+.prompt-world.up { transform: translate(-50%, calc(-100% - min(12vh,108px))); }
+.prompt-world.up::before { top: 100%; transform: translate(-50%,-39%) rotate(225deg); }
+.prompt-world.first-hint { font: var(--verb); display: flex; align-items: center; gap: 8px; padding: 10px 16px; }
+.bait-tag, .bait-tag span { display: inline-flex; gap: 4px; align-items: center; vertical-align: middle; font: 700 var(--fs-s)/1.2 var(--font-body); }
+.bait-tag { margin-left: 8px; }
+.bubble, .label-world { transform: translate(-50%, -100%); font-size: var(--fs-s); max-width: min(24rem,70vw); width: max-content; overflow-wrap: anywhere; }
+.bubble.mine { background: var(--sky); }
+.label-world .tag { background: var(--golden); padding: 3px 6px; border-radius: 8px; }
+.label-world.port-sign.goal { background: var(--lime); opacity: 1 !important; }   /* where the guide is sending you (overlay.tsx) */
+.label-world.pirate { flex-direction: column; gap: 0; padding: 5px 10px; border-radius: 16px; font-size: .875rem; }
+.pirate .pstatus { color: var(--bad); } .pirate .pclass { color: var(--muted); }
+.pirate.aimed { outline: 3px solid var(--golden); }
+.pirate.yield { border-style: dashed; }
+.pirate.yield .pstatus { color: var(--good); }
+.crew-call { position: absolute; transform: translate(-50%, -100%); max-width: 62vw; text-align: center; font-size: var(--fs-s); width: max-content; transition: opacity .4s; }
+.crew-call.out { opacity: 0; }
+.crew-call.urgent, .prompt-world.battle { background: var(--coral); }
+.prompt-world .icon { vertical-align: middle; margin-right: 4px; }
+.threat-pip { position: absolute; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center; font-size: .875rem; padding: 4px; }
+.threat-pip svg { width: 24px; height: 24px; }
+/* battle aids (ui/combat.tsx): broadside arcs and impact rings over the sea, when the setting is on */
+.combat-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.combat-svg .arc { stroke-width: 1.2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.combat-svg .arc.loaded { fill: none; stroke: rgba(240,248,250,0.35); }
+.combat-svg .arc.ready { fill: rgba(255,217,87,0.12); stroke: rgba(255,217,87,0.95); }
+.combat-svg .impact { fill: rgba(255,96,77,0.12); stroke: rgba(255,96,77,0.85); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.combat-svg .impact.shell { fill: rgba(255,96,77,0.2); stroke-width: 1.8; }
+.combat-svg .impact.closing { fill: none; stroke: rgba(255,214,190,0.9); }
+.combat-svg .mark { fill: none; stroke: rgba(255,217,87,0.9); stroke-width: 1.4; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.combat-svg .mark.dim { stroke: rgba(255,217,87,0.35); }
+.combat-svg .rope { stroke: #292345; stroke-width: 1.4; vector-effect: non-scaling-stroke; stroke-dasharray: 2 1.5; }
+.gundeck { position: absolute; left: 50%; bottom: 0.8em; transform: translateX(-50%); display: flex; align-items: center; gap: 0.35em; pointer-events: auto; font-size: var(--fs-s); z-index: 5; }
+.gun { display: grid; grid-template-columns: auto auto; column-gap: 0.4em; align-items: center; min-width: 6.2em; padding: 0.3em 0.55em 0.35em; background: var(--milk); border: var(--line); border-radius: var(--r); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gun .key { grid-row: span 2; margin: 0; }
+.gun .gn { font-size: 0.82em; color: var(--muted); line-height: 1.25; }
+.gun .gnow { font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.gun .gbar { grid-column: span 2; display: block; height: 0.2em; margin-top: 0.3em; background: var(--divider); border-radius: 0.1em; overflow: hidden; }
+.gun .gbar b { display: block; height: 100%; background: var(--ink); }
+
+.gundeck { max-width: 94vw; overflow-x: auto; padding-bottom: 5px; }
+.gun { box-shadow: var(--lift); flex: none; }
+.gun.hot { background: var(--golden); }
+.gun-help { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; border: var(--line); background: var(--milk); font: var(--verb); }
+.gun-help.open { background: var(--wind); }
+.gun-notes { position: absolute; left: 50%; bottom: calc(5em + 8px); transform: translateX(-50%); width: min(34em, 94vw); max-height: 50vh; overflow: auto; padding: 0.6em 0.8em; background: var(--milk); border: var(--line); border-radius: var(--r); pointer-events: auto; font-size: var(--fs-s); line-height: 1.4; z-index: 6; }
+.gun-notes li + li { border-top: var(--line); padding-top: 0.4em; }
+.gun-notes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4em; }
+
+/* Half-float gauge. All phases share one fixed coordinate system. */
+#ui { --dial-w: 280px; --dial-h: 158px; --dial-x: 50%; --dial-y: calc(24px + var(--bottom)); }
+.fishdial, .fishtip, .captions-stack { position: absolute; left: var(--dial-x); bottom: var(--dial-y); transform: translateX(-50%); text-align: center; }
+.fishdial { width: var(--dial-w); height: var(--dial-h); }
+.dial { width: 100%; height: 100%; overflow: visible; }
+.dial .face { fill: var(--milk); stroke: var(--ink); stroke-width: 4; }
+.dial .trk { fill: var(--well); }
+.dial .sweep, .dial .safe { fill: var(--mint); }
+.dial .perfect, .dial .strain { fill: var(--golden); }
+.dial .danger { fill: url(#stop); }
+.dial .tick { stroke: var(--ink); stroke-width: 1.6; }
+.dial .big { stroke-width: 3; }
+.prog, .prog-bg { stroke-width: 5; stroke: var(--divider); fill: none; }
+.prog { stroke: var(--ink); }
+.prog-head { fill: var(--milk); stroke: var(--ink); stroke-width: 1.5; }
+.taking { stroke: var(--bad); }
+.needle path, .hub { fill: var(--coral); stroke: var(--ink); stroke-width: 1.8; }
+.hook { fill: var(--ink); }
+.hub-in { fill: var(--milk); }
+.reading { position: absolute; top: 53%; left: 50%; transform: translateX(-50%); font: var(--verb); background: var(--milk); border-radius: 18px; white-space: nowrap; padding-inline: 6px; }
+.reading .icon { width: 36px; height: 36px; }
+.alert .reading { color: var(--bad); }
+.plaque { position: absolute; top: 90%; left: 50%; transform: translateX(-50%); width: max-content; min-width: 100%; max-width: min(88vw,420px); display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--milk); border-radius: 24px; border: var(--line); box-shadow: var(--lift); font-weight: 700; line-height: 1.15; }
+.plaque .title { font-size: var(--fs-l); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* shrinks only when a narrow phone runs out of room */
+.plaque .ic { display: flex; }
+.plaque .ic .icon { height: 26px; }
+.plaque .right { white-space: nowrap; font-size: var(--fs-s); }
+.stars { color: var(--warn); white-space: nowrap; }
+.stars .off { color: var(--muted); }
+.fishtip { bottom: calc(var(--dial-y) + var(--dial-h) + 10px); width: max-content; max-width: min(90vw, 520px); }
+.fishtip.off { display: none; }
+.fishtip > span { display: block; }
+.fishtip.hot > span { background: var(--golden); }
+.captions-stack { bottom: calc(var(--tray) + 18px); }
+.touch .captions-stack:where(:not(:has(~ .fishdial))) { bottom: calc(var(--tray) + 96px); }
+.captions-stack:has(~ .fishdial) { bottom: calc(var(--dial-y) + var(--dial-h) + 110px); }
+.caption { padding: 4px 10px; margin-bottom: 6px; }
+.card { position: absolute; bottom: calc(max(50px, 3rem) + var(--bottom)); left: 50%; transform: translateX(-50%); width: min(560px, 94vw); max-height: 45vh; overflow: auto; display: flex; gap: 16px; align-items: safe center; padding: 20px; pointer-events: auto; }
+.card .specimen { display: grid; place-items: center; width: 30%; height: 144px; border-radius: 20px; background: var(--sky); }
+.specimen .icon { width: 95%; height: 100%; rotate: -10deg; }
+.card .row { font-weight: 800; margin-top: 8px; }
+.card .stamp { font-size: .875rem; }
+.card .title { overflow-wrap: anywhere; }
+.card .stars { font-size: .7em; }
+.card ~ .captions-stack { bottom: calc(45vh + 46px); }
+.touch .card ~ .captions-stack { bottom: calc(var(--tray) + 40vh + 104px); }
+#ui:has(.fishdial) { --dial-y: calc(var(--bottom) + max(60px, 3.75rem)); }
+
+.cat-dot { width: 24px; height: 22px; display: inline-block; flex: none; background: var(--ink);
+  clip-path: polygon(0 0, 30% 25%, 70% 25%, 100% 0, 100% 80%, 75% 100%, 25% 100%, 0 80%); }
+.cat-dot::after { content: ''; display: block; width: 4px; height: 4px; background: var(--golden); box-shadow: 10px 0 var(--golden); margin: 11px 5px; }
+/* Touch tray and action cluster are siblings, so a held Reel never moves between parents. */
+#touch { font-family: var(--font-head); position: absolute; inset: 0; overflow: hidden; }
+.course-pin { position: absolute; width: 30px; height: 30px; transform: translate(-50%,-50%); }
+.tbar, .tact, .tcorner { position: absolute; display: flex; align-items: center; gap: 8px; pointer-events: auto; touch-action: none; }
+.tbar { left: calc(var(--left) + 12px); bottom: max(23px,var(--bottom)); height: 73px; width: min(440px,calc(100% - 24px - var(--left) - var(--right))); border: var(--line); background: var(--milk); border-radius: 26px; box-shadow: var(--lift); gap: 0; padding: 0 4px; }
+.tb { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; min-width: 48px; min-height: 48px; touch-action: none; font: 800 .875rem/1.1 var(--font-body); text-align: center; }
+.tbar .tb { background: none; border: 0; box-shadow: none; flex: 1; min-width: 44px; height: 100%; }
+.tb.off { background: var(--divider); color: var(--muted); }
+.tbar .tb.off { background: transparent; }
+.tb .icon, .tglyph { width: 26px; height: 26px; }
+.tbadge { font: 800 .8125rem/1.1 var(--font-body); position: absolute; top: -7px; right: 0; min-width: 24px; height: 24px; padding: 2px; background: var(--lime); color: var(--ink); border: 2px solid var(--ink); border-radius: 20px; }
+.tact, .tcorner { right: calc(var(--right) + 16px); bottom: max(23px,var(--bottom)); }
+.tact { align-items: flex-end; }
+.tcorner.top { top: calc(var(--top) + 12px); bottom: auto; }
+.extras { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 9px; max-width: min(330px, 100vw - 135px); }
+.extras .tb { flex: 0 0 auto; min-width: 56px; max-width: 100px; min-height: 56px; border-radius: 18px; font-size: clamp(12px, .8125rem, 16px); }
+.tb.main { width: 84px; height: 84px; font: var(--verb); font-size: min(1.375rem,22px); }
+.tb.main .icon { width: 37px; height: 37px; }
+.tb:is(.main,.use,.fire):not(.off) { background: var(--lime); }
+.touch :is(.first-hint,.bait-tag,.gundeck,.gun-notes,.card .continue) { display: none; }
+.touch .prompt-world.first-hint { display: none; }
+.touch #ui { --tray: calc(93px + max(23px,var(--bottom))); }
+@media (max-width: 750px), (max-height: 550px) {
+
+  .seg { font-size: calc(1.125rem * var(--display)); padding: 4px 8px; min-height: 38px; gap: 6px; }
+  .seg .icon { width: 21px; height: 21px; }
+  .mini-bar { gap: 2px; }
+  .mini-bar i { width: 7px; height: 14px; border-width: 1px; }
+  .hud-left, .mini { top: calc(var(--top) + 13px); }
+  .hud-left { gap: 7px; max-width: calc(100% - 122px); }
+  .hud-left .chip { font-size: var(--fs-s); padding: 5px 10px; }
+  .mini { width: 86px; }
+  .mini .n { font-size: 12px; }
+  .wind { left: -24px; bottom: 0; }
+  .vane { width: 36px; height: 36px; }
+  .wind .pct { font-size: .8125rem; }
+  .day { font-size: min(1rem, 18px); bottom: -32px; padding: 4px 8px; gap: 4px; }
+  .mini .forecast { top: calc(100% + 40px); max-width: 120px; font-size: .8125rem; }
+  .region-title { top: 19%; }
+  .toasts { top: calc(var(--top) + 144px); max-width: 90%; }
+  .toasts.low { top: calc(var(--top) + 10px); }
+  .speech { bottom: calc(var(--tray) + 100px); max-height: 30vh; overflow-y: auto; }
+  /* on a narrow screen the words flow round a smaller face and the close button, not in a thin column beside them */
+  .speech.chip { display: block; }
+  .speech .face { float: left; width: 2.2em; height: 2.2em; margin: 0 8px 2px 0; }
+  .speech .x { float: right; margin: 0 0 2px 6px; }
+  .touch .plaque { max-width: var(--dial-w); padding: 4px 8px; gap: 4px; }
+  .touch .plaque .grow { display: none; }
+  .touch .plaque .right { margin-left: auto; }
+  .touch .plaque .title { font-size: 1rem; }
+  .card { padding: 12px; gap: 10px; max-height: 40vh; bottom: calc(var(--tray) + 100px); }
+  .card .specimen { width: 26%; height: 100px; }
+  .card .row { margin-top: 4px; }
+  #ui { --dial-w: min(214px,59vw); --dial-h: 126px; }
+}
+@media (max-width: 850px) and (orientation: portrait) {
+  .tact { bottom: var(--tray); }
+  .crew-call { top: 10px; }
+  .touch #touch { --tray: calc(93px + max(23px,var(--bottom))); }
+  .touch #ui:has(.fishdial) { --dial-x: 36%; --dial-y: calc(var(--tray) + 46px); }
+  .touch .fishtip { left: 50%; }
+  .touch .prompt-world { max-width: 84vw; }
+  .app:has(.toasts:not(:empty)) .hud-left :is(.share-chip,.sail-tip) { display: none; }
+  .app:has(.objective) .toasts:not(.low) { top: calc(var(--top) + 186px); }
+  .touch .hud-left > .chip { max-width: min(62vw, 330px); }
+  .touch .hud-left > .sail-tip { font-size: .875rem; }
+  .touch .floater { font: 750 .875rem/1.2 var(--font-body); }
+  /* the vane's rim colour already says how well the sails draw; the number beside it ran into the status bar */
+  .mini .wind .pct { display: none; }
+  .touch .tbar { left: 50%; transform: translateX(-50%); }
+  .touch .tbar .tl { font-size: min(.875rem, 3.6vw); }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .hud-left { max-width: 36vw; }
+  .tbar { width: 32vw; min-width: 280px; height: 62px; left: calc(var(--left) + 8px); padding-inline: 2px; }
+  .tbar .tb { font-size: min(.8125rem,1.35vw); }
+  .tact, .tbar { bottom: max(12px,var(--bottom)); }
+  .extras { max-width: 29vw; }
+  .extras .tb { min-width: 50px; }
+  .touch .captions-stack:where(:not(:has(~ .fishdial))) { bottom: max(8px,var(--bottom)); font-size: var(--fs-s); }
+  .touch .card ~ .captions-stack { top: 10px; bottom: auto; }
+  .toasts { top: calc(var(--top) + 10px); max-width: 43vw; left: 59%; }
+  .speech { bottom: 12px; left: 51%; width: 34vw; max-height: 43vh; padding: 8px; }
+  .fishtip { max-width: 35vw; bottom: calc(var(--dial-y) + var(--dial-h)); }
+  .fishtip > span { padding: 5px 8px; font-size: .9375rem; }
+  #ui:has(.fishdial) { --dial-y: calc(max(50px, 3rem) + var(--bottom)); --dial-w: 176px; --dial-h: 104px; }
+  .card { bottom: 24%; max-height: 64vh; width: min(460px,68vw); }
+  .touch .prompt-world { transform: translate(-50%,48px); max-width: 46vw; padding: 6px 10px; }
+  .touch .prompt-world.battle { transform: translate(-50%,20px); }
+  .touch .prompt-world.up { transform: translate(-50%, calc(-100% - 48px)); }
+}

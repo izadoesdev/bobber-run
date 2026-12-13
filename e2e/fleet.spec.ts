@@ -16,7 +16,7 @@ test('the fleet earns while you are away, up to its cap, and tells you on return
   await page.keyboard.press('Enter');
   await expect.poll(() => page.evaluate(() => window.BR.G.mode)).toBe('play');
   expect(await page.evaluate(() => Math.floor(window.BR.G.fleet.skiff.earned))).toBe(180);   // 18 a minute, 10 minutes' hold
-  await expect(page.locator('#ui')).toContainText('Your fleet brought in $180 while you were away');
+  await expect(page.locator('#ui')).toContainText('Fleet earned $180 away');
 });
 test('a quick reload earns nothing extra', async ({ page }) => {
   await sail(page);

@@ -55,7 +55,7 @@ export function tickRegions(): void {
   const up = t > openTier;
   openTier = t;
   if (!up) return;                                                   // a different save loaded
-  toast('New waters are open: sail out past the rough water', 'good'); sfx('fanfare', 0.6);
+  toast('Water’s calm. Sail beyond the rough patch.', 'good'); sfx('fanfare', 0.6);
   track('region_opened', { step: t, story_i: storyAt() });
   newWaters.at = G.t; newWaters.tier = t;
 }

@@ -1,4 +1,5 @@
 import type { JSX } from 'preact';
+import { useMemo } from 'preact/hooks';
 import { clamp, money, dirTo, W, H } from '../config';
 import { G, cap, hpMax, boatDef, isNight, dayNum, dayFrac, windAngle, sailEfficiency, lineMax, fishValue } from '../game';
 import { SPECIES, fmtKg } from '../econ';
@@ -7,34 +8,31 @@ import { featuredToday } from '../today';
 import { WX } from '../weather';
 import { SET } from '../settings';
 import { savePrefs } from '../prefs';
-import { currentQuest, questProgress } from '../story';
-import { guide, stepLine, tip, whereText, type Step } from '../game/guide';
+import { currentQuest, questProgress, speech } from '../story';
+import { currentNotice } from '../game/feedback';
+import { guide, markerTarget, stepLine, tip, whereText, type Step } from '../game/guide';
 import type { CatchCard as CatchCardState, FishLine, Point, Toast } from '../types';
-import { drawChart, nearestUncharted, terrainCache } from './chart';
+import { drawChart, nearestUncharted, terrainCache } from './compass';
 import { fishIcon } from './icons';
 import { SeaLayer } from './overlay';
 import { GunDeck } from './combat';
-import { ShareButton, ShareChip } from './share';
+import { ShareButton } from './share';
 import { clearWaypoint, sailToWaypoint, waypointMetres } from '../waypoint';
 import { courseTarget } from '../game/autopilot';
+import { hailer, threat } from '../game/pirates';
 import { openChart } from '../game/chart';
 import { SPOOL } from '../game/fishing';
-import { Bar, BaitTag, Canvas, Fish, Hint, Icon, Key, WX_ICON, cap1, clockText, keyed, type DrawFn } from './parts';
+import { CARD_HOLD } from '../game/sailing';
+import { BaitTag, Canvas, Fish, Icon, Key, WX_ICON, cap1, clockText, keyed, type DrawFn } from './parts';
 
 // stable keys so a toast keeps its element (and its fade) as older ones leave
 const toastIds = new WeakMap<Toast, number>();
 let toastN = 0;
 const TOAST_ICON: Partial<Record<Toast['kind'], string>> = { good: 'star', bad: 'warn' };
 
-const READING_SCREENS = new Set(['journal', 'map', 'log', 'ship']);
-
 export function Toasts({ low }: { low: boolean }) {
-  const reading = READING_SCREENS.has(G.mode);
-  const shown = G.toasts.filter(t => {
-    if (t.kind === 'bad') return true;
-    if (reading) return false;
-    return t.scope !== 'sailing' || (!low && !G.fish && !G.card);
-  }).slice(-2);
+  const notice = currentNotice(!!speech());
+  const shown = G.toasts.filter(t => t.kind === 'bad' || t === notice).slice(-2);
   return (
     <div class={'toasts' + (low ? ' low' : '')} role="status" aria-live="polite">
       {shown.map(t => {
@@ -42,7 +40,7 @@ export function Toasts({ low }: { low: boolean }) {
         const ic = TOAST_ICON[t.kind];
         return (
           <div key={toastIds.get(t)} class={`toast chip ${t.kind}` + (t.t < 0.4 ? ' fade' : '')}>
-            {ic && <Icon k={ic} size="s" />}<span>{t.s}</span>
+            {ic && <Icon k={ic} size="s" />}<span>{/\[[A-Z]+\]/.test(t.s) ? keyed(t.s) : t.s}</span>
           </div>
         );
       })}
@@ -56,45 +54,54 @@ function Captions() {
 
 // The status bar never changes shape: coins, hold and hull, always. Bait and chum belong to fishing, so they show
 // with the cast prompt by a school and on the fishing dial, not here.
+const segments = [0, 1, 2, 3, 4];
 function Status() {
-  const b = G.boat, cp = cap(), k = clamp(b.hp / hpMax(), 0, 1), full = G.hold.length >= cp;
-  return (
-    <div class="hud-bar chip">
-      <span class="seg"><Icon k="coin" size="s" /><span class="coins num">{money(G.coinsShown)}</span>
+  const cp = cap(), k = clamp(G.boat.hp / hpMax(), 0, 1), held = G.hold.length, gold = G.hold.some(f => f.gold);
+  const coins = Math.round(G.coinsShown);
+  return useMemo(() => (
+    <div class="hud-bar">
+      <span class="seg"><Icon k="coin" size="s" /><span class="coins num">{money(coins)}</span>
         {G.floaters.map((f, i) => <span key={i} class={'floater ' + f.kind}>{f.s}</span>)}</span>
-      <span class={'seg' + (full ? ' bad' : '')} title="Fish in your hold"><Icon k="hold" size="s" /><span class="num hold">{G.hold.length}/{cp}</span>{G.hold.some(f => f.gold) && <span class="gold">★</span>}</span>
-      <span class="seg" title="Hull"><Icon k="hull" size="s" /><span class="mini-bar"><Bar k={k} tone={k > 0.5 ? '' : k > 0.25 ? 'warn' : 'bad'} /></span></span>
+      <span class={'seg' + (held >= cp ? ' bad' : '')} title="Fish in your hold"><Icon k="hold" size="s" /><span class="num hold">{held}/{cp}</span>{gold && <span class="gold">★</span>}</span>
+      <span class="seg" title={`Hull · ${Math.ceil(k * 100)}%`}><Icon k="hull" size="s" /><span class="mini-bar" role="img" aria-label={`Hull ${Math.ceil(k * 100)}%`}>{segments.map(i => <i style={{ '--hp': `${clamp(k * 5 - i, 0, 1) * 100}%`, '--fill': k > .5 ? '#32c6a0' : k > .25 ? 'var(--golden)' : 'var(--coral)' }} />)}</span></span>
     </div>
-  );
+  ), [cp, k, held, gold, coins, G.floaters.length, G.floaters.at(-1)]);
 }
 
 // the minimap redraws whenever the boat has moved a tenth of a world unit or the clock a frame's worth (it used to step
 // at 10 Hz, which read as stutter: the whole map jumped a few pixels at a time), and when the waypoint moves
 const miniKey = (): string => { const b = G.boat; return `${Math.round(b.x * 10)},${Math.round(b.y * 10)},${Math.round(b.a * 100)},${Math.floor(G.t * 30)},${G.waypoint?.x},${G.waypoint?.y}`; };
+// The rose never turns. Keep these graduations out of the per-frame UI work.
+const rose = (
+  <svg viewBox="-50 -50 100 100">
+    {Array.from({ length: 16 }, (_, i) => i % 4 !== 0 && (
+      <path transform={`rotate(${22.5 * i})`} d={i % 2 ? 'M0-44v4' : 'M0-44v7'} stroke="#797293" stroke-width="2" stroke-linecap="round" />
+    ))}
+    <text x="40" class="cpt">E</text><text y="38" class="cpt">S</text><text x="-40" class="cpt">W</text>
+  </svg>
+);
+const openDial = () => { if (G.mode === 'play') openChart(); };
 /**
- * The compass, the default dial: north up, your heading, and on the rim a gold chevron toward the next step, the
+ * The compass, the default dial: north up, your heading, and on the rim a lime pointer toward the next step, the
  * white diamond of your waypoint and (with the sextant) a grey square toward the nearest uncharted place, the same
  * marks as the chart. The minimap setting swaps in the map.
  */
-function CompassFace({ target, un, onClick }: { target: Point | null; un: Point | null; onClick: () => void }) {
+function CompassFace({ target, un }: { target: Point | null; un: Point | null }) {
   // the face is drawn once; the heading and each rim mark are their own layer turned by CSS (see .compass .turn), so
   // a turning boat only moves layers (it redrew the compass, ring and shadow included, every degree it turned)
   const deg = (a: number) => `${Math.round(a * 180 / Math.PI)}deg`;
   const b = G.boat, at = (p: Point) => deg(Math.atan2(p.y - b.y, p.x - b.x)), far = (p: Point) => Math.hypot(p.x - b.x, p.y - b.y) > 20;
   const turn = (a: string, mark: JSX.Element) => <svg class="turn" viewBox="-50 -50 100 100" style={{ rotate: a }}>{mark}</svg>;
-  return (
-    <div class="compass" role="img" aria-label="Compass: open the sea chart (M)" onClick={onClick} data-track="compass-open">
-      <svg viewBox="-50 -50 100 100">
-        <circle r="47" fill="#1b2a33" fill-opacity="0.78" />
-        {Array.from({ length: 16 }, (_, i) => { const a = i * Math.PI / 8, r0 = i % 4 ? 42 : 37; return <line key={i} x1={Math.cos(a) * r0} y1={Math.sin(a) * r0} x2={Math.cos(a) * 46} y2={Math.sin(a) * 46} stroke="#f0d27a" stroke-opacity={i % 4 ? 0.35 : 0.8} stroke-width={i % 4 ? 1 : 2} />; })}
-        {([['E', 30, 0], ['S', 0, 30], ['W', -30, 0]] as const).map(([l, x, y]) => <text key={l} x={x} y={y} class="cpt">{l}</text>)}
-      </svg>
-      {turn(deg(b.a), <path d="M18 0 L-10 -7 L-5 0 L-10 7 Z" fill="#ff9a6b" stroke="#1b2a33" stroke-width="2" stroke-linejoin="round" />)}
-      {un && turn(at(un), <rect x="37" y="-3.5" width="7" height="7" fill="#b8c0c6" stroke="#1b2a33" stroke-width="1.5" />)}
-      {G.waypoint && far(G.waypoint) && turn(at(G.waypoint), <path d="M41 -5.5 L46.5 0 L41 5.5 L35.5 0 Z" fill="#e6efec" stroke="#1b2a33" stroke-width="1.5" />)}
-      {target && far(target) && turn(at(target), <path d="M48 0 L36 -8 L39 0 L36 8 Z" fill="#f0cf6a" stroke="#1b2a33" stroke-width="1.8" stroke-linejoin="round" />)}
+  const heading = deg(b.a), unknown = un && at(un), waypoint = G.waypoint && far(G.waypoint) && at(G.waypoint), next = target && far(target) && at(target);
+  return useMemo(() => (
+    <div class="compass" role="img" aria-label="Compass: open chart" onClick={openDial} data-track="compass-open">
+      {rose}
+      {turn(heading, <><path d="M28 0 -16 -12 -10 0 -16 12Z" fill="#ff604d" stroke="var(--ink)" stroke-linejoin="round" stroke-width="2.6" /><path d="M20 0 -11 -8 -7 0Z" fill="#ffaa7e" /></>)}
+      {unknown && turn(unknown, <rect x="48" y="-3.5" width="7" height="7" fill="#b8c0c6" stroke="#292345" stroke-width="1.5" />)}
+      {waypoint && turn(waypoint, <path d="M52 -5.5 L57.5 0 L52 5.5 L46.5 0 Z" fill="#fffefc" stroke="#292345" stroke-width="1.5" />)}
+      {next && turn(next, <path d="M58 0 L48 -7 L48 7 Z" fill="#d3f85a" stroke="#292345" stroke-width="1.8" stroke-linejoin="round" />)}
     </div>
-  );
+  ), [heading, unknown, waypoint, next]);
 }
 /**
  * World units across the minimap: three times the sea in view (it was a fixed 300, less than the view itself), so it
@@ -104,7 +111,7 @@ const miniSpan = (): number => clamp(Math.max(W, H) * 3, 1000, 4200);
 const miniTerrain = terrainCache();
 /** The dial top right: the compass, or the minimap if the player chose it; both open the chart. */
 function Minimap({ step }: { step: Step }) {
-  const un = G.up.sextant > 0 ? nearestUncharted() : null, target = SET.guide ? step.at ?? null : null;
+  const un = G.up.sextant > 0 ? nearestUncharted() : null, target = markerTarget(step);
   const draw: DrawFn = (ctx, w, h, dpr) => {
     const b = G.boat;
     drawChart(ctx, w, h, b.x, b.y, miniSpan() / w, { dpr, budget: 4, target, round: true, waypoint: G.waypoint, keep: miniTerrain });
@@ -112,10 +119,9 @@ function Minimap({ step }: { step: Step }) {
     // the nearest uncharted landmark: a grey square on the rim, like uncharted marks on the chart (arrows mean where you're headed)
     const a = Math.atan2(un.p.y - b.y, un.p.x - b.x), r = w / 2 - 5 * dpr, s = 3 * dpr;
     const x = w / 2 + Math.cos(a) * r, y = h / 2 + Math.sin(a) * r;
-    ctx.fillStyle = '#1b2a33'; ctx.fillRect(x - s - dpr, y - s - dpr, 2 * (s + dpr), 2 * (s + dpr));
+    ctx.fillStyle = '#292345'; ctx.fillRect(x - s - dpr, y - s - dpr, 2 * (s + dpr), 2 * (s + dpr));
     ctx.fillStyle = '#b8c0c6'; ctx.fillRect(x - s, y - s, 2 * s, 2 * s);
   };
-  const open = () => { if (G.mode === 'play') openChart(); };
   const night = isNight(), c = dayFrac();
   const sail = boatDef().prop === 'SAIL', eff = sail ? sailEfficiency() : 0;
   const wxIcon = WX.state === 'clear' && night ? 'moon' : WX_ICON[WX.state];
@@ -123,7 +129,7 @@ function Minimap({ step }: { step: Step }) {
   return (
     <div class="mini">
       <div class="ring">
-        {SET.minimap ? <Canvas draw={draw} when={miniKey} live onClick={open} title="Open the sea chart (M)" data-track="minimap-open" /> : <CompassFace target={target} un={un?.p ?? null} onClick={open} />}
+        {SET.minimap ? <Canvas draw={draw} when={miniKey} live onClick={openDial} title="Open chart" data-track="minimap-open" /> : <CompassFace target={target} un={un?.p ?? null} />}
         <span class="n">N</span>
         <div class={'wind' + (sail ? '' : ' quiet')} title={`${windWord()}${sail ? `, sails at ${Math.round(eff * 100)}%` : ''}`}>
           <WindVane sail={sail} eff={eff} />
@@ -142,24 +148,24 @@ const windWord = (): string => WX.wind < 0.1 ? 'Light breeze' : WX.wind < 0.35 ?
 function WindVane({ sail, eff }: { sail: boolean; eff: number }) {
   // in whole degrees and quarter units: the wind eases forever, and every hair it moved redrew the vane each frame
   const rel = Math.round((windAngle() - G.boat.a) * 180 / Math.PI), len = Math.round((7 + 6 * (0.35 + 0.65 * WX.wind)) * 4) / 4;
-  const rim = !sail ? '#8a949c' : eff > 0.9 ? '#9ad98f' : eff > 0.6 ? '#f2d36b' : '#ef8a72';
-  return (
-    <div class="vane" role="img" aria-label={`Wind ${windWord().toLowerCase()}${sail ? `, sails at ${Math.round(eff * 100)}%` : ''}`}>
+  const rim = !sail ? '#c7bdff' : eff > 0.9 ? '#87e9ca' : eff > 0.6 ? '#ffd957' : '#ff604d';
+  const label = `Wind ${windWord().toLowerCase()}${sail ? `, sails at ${Math.round(eff * 100)}%` : ''}`, streaks = WX.wind > 0.35;
+  return useMemo(() => (
+    <div class="vane" role="img" aria-label={label}>
       <svg viewBox="-20 -20 40 40">
-        <circle r="17" fill="#1b2a33" fill-opacity="0.55" stroke={rim} stroke-width={sail ? 2.6 : 1.4} />
-        <path d="M0 -8 L3 -3 L3 6 L0 8 L-3 6 L-3 -3 Z" fill="#d6c38c" stroke="#2a1f17" stroke-width="0.8" />
+        <circle r="18" fill={rim} stroke="#292345" stroke-width="2.4" />
       </svg>
       <svg class="turn" viewBox="-20 -20 40 40" style={{ rotate: `${rel}deg` }}>
-        {[-5, 5].slice(0, WX.wind > 0.35 ? 2 : 0).map(o => <line x1={o} y1={len - 2} x2={o} y2={-len + 6} stroke="#e6efec" stroke-opacity="0.45" stroke-width="1" />)}
-        <line x1="0" y1={len} x2="0" y2={-len + 2} stroke="#f6eedc" stroke-width="1.8" stroke-linecap="round" />
-        <path d={`M0 ${-len - 2} L4 ${-len + 4} L-4 ${-len + 4} Z`} fill="#f6eedc" />
+        {streaks && [-5, 5].map(o => <line x1={o} y1={len - 2} x2={o} y2={-len + 6} stroke="#292345" stroke-width="1" />)}
+        <line x1="0" y1={len} x2="0" y2={-len + 2} stroke="#292345" stroke-width="1.8" stroke-linecap="round" />
+        <path d={`M0 ${-len - 2} L4 ${-len + 4} L-4 ${-len + 4} Z`} fill="#292345" />
       </svg>
     </div>
-  );
+  ), [label, rim, rel, len, streaks]);
 }
 
 // line tension: colour plus position, tick marks, a pattern and a word, so it reads without colour
-// The fishing dial: a brass ship's instrument at the bottom, the same size from cast to landing, faded out when you
+// The fishing dial: a half float at the bottom, the same size from cast to landing, hidden when you
 // aren't fishing. In a fight its needle reads the strain on the line over green, amber and a painted red; the outer
 // rim fills gold as the fish comes in (red while it takes line back). At the bite the dial becomes the strike
 // window: a sweep running down, brightest while a strike would be perfect. A plaque under the needle names the fish
@@ -170,11 +176,17 @@ const pt = (r: number, v: number) => `${(r * Math.cos(ang(v))).toFixed(2)} ${(-r
 /** An annular slice of the dial from value a to b between radii r0 and r1. */
 const band = (a: number, b: number, r0 = R0, r1 = R1) => b <= a ? '' : `M${pt(r1, a)} A${r1} ${r1} 0 0 1 ${pt(r1, b)} L${pt(r0, b)} A${r0} ${r0} 0 0 0 ${pt(r0, a)} Z`;
 const ring = (a: number, b: number, r: number) => b <= a ? '' : `M${pt(r, a)} A${r} ${r} 0 0 1 ${pt(r, b)}`;
-let lastFish: FishLine | null = null;
+const ticks = Array.from({ length: 11 }, (_, k) => <path key={k} class={'tick' + (k % 5 ? '' : ' big')} d={`M${pt(R0 - (k % 5 ? 5 : 8), k / 10)} L${pt(R0 - 1, k / 10)}`} />);
+const dialBase = <>
+  <defs>
+    <pattern id="stop" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(35)">
+      <rect width="6" height="6" fill="#ff604d" /><path d="M1 0V6" stroke="#292345" stroke-width="1.4" />
+    </pattern>
+  </defs>
+  <path class="face" d="M-93 0 A93 93 0 0 1 93 0Z" />
+</>;
 function FishPanel() {
-  const live: FishLine | null = G.fish && G.mode === 'play' ? G.fish : null;
-  if (live) lastFish = live;
-  const f = live ?? lastFish;                                // as it fades out, the dial keeps showing the last fight
+  const f: FishLine | null = G.mode === 'play' ? G.fish : null;
   if (!f) return null;
   const sp = SPECIES[f.s.sp], lm = lineMax(), reel = f.st === 'reel', bite = f.st === 'bite', surge = reel && (f.cue ?? 0) > 0;
   const warn = reel && (surge || f.warn || f.jump || f.jumpWarn), red = clamp(f.redAt ?? 0.8 / lm, 0.56, 0.99);   // new captains get a later red
@@ -183,11 +195,12 @@ function FishPanel() {
   let face: JSX.Element;
   if (bite) {
     const [perfect, total] = f.win ?? [0.3, 1], left = SET.strike === 'auto' ? 1 : clamp(1 - f.t / total, 0, 1), cut = 1 - perfect / total, now = f.t < perfect;
-    needle = left; icon = <Icon k="warn" size="s" />; title = 'Bite!';
-    right = <><Key k=" " pad="A" /><span class={now ? 'gold' : 'good'}>{now ? 'Perfect' : 'Strike'}</span></>;
+    needle = left; icon = <Icon k="warn" size="s" />; title = SET.strike === 'auto' ? 'Auto strike' : 'Bite!';
+    right = <span class={now ? 'gold' : 'good'}>{now ? 'Perfect' : 'Good'}</span>;
     face = <>
       <path class="trk" d={band(0, 1)} />
       <path class="sweep" d={band(0, Math.min(left, cut))} /><path class="sweep perfect" d={band(cut, left)} />
+      <g transform={`translate(${pt(69, (cut + 1) / 2)})`}><path fill="#292345" d="M0-6L2-2 6-2 3 1 4 5 0 3-4 5-3 1-6-2-2-2Z" /></g>
       <path class="tick big" d={`M${pt(R0 - 4, cut)} L${pt(R1 + 3, cut)}`} />
     </>;
   } else if (reel) {
@@ -206,21 +219,26 @@ function FishPanel() {
     right = f.fakeT != null && G.t - f.fakeT < 0.7 ? <span class="bad">Not yet</span> : <BaitTag />;   // a fake-out dip costs time; otherwise the bait on the hook
     face = <path class="trk" d={band(0, 1)} />;
   }
-  const tip = live && G.prompt;
+  const strain = SET.reelAssist ? 'Easy reel' : warn || needle >= red ? 'Stop' : needle >= .55 ? 'Tight' : SET.reelToggle && f.reeling ? 'Reeling' : 'Reel';
+  const tip = SET.strike === 'auto' && bite ? null : G.prompt;
   return (
     <>
-      <div class={'fishtip' + (tip ? '' : ' off') + (live && (bite || warn) ? ' hot' : '')} aria-live="polite"><span>{tip ? keyed(tip) : ''}</span></div>
-      <div class={'fishdial' + (live ? '' : ' off') + (warn ? ' alert' : '') + (surge ? ' surge' : '') + (bite ? ' bite' : '') + (grace ? ' grace' : '') + (reel && f.stars === 3 ? ' q3' : '')} aria-hidden={!live}>
+      <div class={'fishtip' + (tip ? '' : ' off') + (bite || warn ? ' hot' : '')} aria-live="polite"><span>{tip ? keyed(tip) : ''}</span></div>
+      <div class={'fishdial' + (warn ? ' alert' : '') + (surge ? ' surge' : '') + (bite ? ' bite' : '') + (grace ? ' grace' : '') + (reel && f.stars === 3 ? ' q3' : '')}>
         <svg viewBox="-96 -96 192 104" class="dial">
-          <path class="bezel" d={band(0, 1, 80, 95)} />
-          <path class="face" d={`M-79 0 A79 79 0 0 1 79 0 Z`} />
+          {dialBase}
           {face}
-          {Array.from({ length: 11 }, (_, k) => <path key={k} class={'tick' + (k % 5 ? '' : ' big')} d={`M${pt(R0 - (k % 5 ? 5 : 8), k / 10)} L${pt(R0 - 1, k / 10)}`} />)}
+          {ticks}
+          {reel && <>
+            {[.25, .5, .75].map(k => <path class="tick" d={`M${pt(R0, .55 + k * (red - .55))} L${pt(R1, .55 + k * (red - .55))}`} />)}
+            <g transform={`translate(${pt(69, (1 + red) / 2)})`}><circle r="6" fill="#292345" /><path d="M-3 0H3" stroke="white" stroke-width="2" /></g>
+          </>}
           <g class="needle" style={{ transform: `rotate(${(needle * 180 - 90).toFixed(1)}deg)` }}>
-            <path d="M-2.6 0 L0 -70 L2.6 0 Z" /><circle class="hook" cy="-70" r="2.4" />
+            <path d="M-4 0 L0 -70 L4 0 Z" /><circle class="hook" cy="-70" r="2.4" />
           </g>
           <circle class="hub" r="8" /><circle class="hub-in" r="3.2" />
         </svg>
+        <div class="reading">{reel ? strain : <Icon k="float" />}</div>
         <div class="plaque"><span class="ic">{icon}</span><span class="title">{title}</span><span class="grow" /><span class="right">{right}</span></div>
       </div>
     </>
@@ -244,7 +262,7 @@ function EasyReelOffer() {
   if (!easyOffer || G.fish || SET.reelAssist) return null;
   return (
     <div class="chip easy-offer" role="status">
-      <Icon k="reel" size="s" /><span>Line snapped. Easy reel winds by itself and never snaps</span>
+      <Icon k="reel" size="s" /><span>Line snapped. Easy reel keeps it safe.</span>
       <button data-track="easy-reel-on" class="go" onClick={() => { SET.reelAssist = true; savePrefs(); easyOffer = false; }}>Turn on</button>
       <button data-track="easy-reel-no" class="x" aria-label="No thanks" onClick={() => { easyOffer = false; }}>×</button>
     </div>
@@ -255,37 +273,38 @@ function CatchCard({ c }: { c: CatchCardState }) {
   const f = c.fish, sp = SPECIES[f.sp], firstEver = G.stats.caught === 1 && !G.stats.sold;
   const worth = money(fishValue(f)), vr = f.variant ? VARIANTS[f.variant as VariantId]?.name : null;   // what the market pays: today's featured x2 and the variant included
   return (
-    <div class={'card paper' + (firstEver ? ' first' : '')}>
-      <Fish sp={f.sp} size="xl" />
+    <div class={'card' + (firstEver ? ' first' : '')}>
+      <div class="specimen"><Fish sp={f.sp} size="xl" /></div>
       <div class="grow">
         <div class={'title' + (sp.legend ? ' gold' : '')}>{vr && <span class="gold">{vr} </span>}{sp.name}{c.stars && <span class="stars" title={`${c.stars} of 3 stars`}> {'★'.repeat(c.stars)}<span class="off">{'★'.repeat(3 - c.stars)}</span></span>}</div>
         <div class="row">{fmtKg(f.kg)}{!firstEver && <span class="gold">{worth}</span>}</div>
         <div>
-          {c.first && <span class="stamp bad">New species</span>}
+          {c.first && <span class="stamp good">New species</span>}
           {c.record && <span class="stamp good">New best</span>}
           {f.trophy && <span class="stamp gold">Trophy</span>}
           {c.perfect && <span class="stamp sea">Perfect</span>}
           {f.gold && <span class="stamp gold">Golden</span>}
           {featuredToday(f.sp) && <span class="stamp good" title="Today's featured fish sell for double">×2 today</span>}
         </div>
-        {c.back && <div class="small gold">The one that got away! It broke your line on day {c.back.day}{c.back.lost > 1 ? `, ${c.back.lost} times,` : ''} and still has your hook</div>}
+        {c.back && <div class="small gold">Still carrying your hook from day {c.back.day}{c.back.lost > 1 ? `, ${c.back.lost} times,` : ''}</div>}
         {c.bonus && <div class="small gold">{c.bonus}</div>}
-        {firstEver && <div class="small">Your first catch! Worth about <span class="gold">{worth}</span> at the market</div>}
-        <ShareButton c={c} />
+        {firstEver && <div class="small">First catch · About <span class="gold">{worth}</span> at market</div>}
+        <div class="row wrap"><ShareButton c={c} /><button class="btn primary small-btn continue" disabled={c.t <= CARD_HOLD} onClick={() => G.pressed.add(' ')}>Continue<Key k=" " pad="A" /></button></div>
       </div>
     </div>
   );
 }
 
 // past the opening quests the objective folds to its icon and distance; it opens for a few seconds when it
-// changes, and on hover, and the journal (J) always has it in full
+// changes, and on hover, and the journal (J) always has it in full. While someone is speaking it stays folded: the
+// story line already says what to do next
 let shownText = '', changedAt = -99;
-function Objective({ step, prog }: { step: Step; prog?: string | null }) {
+function Objective({ step, prog, quiet }: { step: Step; prog?: string | null; quiet: boolean }) {
   if (step.text !== shownText) { shownText = step.text; changedAt = G.t; }
-  const open = (G.story?.i ?? 0) < 2 || G.t - changedAt < 8, w = whereText(step);
+  const open = !quiet && ((G.story?.i ?? 0) < 2 || G.t - changedAt < 8), w = whereText(step);
   return (
     <button data-track="objective" class={'chip objective' + (open ? '' : ' folded')} onClick={() => { G.journalBack = 'play'; G.mode = 'journal'; }}
-      title="Open the journal (J)" aria-label={stepLine(step)}>
+      title="Open journal" aria-label={stepLine(step)}>
       <span class="obj-full"><NextLine step={step} prog={prog} /></span>
       <span class="obj-short row"><Icon k={step.icon} size="s" />{w ? <span class="gold">{w.split(' ').slice(0, 2).join(' ')}</span> : prog}</span>
     </button>
@@ -320,7 +339,7 @@ function Tip() {
   const t = tip();
   if (!t) return null;
   return (
-    <div class="chip" role="status" style={{ fontSize: '0.85em', maxWidth: '22em', whiteSpace: 'normal', borderColor: 'rgba(143,184,216,0.7)', opacity: t.fade ? 0 : 1, transition: 'opacity 0.6s' }}>
+    <div class={'chip sail-tip small' + (t.fade ? ' fade' : '')} role="status">
       <Icon k="map" size="s" /><span>{keyed(t.text)}</span>
     </div>
   );
@@ -340,7 +359,7 @@ function Fishing() {
 export function Hud() {
   if (!SET.hud) return <div><Fishing /></div>;
   const quest = currentQuest(), step = guide(), pr = quest && questProgress(quest);
-  const sailing = !G.fish && !G.card;
+  const sailing = !G.fish && !G.card && G.mode === 'play' && !threat() && !hailer();
   // a waypoint the player set takes over the on-screen arrow from the guide
   const wp: Step | null = G.waypoint ? { text: 'Waypoint', at: G.waypoint, icon: 'map', near: 25 } : null;
   return (
@@ -348,7 +367,7 @@ export function Hud() {
       <SeaLayer step={step} wp={wp} />
       <div class="hud-left">
         <Status />
-        {sailing && G.stats.caught > 0 && <Objective step={step} prog={pr && pr.want > 1 ? `${pr.have}/${pr.want}` : null} />}
+        {sailing && G.stats.caught > 0 && <Objective step={step} prog={pr && pr.want > 1 ? `${pr.have}/${pr.want}` : null} quiet={!!speech()} />}
         {wp && <WaypointChip />}
         {G.active.length > 0 && (
           <div class="chip contracts small">
@@ -356,17 +375,12 @@ export function Hud() {
               return <span class={n >= c.n ? 'good' : ''}><Fish sp={c.sp} size="s" />{n}/{c.n}</span>; })}
           </div>
         )}
-        <Tip />
-        <ShareChip />
+        {sailing && <Tip />}
         <EasyReelOffer />
       </div>
       <Minimap step={step} />
       <GunDeck />
       <Fishing />
-      {G.stats.caught === 1 && sailing && <div class="hints">
-        <Hint k="Tab" pad="View">Ship</Hint><Hint k="m" pad="Y">Chart</Hint><Hint k="l" pad="LB">Log</Hint>
-        <Hint k="Escape" pad="Start">Menu</Hint>{G.pet && <Hint k="p">Pet</Hint>}
-      </div>}
     </div>
   );
 }

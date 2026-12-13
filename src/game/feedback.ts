@@ -17,6 +17,19 @@ export function toast(s: string, kind: ToastKind = 'info', scope?: Toast['scope'
   if (G.toasts.length > 3) G.toasts.shift();
 }
 
+// The HUD and clock agree on which notice gets its turn. Warnings run independently.
+const READING_SCREENS = new Set(['journal', 'map', 'log', 'ship', 'talk']);
+export function currentNotice(talking: boolean): Toast | undefined {
+  if (talking || READING_SCREENS.has(G.mode)) return;
+  const sailing = (G.mode === 'play' || G.mode === 'sunk') && !G.fish && !G.card;
+  let notice: Toast | undefined, warnings = 0;
+  for (const t of G.toasts) {
+    if (t.kind === 'bad') warnings++;
+    else if (!notice && (t.scope !== 'sailing' || sailing)) notice = t;
+  }
+  return warnings < 2 ? notice : undefined;
+}
+
 export function spawn(o: ParticleSpec): void {
   G.parts.push(Object.assign(o, { max: o.life }));
 }
@@ -43,4 +56,4 @@ export function addCoins(n: number): void {
 }
 /** Mark a shop row as just bought, so the UI can flash it. */
 export const markBought = (id: string): void => { G.bought = { id, t: G.t }; };
-export const tooPoor = (cost: number): void => toast(`You need $${cost - G.coins} more`, 'bad');
+export const tooPoor = (cost: number): void => toast(`Short by $${cost - G.coins}.`, 'bad');

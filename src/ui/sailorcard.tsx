@@ -1,14 +1,26 @@
 // Click (or tap) another sailor's boat for a small card: wave, chat to them, follow them, or mute them.
 // Following keeps re-aiming the autopilot at a spot just behind their boat; steering yourself, setting your own
 // course, or a fish on the line ends it.
-import { G } from '../game';
+import { useLayoutEffect } from 'preact/hooks';
+import { G, toast } from '../game';
 import { BOATS } from '../econ';
 import { ONLINE, isMuted, toggleMute } from '../online';
-import { sendEmote } from '../net';
+import { NET, sendEmote } from '../net';
 import { setCourse, dropCourse, courseTarget } from '../game/autopilot';
 import { onBoatClick } from './touch';
-import { openChatWith } from './chat';
 import { track } from '../analytics';
+import { loadChat } from './chatLoader';
+
+async function chatWith(uid: string): Promise<void> {
+  const chat = await loadChat().catch(() => null);
+  if (cardUid !== uid) return;
+  const s = sailor(uid);
+  if (G.mode !== 'play' || !s) { cardUid = null; return; }
+  if (!chat) { toast('Chat didn’t load. Select Chat to retry.', 'bad'); return; }
+  if (!NET.authed) { toast('Reconnect to chat.', 'bad'); return; }
+  chat.openChatWith(`@${s.name} `);
+  cardUid = null;
+}
 
 const BEHIND = 28, LEAD_S = 1.2, FOLLOW_EVERY_MS = 300;
 let cardUid: string | null = null, following: string | null = null, aim: { x: number; y: number } | null = null, timer = 0;
@@ -45,6 +57,8 @@ addEventListener('keydown', e => {
 });
 
 export function SailorCard() {
+  // Leaving play cancels the selection even if we return before chat finishes loading.
+  useLayoutEffect(() => () => { cardUid = null; }, []);
   const s = sailor(cardUid);
   if (!s) { if (cardUid) cardUid = null; return following ? <p class="follow-chip">Following a sailor <button data-track="follow-stop" class="btn small-btn" onClick={stopFollowing}>Stop</button></p> : null; }
   const boat = BOATS.find(b => b.id === s.id)?.name ?? 'boat', d = Math.round(Math.hypot(s.x - G.boat.x, s.y - G.boat.y) / 10);
@@ -55,7 +69,7 @@ export function SailorCard() {
         <button data-track="sailor-close" class="btn small-btn" aria-label="Close" onClick={() => { cardUid = null; }}>×</button></header>
       <div class="row">
         <button data-track="sailor-wave" class="btn" onClick={() => { sendEmote(0); cardUid = null; }}>Wave</button>
-        <button data-track="sailor-chat" class="btn" onClick={() => { openChatWith(`@${s.name} `); cardUid = null; }}>Chat</button>
+        <button data-track="sailor-chat" class="btn" onClick={() => void chatWith(s.uid)}>Chat</button>
         <button data-track="sailor-follow" class="btn" onClick={() => { if (isFollowed) stopFollowing(); else follow(s.uid); cardUid = null; }}>{isFollowed ? 'Stop following' : 'Follow'}</button>
         <button data-track="sailor-mute" class="btn" onClick={() => { toggleMute(s.name); }}>{muted ? 'Unmute' : 'Mute'}</button>
       </div>

@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import { G } from '../game/state';
 import { money } from '../config';
 import { heightAt, regionSite, type RegionSite } from '../world';
@@ -28,26 +29,33 @@ export function Stories() {
   return (
     <section class="stories" aria-label="Optional stories">
       <h2>Optional stories</h2>
-      <p class="muted small">Exploring adds stories here. Start one when you want a side quest. Pause any time without losing progress.</p>
+      <p class="muted small">Visit new shores to find stories. Pause one any time and keep your progress.</p>
       {GROUPS.map(({ status, label }) => {
         const rows = entries.filter(e => e.status === status);
-        return rows.length > 0 && <details class="story-group" key={status} open={status === 'active'}>
-          <summary>{label} <span class="muted">({rows.length})</span></summary>
-          {rows.map(entry => <StoryCard key={entry.pack.id} entry={entry} />)}
-        </details>;
+        return rows.length > 0 && <StoryGroup key={status} label={label} rows={rows} active={status === 'active'} />;
       })}
     </section>
   );
 }
 
-function StoryCard({ entry }: { entry: StoryEntry }) {
+// Keep the text and nested details mounted for find and scroll restoration,
+// but don't build voxel portraits behind closed disclosures.
+function StoryGroup({ label, rows, active }: { label: string; rows: StoryEntry[]; active: boolean }) {
+  const [portraits, showPortraits] = useState(active);
+  return <details class="story-group" open={active} onToggle={e => { if (e.currentTarget.open) showPortraits(true); }}>
+    <summary onClick={() => showPortraits(true)}>{label} <span class="muted">({rows.length})</span></summary>
+    {rows.map(entry => <StoryCard key={entry.pack.id} entry={entry} portraits={portraits} />)}
+  </details>;
+}
+
+function StoryCard({ entry, portraits }: { entry: StoryEntry; portraits: boolean }) {
   const { pack, quest, status, have, want, completed } = entry;
   const who = pack.characters.find(c => c.id === quest?.by) ?? pack.characters[0];
   const reward = quest && rewardText(quest.reward);
   return (
     <article class="story-entry" data-story={pack.id}>
       <header class="row">
-        <Face name={who.name} role={who.role} size="s" />
+        {portraits && <Face name={who.name} role={who.role} size="s" />}
         <div class="grow"><b>{pack.name}</b><div class="sub">{who.name} · {who.role}</div></div>
         <span class={'stamp' + (status === 'active' ? ' gold' : '')}>{STATUS[status]}</span>
       </header>

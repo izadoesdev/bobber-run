@@ -3,7 +3,6 @@
 // with an input; Esc, the close button or clicking away shuts it. Settings > Chat messages can keep the log out of
 // sight (bubbles over boats only) or turn chat off. The relay filters every line before anyone sees it, so blocked
 // words arrive as ###. Click a name in the open log to mute that sailor on this device.
-import '../../styles/chat.css';
 import { G } from '../game';
 import { SET } from '../prefs';
 import { ONLINE, toggleMute, type ChatLine } from '../online';
@@ -64,7 +63,7 @@ function invite(): void {
   const name = NET.profile?.name;
   if (!name) return;
   const link = `${location.origin}/?sail=${encodeURIComponent(name)}`;
-  navigator.clipboard?.writeText(link).then(() => { ONLINE.note = 'Invite link copied. Anyone who opens it sails to you'; track('invite_copied', {}); },
+  navigator.clipboard?.writeText(link).then(() => { ONLINE.note = 'Link copied. Friends can sail to you.'; track('invite_copied', {}); },
     () => { ONLINE.note = link; });                                        // no clipboard: show it to copy by hand
 }
 
@@ -83,26 +82,26 @@ export function Chat() {
   if (G.mode !== 'play' || !NET.on) return null;
   const now = Date.now(), live = relayLive() && canChat();
   // collapsed: the last few lines while they're fresh, fading out; nothing at all with the log hidden
-  const recent = open || SET.chat !== 'show' ? [] : ONLINE.log.filter(l => now - l.at < FADE_MS).slice(-3);
+  const recent = open || G.fish || G.card || SET.chat !== 'show' ? [] : ONLINE.log.filter(l => now - l.at < FADE_MS).slice(-3);
   return (
-    <div class={'chat' + (open ? ' open' : '')}>
+    <div class={'chat' + (open ? ' open' : '') + (G.fish || G.card ? ' fishing' : '')}>
       {open ? (
         <div class="chat-panel">
           <header>
             <b>Chat</b>
-            <span class="muted">{ONLINE.roster.length ? `In your sea: ${ONLINE.roster.join(', ')}` : onlineText()}</span>
+            <span class="muted">{ONLINE.roster.length ? `Nearby: ${ONLINE.roster.join(', ')}` : onlineText()}</span>
             {NET.profile?.chosen && <button data-track="chat-invite" class="btn small-btn" onPointerDown={e => e.preventDefault()} onClick={invite}>Invite</button>}
             <button data-track="chat-close" class="chat-x" aria-label="Close chat" onPointerDown={e => e.preventDefault()} onClick={closeChat}>×</button>
           </header>
           <div class="chat-log" ref={el => followLog(el)}>{ONLINE.log.slice(-12).map(l => <Line key={`${l.id}${l.at}`} l={l} live />)}</div>
           {ONLINE.note && <p class="chat-note" onClick={() => { ONLINE.note = null; }}>{ONLINE.note}</p>}
           {relayLive()
-            ? <input class="chat-input" maxlength={MAX_LEN} value={draft} placeholder="Say something. Enter sends, Esc closes"
+            ? <input class="chat-input" maxlength={MAX_LEN} value={draft} placeholder="Enter to send · Esc to close"
                 ref={el => { if (el && focusNext) { focusNext = false; el.focus(); } }}
                 onInput={e => { draft = e.currentTarget.value; }}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); send(); } else if (e.key === 'Escape') closeChat(); }}
                 onBlur={closeChat} />
-            : <p class="chat-note">Chat needs the realtime server, which isn't connected right now</p>}
+            : <p class="chat-note">Chat offline. Reconnect to send a message.</p>}
         </div>
       ) : (
         <div class="chat-float" aria-live="polite">

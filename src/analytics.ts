@@ -88,22 +88,42 @@ type Events = {
 export const bucket = (n: number): string =>
   n <= 0 ? '0' : n < 10 ? '1-9' : n < 100 ? '10-99' : n < 1000 ? '100-999' : n < 10_000 ? '1k-9k' : n < 100_000 ? '10k-99k' : '100k+';
 
-let started = false, profiled = false;
+let started = false, replaying = false, profiled = false;
 export function initAnalytics(): void {
+  if (!ON) return;
+  // The SDK queues calls (including global properties) until the tracker arrives, in their original order. The small
+  // tracker loads at once, at low priority, so a visit that ends while the first sea is still being built still
+  // counts; only the larger session replay waits for the first frame.
+  setGlobalProperties({ build: __BUILD__ });
+  loadTracker();
+  setTimeout(loadReplay, 5000); // also cover a failed launch that never draws a frame
+}
+export function afterFirstFrame(): void {
+  if (!ON || replaying) return;
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(loadReplay, { timeout: 500 });
+  else setTimeout(loadReplay, 0);
+}
+function loadTracker(): void {
   if (!ON || started || typeof document === 'undefined' || isScriptInjected()) return;
   started = true;
-  document.head.appendChild(createScript({
+  const tracker = createScript({
     clientId: CLIENT_ID,
     trackWebVitals: true, trackErrors: true, trackInteractions: true, trackOutgoingLinks: true, trackAttributes: true, trackHashChanges: true,
     enableBatching: true, enableRetries: true, samplingRate: 1,
-  }));
-  // Session replay of the page around the game (pointer, clicks, menus), with all text and input masked.
-  // The game canvas is not recorded. Recording starts at the player's first input.
+  });
+  tracker.fetchPriority = 'low';
+  document.head.appendChild(tracker);
+}
+// Session replay of the page around the game (pointer, clicks, menus), with all text and input masked.
+// The game canvas is not recorded. Recording starts at the player's first input.
+function loadReplay(): void {
+  if (!ON || replaying || typeof document === 'undefined') return;
+  replaying = true;
   const replay = document.createElement('script');
   replay.src = 'https://cdn.databuddy.cc/replay.js?v=2';
   replay.dataset.clientId = CLIENT_ID;
+  replay.fetchPriority = 'low';
   document.head.appendChild(replay);
-  setGlobalProperties({ build: __BUILD__ });
 }
 
 export function track<K extends keyof Events>(name: K, props: Events[K]): void {
@@ -111,7 +131,7 @@ export function track<K extends keyof Events>(name: K, props: Events[K]): void {
 }
 /** A game failure worth seeing in Databuddy's error view; `kind` is a fixed label, never a raw message with user data. */
 export function trackFailure(kind: string, props: Record<string, string | number | boolean> = {}): void {
-  if (ON) dbTrackError(kind, props);
+  if (ON) { loadTracker(); dbTrackError(kind, props); }
 }
 /** Properties every later event carries (merged into what is already set). */
 export function setContext(ctx: { online: boolean; account: 'guest' | 'email' | 'offline'; pixel_style: string; boat: string }): void {
@@ -131,5 +151,5 @@ export function forgetAccount(): void {
 }
 /** Send anything queued now (before the page goes away). */
 export function flushAnalytics(): void {
-  if (ON) void flush();
+  if (ON) { loadTracker(); void flush(); }
 }

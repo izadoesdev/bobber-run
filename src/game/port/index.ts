@@ -1,7 +1,7 @@
 // Ports: one row of tabs, each a single list grouped under section headers. Every row says what it costs, whether it
 // can be bought, and if not, why. This file holds the tabs, the inn, the ferry, the islands list, docking and the
 // menu's keys; the market, contracts, shop, fleet office and harbour live beside it.
-import { homePort, claimableNear, claimableAt, poisNear } from '../../world';
+import { homePort, claimableNear, claimableAt, surveyCoves } from '../../world';
 import { ISLANDS, REALM, realmTitle, watchExtra, islandPrice } from '../../islands';
 import { SPECIES } from '../../econ';
 import { sfx } from '../../audio';
@@ -34,32 +34,52 @@ const isDaytime = (c: number): boolean => c > 0.04 && c < 0.58;
 function rest(): void {
   const day = isDaytime(dayFrac());
   atClock(day ? 0.6 : 0.06);
-  sfx('select'); toast(day ? 'You rest at the inn until dusk' : 'You sleep at the inn until morning'); saveGame();
+  sfx('select'); toast(day ? 'Rested until dusk.' : 'Rested until dawn.'); saveGame();
 }
 function innItem(items: Rows): void {
   const day = isDaytime(dayFrac());
   items.push({
-    kind: 'rest', icon: day ? 'lantern' : 'sun', label: day ? 'Rest until dusk' : 'Sleep until morning', sub: day ? 'Night fish come out after dark' : 'Day fish return at dawn',
+    kind: 'rest', icon: day ? 'lantern' : 'sun', label: day ? 'Rest until dusk' : 'Rest until dawn', sub: day ? 'Night fish come out' : 'Day fish return',
     right: 'Free', ok: true, action: 'Rest', act: rest,
-    what: day ? 'Skip ahead to dusk. Squid, herring, crabs and other night fish only bite after dark.' : 'Sleep until first light, when the day fish return.',
+    what: day ? 'Skip ahead to dusk. Squid, herring and crabs bite after dark.' : 'Day fish return at first light.',
   });
 }
 
 /** What a round costs, and how far the sailors' talk of pirate coves reaches. */
 const ROUND = 20, HEARSAY = 4500;
+const harbourCoves = new WeakMap<Port, { coves: Cove[]; survey: Generator<Cove | undefined> | null }>();
+// Survey one potential cove per frame on approach. An immediate landing
+// (including a ferry) finishes synchronously so the offer is never partial.
+export function portCoves(p: Port, approach = false): Cove[] {
+  let entry = harbourCoves.get(p);
+  if (!entry) {
+    entry = { coves: [], survey: surveyCoves(p.x, p.y, HEARSAY) };
+    harbourCoves.set(p, entry);
+  }
+  const { coves } = entry;
+  while (entry.survey) {
+    const { done, value } = entry.survey.next();
+    if (done) {
+      entry.survey = null;
+      coves.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+    } else if (value) coves.push(value);
+    if (approach) break;
+  }
+  return coves;
+}
 /** Word on the quay: buy the sailors a round and hear of the nearest pirate cove you haven't charted: where it lies,
  *  the ships it keeps, and whether they'll take a tribute or give no quarter. It goes on your chart. */
 function rumourItem(p: Port, items: Rows): void {
-  const coves = poisNear(p.x, p.y, HEARSAY).filter((q): q is Cove => q.type === 'cove').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+  const coves = portCoves(p);
   const c = coves.find(q => !G.found.has(q.id));
   if (!c) {
-    items.push({ kind: 'note', icon: 'anchor', label: 'Word on the quay', sub: coves.length ? 'The sailors here know no pirate cove you haven\'t charted' : 'The sailors here say these are quiet waters, no pirates for leagues', ok: false, why: 'Nothing new to hear', act: deny });
+    items.push({ kind: 'note', icon: 'anchor', label: 'Word on the quay', sub: coves.length ? 'All nearby pirate coves are on your chart.' : 'No pirates sighted nearby.', ok: false, why: 'Nothing new to hear', act: deny });
     return;
   }
   const where = `${Math.round(Math.hypot(c.x - p.x, c.y - p.y) / 10)} m ${dirTo(p.x, p.y, c.x, c.y)}`, word = coveWord(c);
   items.push({
-    kind: 'rumour', icon: 'lantern', label: 'Word on the quay', sub: 'Buy the sailors a round and hear where pirates lie', right: money(ROUND), ok: G.coins >= ROUND, why: short(ROUND),
-    action: 'Buy a round', what: 'Sailors talk over a drink: where a pirate cove lies, the ships it keeps, and whether its captains take a tribute or give no quarter. It goes on your chart.',
+    kind: 'rumour', icon: 'lantern', label: 'Word on the quay', sub: 'Where pirates hide', right: money(ROUND), ok: G.coins >= ROUND, why: short(ROUND),
+    action: 'Buy a round', what: 'Buy a round to mark a cove on your chart. Learn which ships sail there and whether they take tribute.',
     act: () => {
       if (!spend(ROUND)) return;
       G.found.add(c.id);
@@ -86,18 +106,18 @@ function ferry(from: Port, to: Port): void {
   G.clock += Math.hypot(from.x - to.x, from.y - to.y) / 6;     // the trip still takes time
   placeAtPort(to);
   G.menu = { port: to, tab: 0, sel: 1 }; G.lastPort = to.id;
-  sfx('dock'); toast(`You took the ferry to ${to.name}`); saveGame();
+  sfx('dock'); toast(`Ferry arrived at ${to.name}`); saveGame();
 }
 function ferryItems(p: Port, items: Rows): void {
   header(items, 'ROUTES');
   const dist = (q: Port): number => Math.hypot(q.x - p.x, q.y - p.y);
   const ports = chartedPorts(p.id).sort((a, b) => dist(a) - dist(b)).slice(0, 8);
-  if (!ports.length) items.push({ kind: 'note', icon: 'map', label: 'No routes yet', sub: 'Find other ports to open ferry routes', ok: false, why: 'Sail out and discover another port first', act: deny });
+  if (!ports.length) items.push({ kind: 'note', icon: 'map', label: 'No routes yet', sub: 'Sail close to another port to chart it.', ok: false, why: 'Chart another port to open a route.', act: deny });
   for (const q of ports) {
     const cost = ferryCost(p, q), fare = fareBetween(p, q);
     items.push({
       kind: 'ferry', q, icon: 'map', label: q.name, sub: `${Math.round(dist(q) / 10)} m ${dirTo(p.x, p.y, q.x, q.y)}${q.shipyard ? ' · shipyard' : ''}${fare ? ` · sail there for ${money(fare)} in fares` : ''}`, cost, right: money(cost), ok: G.coins >= cost, why: short(cost),
-      action: 'Travel', act: () => ferry(p, q), what: 'Travel there at once instead of sailing. The time of day still moves on as if you had sailed.',
+      action: 'Travel', act: () => ferry(p, q), what: 'Arrive at once. The clock advances by the sailing time.',
     });
   }
 }
@@ -164,13 +184,13 @@ export function dock(p: Port): void {
   G.mode = 'port';
   G.menu = { tab: 0, sel: 1, port: p };
   G.lastPort = p.id; G.fish = null;
-  if (from && fare > 0) { addCoins(fare); toast(`Your passengers go ashore at ${p.name} from ${from.name}: fares of ${money(fare)}`, 'good'); }
+  if (from && fare > 0) { addCoins(fare); toast(`${from.name} to ${p.name}: +${money(fare)} fares`, 'good'); }
   const b = G.boat;
   b.vx = b.vy = b.w = b.helm = b.thr = 0;
   sfx('dock');
   track('port_docked', { port: p.name, home: p.id === homePort().id });
   harbourGift(p);
-  if (G.active.some(c => c.to === p.id && have(c.sp) >= c.n)) toast('You can deliver a contract here', 'good');
+  if (G.active.some(c => c.to === p.id && have(c.sp) >= c.n)) toast('Contract ready to deliver here.', 'good');
   // the very first time you dock with fish, the harbour buys them on the spot: one less thing to learn
   if (!G.stats.sold && saleValue(p).n > 0 && !G.hold.some(f => SPECIES[f.sp].legend)) { sell(p); celebrate(); }
   saveGame();
