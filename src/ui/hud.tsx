@@ -9,6 +9,7 @@ import { WX } from '../weather';
 import { SET } from '../settings';
 import { savePrefs } from '../prefs';
 import { currentQuest, questProgress, speech } from '../story';
+import { currentNotice } from '../game/feedback';
 import { guide, markerTarget, stepLine, tip, whereText, type Step } from '../game/guide';
 import type { CatchCard as CatchCardState, FishLine, Point, Toast } from '../types';
 import { drawChart, nearestUncharted, terrainCache } from './compass';
@@ -29,18 +30,9 @@ const toastIds = new WeakMap<Toast, number>();
 let toastN = 0;
 const TOAST_ICON: Partial<Record<Toast['kind'], string>> = { good: 'star', bad: 'warn' };
 
-const READING_SCREENS = new Set(['journal', 'map', 'log', 'ship']);
-
 export function Toasts({ low }: { low: boolean }) {
-  // warnings show at once; other notices one at a time, oldest first (feedback.ts gives a later one time to wait), and
-  // none over the reading screens or a story line, which says more than a toast would
-  const reading = READING_SCREENS.has(G.mode), talking = G.mode === 'play' && !!speech();
-  let one = false;
-  const shown = G.toasts.filter(t => {
-    if (t.kind === 'bad') return true;
-    if (one || reading || talking || (t.scope === 'sailing' && (low || !!G.fish || !!G.card))) return false;
-    return one = true;
-  }).slice(-2);
+  const notice = currentNotice(!!speech());
+  const shown = G.toasts.filter(t => t.kind === 'bad' || t === notice).slice(-2);
   return (
     <div class={'toasts' + (low ? ' low' : '')} role="status" aria-live="polite">
       {shown.map(t => {

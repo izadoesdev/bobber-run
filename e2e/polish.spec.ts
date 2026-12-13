@@ -13,6 +13,27 @@ test('repeating a notice does not crowd out a warning or extend its lifetime', a
   expect(result).toEqual([{ s: 'Repair your hull', kind: 'bad', t: 2.8 }, { s: 'Nothing to collect', kind: 'info', t: 1 }]);
 });
 
+test('evicted notices leave no delay, and dialogue preserves a completion reward', async ({ page }) => {
+  await sail(page);
+  const next = await page.evaluate(() => {
+    const { G, GAME, sim } = window.BR;
+    for (let i = 0; i < 40; i++) sim(0.1);
+    G.toasts = [];
+    for (const upgrade of ['One', 'Two', 'Three', 'Four']) GAME.toast(upgrade);
+    for (let i = 0; i < 30; i++) sim(0.1);
+    const first = G.toasts[0].s;
+    G.toasts = [];
+    G.stats.caught++;
+    for (let i = 0; i < 40; i++) sim(0.1);
+    return first;
+  });
+  expect(next).toBe('Three');
+  await expect(page.locator('.speech')).toBeVisible();
+  await expect(page.locator('.toasts')).not.toContainText('First cast complete');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.toasts')).toContainText('First cast complete');
+});
+
 test('Escape dismisses a story note without pausing, then pauses normally', async ({ page }) => {
   await sail(page);
   await page.evaluate(() => {

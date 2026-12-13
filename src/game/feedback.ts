@@ -13,12 +13,21 @@ setCaptionHook((s: string) => { if (SET.captions) caption(s); });
 
 export function toast(s: string, kind: ToastKind = 'info', scope?: Toast['scope']): void {
   if (G.toasts.some(t => t.s === s && t.kind === kind && t.scope === scope)) return;
-  // notices take turns (the HUD shows one at a time): one that comes while others are up waits for them, then has its
-  // own few seconds; warnings never wait
-  let wait = 0;
-  if (kind !== 'bad') for (const t of G.toasts) if (t.kind !== 'bad') wait = Math.max(wait, t.t);
-  G.toasts.push({ s, kind, t: 2.8 + wait, ...(scope ? { scope } : {}) });
+  G.toasts.push({ s, kind, t: 2.8, ...(scope ? { scope } : {}) });
   if (G.toasts.length > 3) G.toasts.shift();
+}
+
+// The HUD and clock agree on which notice gets its turn. Warnings run independently.
+const READING_SCREENS = new Set(['journal', 'map', 'log', 'ship']);
+export function currentNotice(talking: boolean): Toast | undefined {
+  if (talking || READING_SCREENS.has(G.mode)) return;
+  const sailing = (G.mode === 'play' || G.mode === 'sunk') && !G.fish && !G.card;
+  let notice: Toast | undefined, warnings = 0;
+  for (const t of G.toasts) {
+    if (t.kind === 'bad') warnings++;
+    else if (!notice && (t.scope !== 'sailing' || sailing)) notice = t;
+  }
+  return warnings < 2 ? notice : undefined;
 }
 
 export function spawn(o: ParticleSpec): void {

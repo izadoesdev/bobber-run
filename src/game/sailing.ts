@@ -12,7 +12,8 @@ import { FUNNEL, hasOars } from '../models';
 import type { BaitChoice, BoatDef, Crate, Fish, Helper, Poi, School, TreasureMap, WeatherState, Wreck } from '../types';
 import { G, hit, nearest } from './state';
 import { boatDef, boatSpeed, cap, catchNeed, dayNum, fishValue, gearLvl, hpMax, isNight, logged, netLvl, offWind, potsLvl, SPIN, sailEfficiency, toWorld, windAngle } from './rules';
-import { addCoins, burst, celebrate, jitter, spawn, toast } from './feedback';
+import { addCoins, burst, celebrate, currentNotice, jitter, spawn, toast } from './feedback';
+import { speech } from '../story';
 import { checkGoals } from './goals';
 import { placeAtPort, portById, saveGame } from './save';
 import { SPOOL, castTargets, endlessStock, hitstop, landNetted, rehomeEscapees, nearestSchool, nextTarget, towStretch, tryCast, updateFishing, updateFrenzy, useChum } from './fishing';
@@ -83,7 +84,14 @@ function petCat(): void {
 
 // ---------- every frame ----------
 function tickFeedback(dt: number): void {
-  for (const list of [G.toasts, G.captions, G.floaters]) for (let i = list.length - 1; i >= 0; i--) if ((list[i].t -= dt) <= 0) list.splice(i, 1);
+  if (G.toasts.length) {
+    const notice = currentNotice(!!speech());
+    for (let i = G.toasts.length - 1; i >= 0; i--) {
+      const t = G.toasts[i];
+      if ((t.kind === 'bad' || t === notice) && (t.t -= dt) <= 0) G.toasts.splice(i, 1);
+    }
+  }
+  for (const list of [G.captions, G.floaters]) for (let i = list.length - 1; i >= 0; i--) if ((list[i].t -= dt) <= 0) list.splice(i, 1);
   // particles move, fade and are dropped in one pass that keeps the survivors in order (no splicing)
   const parts = G.parts, wa = windAngle(), ws = 3 + WX.wind * 14, windX = Math.cos(wa) * ws, windY = Math.sin(wa) * ws;
   const smokeK = Math.exp(-1.2 * dt), riseK = Math.exp(-0.6 * dt), dragK = Math.exp(-3 * dt);
