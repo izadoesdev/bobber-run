@@ -49,7 +49,7 @@ async function share(c: CatchCard): Promise<void> {
     if (how === 'copy') {
       let copied = false;
       try { await navigator.clipboard.writeText(`${text} ${url}`); copied = true; } catch { /* no clipboard: the picture still saves */ }
-      const blob = await (card?.preparing ?? picture(c));
+      const blob = (await card?.preparing) ?? await picture(c);
       if (blob) {
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);

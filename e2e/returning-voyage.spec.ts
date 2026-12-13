@@ -305,9 +305,8 @@ test('mandatory naming waits for a working form, then opens after recovery', asy
   await expect(page.getByRole('heading', { name: 'Pick a name' })).toBeVisible();
 });
 
-test('a failed chat download keeps the sailor card open for retry', async ({ page }) => {
-  const chat = /\/assets\/chat-[\w-]+\.js$/;
-  await page.route(chat, route => route.abort());
+const chat = /\/assets\/chat-[\w-]+\.js$/;
+async function openSailorCard(page: Page) {
   await sail(page);
   await page.evaluate(() => {
     const { G, NET, ONLINE, R } = window.BR;
@@ -320,7 +319,28 @@ test('a failed chat download keeps the sailor card open for retry', async ({ pag
     other.y = G.cam.y + canvas.height * 0.5 / R.S;
     canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX: r.left + r.width * 0.3, clientY: r.top + r.height * 0.5 }));
   });
-  const action = page.locator('[data-track=sailor-chat]');
+  return page.locator('[data-track=sailor-chat]');
+}
+
+test('leaving play cancels a pending sailor chat', async ({ page }) => {
+  const pending = Promise.withResolvers<void>();
+  await page.route(chat, async route => { await pending.promise; await route.continue(); });
+  const action = await openSailorCard(page);
+  const requested = page.waitForRequest(chat);
+  await action.click();
+  await requested;
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pause-box')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.hud-bar')).toBeVisible();
+  pending.resolve();
+  await expect(page.locator('.chat')).toBeVisible();
+  await expect(page.locator('.chat-panel, .sailor-card')).toHaveCount(0);
+});
+
+test('a failed chat download keeps the sailor card open for retry', async ({ page }) => {
+  await page.route(chat, route => route.abort());
+  const action = await openSailorCard(page);
   await action.click();
   await expect(page.locator('.toasts')).toContainText('Chat didn’t load');
   await expect(action).toBeVisible();

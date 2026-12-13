@@ -18,7 +18,7 @@ export function toast(s: string, kind: ToastKind = 'info', scope?: Toast['scope'
 }
 
 // The HUD and clock agree on which notice gets its turn. Warnings run independently.
-const READING_SCREENS = new Set(['journal', 'map', 'log', 'ship']);
+const READING_SCREENS = new Set(['journal', 'map', 'log', 'ship', 'talk']);
 export function currentNotice(talking: boolean): Toast | undefined {
   if (talking || READING_SCREENS.has(G.mode)) return;
   const sailing = (G.mode === 'play' || G.mode === 'sunk') && !G.fish && !G.card;

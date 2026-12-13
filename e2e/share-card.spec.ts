@@ -19,9 +19,9 @@ test('a new species offers Share, which saves a picture of the catch', async ({ 
   await expect(page.locator('.toast')).toContainText('Picture saved and link copied');
 });
 
-test('Share opens before the postcard arrives and falls back if permission is denied', async ({ page }) => {
+test('Share opens immediately, then retries a failed postcard when permission is denied', async ({ page }) => {
   const postcard = Promise.withResolvers<void>();
-  await page.route(/\/assets\/postcard-[\w-]+\.js$/, async route => { await postcard.promise; await route.continue(); });
+  await page.route(/\/assets\/postcard-[\w-]+\.js$/, async route => { await postcard.promise; await route.abort(); }, { times: 1 });
   await sail(page);
   await page.evaluate(() => {
     navigator.share = async data => {

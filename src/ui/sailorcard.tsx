@@ -1,6 +1,7 @@
 // Click (or tap) another sailor's boat for a small card: wave, chat to them, follow them, or mute them.
 // Following keeps re-aiming the autopilot at a spot just behind their boat; steering yourself, setting your own
 // course, or a fish on the line ends it.
+import { useLayoutEffect } from 'preact/hooks';
 import { G, toast } from '../game';
 import { BOATS } from '../econ';
 import { ONLINE, isMuted, toggleMute } from '../online';
@@ -11,15 +12,14 @@ import { track } from '../analytics';
 import { loadChat } from './chatLoader';
 
 async function chatWith(uid: string): Promise<void> {
-  try {
-    const chat = await loadChat(), s = sailor(uid);
-    if (cardUid !== uid || !s || G.mode !== 'play') return;
-    if (!NET.authed) { toast('Reconnect to chat.', 'bad'); return; }
-    chat.openChatWith(`@${s.name} `);
-    cardUid = null;
-  } catch {
-    if (cardUid === uid) toast('Chat didn’t load. Select Chat to retry.', 'bad');
-  }
+  const chat = await loadChat().catch(() => null);
+  if (cardUid !== uid) return;
+  const s = sailor(uid);
+  if (G.mode !== 'play' || !s) { cardUid = null; return; }
+  if (!chat) { toast('Chat didn’t load. Select Chat to retry.', 'bad'); return; }
+  if (!NET.authed) { toast('Reconnect to chat.', 'bad'); return; }
+  chat.openChatWith(`@${s.name} `);
+  cardUid = null;
 }
 
 const BEHIND = 28, LEAD_S = 1.2, FOLLOW_EVERY_MS = 300;
@@ -57,6 +57,8 @@ addEventListener('keydown', e => {
 });
 
 export function SailorCard() {
+  // Leaving play cancels the selection even if we return before chat finishes loading.
+  useLayoutEffect(() => () => { cardUid = null; }, []);
   const s = sailor(cardUid);
   if (!s) { if (cardUid) cardUid = null; return following ? <p class="follow-chip">Following a sailor <button data-track="follow-stop" class="btn small-btn" onClick={stopFollowing}>Stop</button></p> : null; }
   const boat = BOATS.find(b => b.id === s.id)?.name ?? 'boat', d = Math.round(Math.hypot(s.x - G.boat.x, s.y - G.boat.y) / 10);

@@ -144,6 +144,21 @@ test('malformed fish and out-of-range upgrades cannot break a returning voyage',
   await expect(page.locator('.hold-grid')).toBeVisible();
 });
 
+test('a modal conversation holds rewards until the player closes it', async ({ page }) => {
+  await sail(page);
+  await page.evaluate(() => {
+    const { G, GAME, sim } = window.BR;
+    G.mode = 'talk'; G.talk = { lines: [['maren', 'Welcome home.']], i: 0, back: 'play' };
+    G.toasts = [];
+    GAME.toast('Harbour complete', 'good');
+    for (let i = 0; i < 40; i++) sim(0.1);
+  });
+  await expect(page.locator('.talk')).toBeVisible();
+  await expect(page.locator('.toast')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.toasts')).toContainText('Harbour complete');
+});
+
 test('journal notices do not cover reading with discoveries, but still surface warnings', async ({ page }) => {
   await sail(page);
   await page.evaluate(() => {
